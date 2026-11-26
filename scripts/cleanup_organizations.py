@@ -17,10 +17,9 @@ from django.db import transaction
 from bluebottle.clients.models import Client
 from bluebottle.clients.utils import LocalTenant
 from bluebottle.cms.models import SitePlatformSettings
+from bluebottle.organizations.merge import get_relations, merge_organizations
 from bluebottle.organizations.models import Organization
 from scripts.cleanup_geolocations import suppress_elasticsearch_signals
-
-COPY_FIELDS = ('website', 'logo', 'image', 'color')
 
 
 def split_args(args):
@@ -32,28 +31,6 @@ def get_clients(args):
     if tenant:
         return Client.objects.filter(schema_name=tenant)
     return Client.objects.exclude(schema_name='public')
-
-
-def get_relations():
-    """
-    All relations pointing at an organization, except the translations
-    that belong to the organization itself.
-    """
-    return [
-        relation for relation in Organization._meta.related_objects
-        if relation.get_accessor_name() != 'translations'
-    ]
-
-
-def is_used(organization, ignore_origin=False):
-    if organization.origin_id and not ignore_origin:
-        return True
-    for relation in get_relations():
-        if relation.related_model._base_manager.filter(
-            **{relation.field.name: organization}
-        ).exists():
-            return True
-    return False
 
 
 def remove_unused(fix=False):
@@ -79,44 +56,6 @@ def remove_unused(fix=False):
     return removed_ids
 
 
-def merge_organizations(sources, target, fix=False):
-    if not fix:
-        return
-
-    for relation in get_relations():
-        if relation.one_to_one:
-            continue
-        relation.related_model._base_manager.filter(
-            **{'{}__in'.format(relation.field.name): sources}
-        ).update(**{relation.field.name: target})
-
-    changed = []
-    if not target.origin_id:
-        for source in sources:
-            if source.origin_id:
-                target.origin_id = source.origin_id
-                changed.append('origin')
-                break
-    for field in COPY_FIELDS:
-        if not getattr(target, field):
-            for source in sources:
-                if getattr(source, field):
-                    setattr(target, field, getattr(source, field))
-                    changed.append(field)
-                    break
-    if not target.verified and any(source.verified for source in sources):
-        target.verified = True
-        changed.append('verified')
-    if changed:
-        target.save(update_fields=changed)
-
-    for source in sources:
-        if is_used(source, ignore_origin=True):
-            print('  ! {} (id {}) is still in use, not deleting'.format(source.name, source.pk))
-            continue
-        source.delete()
-
-
 def merge_duplicates(skip_ids=(), fix=False):
     groups = {}
     left_out = 0
@@ -137,7 +76,9 @@ def merge_duplicates(skip_ids=(), fix=False):
             target.name,
             target.pk,
         ))
-        merge_organizations(sources, target, fix=fix)
+        if fix:
+            for source in merge_organizations(sources, target):
+                print('  ! {} (id {}) is still in use, not deleting'.format(source.name, source.pk))
         merged += len(sources)
 
     return merged, left_out

@@ -15464,3 +15464,51 @@ msgstr ""
 #: bluebottle/organizations/admin.py
 msgid "Yes, waiting for acceptance"
 msgstr ""
+
+#: bluebottle/organizations/admin.py
+msgid "Merge organisations"
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+msgid "You are not allowed to merge organisations."
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+msgid "Select at least 2 organisations to merge."
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+#, python-brace-format
+msgid "Organisations of different GoodUp Connect partners can not be merged: {names}"
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+#, python-brace-format
+msgid "Merged {names}"
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+msgid "Pick the organisation you want to keep."
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+#, python-brace-format
+msgid "These organisations are still in use and were not removed: {names}"
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+#, python-brace-format
+msgid "{count} organisations were merged into {name}."
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+msgid "Pick the organisation you want to keep. All activities, initiatives and links of the other organisations will be moved to it and the other organisations will be deleted."
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+msgid "One of these organisations belongs to a GoodUp Connect partner. That one has to be kept."
+msgstr ""
+
+#: bluebottle/organizations/admin.py
+msgid "Hosted activities"
+msgstr ""

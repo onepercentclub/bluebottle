@@ -1,8 +1,11 @@
 from builtins import str
 
 from django import forms
-from django.contrib import admin
-from django.db import models
+from django.contrib import admin, messages
+from django.contrib.admin import helpers
+from django.db import models, transaction
+from django.http import HttpResponseRedirect
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -15,6 +18,7 @@ from bluebottle.activity_pub.models import Accept, Event, Follow
 from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.cms.utils.color_contrast import render_solid_preview
 from bluebottle.initiatives.models import Initiative
+from bluebottle.organizations.merge import has_actor, merge_organizations
 from bluebottle.organizations.models import Organization, OrganizationContact
 from bluebottle.translations.admin import TranslatableLabelAdminMixin
 from bluebottle.utils.admin import export_as_csv_action
@@ -107,6 +111,88 @@ class OrganizationContactAdmin(admin.ModelAdmin):
     ]
 
     actions = (export_as_csv_action(fields=export_fields),)
+
+
+def organization_counts(organization):
+    return {
+        'activities': organization.activities.count(),
+        'hosted_activities': organization.hosted_activities.count(),
+        'linked_activities': organization.linked_activities.count(),
+        'initiatives': organization.initiatives.count(),
+    }
+
+
+@admin.action(description=_('Merge organisations'))
+def merge_organizations_action(modeladmin, request, queryset):
+    changelist = reverse('admin:organizations_organization_changelist')
+
+    if not (modeladmin.has_change_permission(request) and modeladmin.has_delete_permission(request)):
+        messages.error(request, _('You are not allowed to merge organisations.'))
+        return HttpResponseRedirect(changelist)
+
+    organizations = list(queryset.order_by('pk'))
+    if len(organizations) < 2:
+        messages.warning(request, _('Select at least 2 organisations to merge.'))
+        return HttpResponseRedirect(changelist)
+
+    actors = [organization for organization in organizations if has_actor(organization)]
+    if len(actors) > 1:
+        messages.error(
+            request,
+            _('Organisations of different GoodUp Connect partners can not be merged: {names}').format(
+                names=', '.join(organization.name for organization in actors)
+            )
+        )
+        return HttpResponseRedirect(changelist)
+
+    if request.POST.get('post') == 'yes':
+        target = next(
+            (organization for organization in organizations
+             if str(organization.pk) == request.POST.get('target')),
+            None
+        )
+        if not target or (actors and target != actors[0]):
+            messages.error(request, _('Pick the organisation you want to keep.'))
+        else:
+            sources = [organization for organization in organizations if organization != target]
+            with transaction.atomic():
+                names = ', '.join('{} (id {})'.format(source.name, source.pk) for source in sources)
+                modeladmin.log_deletions(
+                    request, queryset.exclude(pk=target.pk)
+                )
+                modeladmin.log_change(request, target, _('Merged {names}').format(names=names))
+                kept = merge_organizations(sources, target)
+            if kept:
+                messages.warning(
+                    request,
+                    _('These organisations are still in use and were not removed: {names}').format(
+                        names=', '.join(source.name for source in kept)
+                    )
+                )
+            messages.success(
+                request,
+                _('{count} organisations were merged into {name}.').format(
+                    count=len(sources) - len(kept), name=target.name
+                )
+            )
+            return HttpResponseRedirect(changelist)
+
+    rows = [
+        dict(organization=organization, counts=organization_counts(organization), actor=has_actor(organization))
+        for organization in organizations
+    ]
+    context = dict(
+        modeladmin.admin_site.each_context(request),
+        title=_('Merge organisations'),
+        opts=modeladmin.model._meta,
+        rows=rows,
+        default_target=(actors[0] if actors else organizations[0]).pk,
+        actor_locked=bool(actors),
+        action_checkbox_name=helpers.ACTION_CHECKBOX_NAME,
+        action=request.POST.get('action'),
+        select_across=request.POST.get('select_across', 0),
+    )
+    return TemplateResponse(request, 'admin/organizations/merge_organizations.html', context)
 
 
 class ArchivedListFilter(admin.SimpleListFilter):
@@ -293,4 +379,4 @@ class OrganizationAdmin(
             return []
         return super(OrganizationAdmin, self).get_inline_instances(request, obj)
 
-    actions = (export_as_csv_action(fields=export_fields),)
+    actions = (export_as_csv_action(fields=export_fields), merge_organizations_action)

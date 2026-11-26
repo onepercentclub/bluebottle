@@ -1,3 +1,4 @@
+from django.contrib.admin.models import LogEntry
 from django.contrib.admin.sites import site
 from django.urls import reverse
 
@@ -6,7 +7,9 @@ from bluebottle.activity_pub.models import Accept
 from bluebottle.activity_pub.tests.factories import FollowFactory
 from bluebottle.activity_pub.tests.factories import OrganizationFactory as ActorFactory
 from bluebottle.deeds.tests.factories import DeedFactory
+from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.organizations.models import Organization
+from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.utils import BluebottleAdminTestCase
 
@@ -195,3 +198,112 @@ class OrganizationAdminConnectTabTestCase(BluebottleAdminTestCase):
         DeedFactory.create(host_organization=organization)
         self.assertEqual(self.admin.connect_adopted_activities(organization), 1)
         self.assertEqual(self.admin.connect_partner_activities(organization), 0)
+
+
+class OrganizationMergeActionTestCase(BluebottleAdminTestCase):
+    def setUp(self):
+        super().setUp()
+        Organization.objects.all().delete()
+        self.client.force_login(self.superuser)
+        self.url = reverse('admin:organizations_organization_changelist')
+        self.first = OrganizationFactory.create(name='Samen voor Eindhoven', website='')
+        self.second = OrganizationFactory.create(
+            name='samenvooreindhoven', website='https://samen.nl', verified=True
+        )
+
+    def post(self, organizations, **data):
+        # The changelist form sends `index`, the confirmation page does not
+        if data.get('post') != 'yes':
+            data['index'] = 0
+        return self.client.post(
+            self.url,
+            dict(
+                action='merge_organizations_action',
+                _selected_action=[organization.pk for organization in organizations],
+                **data
+            ),
+            format='multipart',
+            follow=True
+        )
+
+    def test_needs_two_organizations(self):
+        response = self.post([self.first])
+
+        self.assertContains(response, 'Select at least 2 organisations to merge')
+        self.assertEqual(Organization.objects.count(), 2)
+
+    def test_shows_confirmation_page(self):
+        DeedFactory.create(organization=self.second)
+        response = self.post([self.first, self.second])
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Pick the organisation you want to keep')
+        self.assertContains(response, 'name="target" value="{}"'.format(self.first.pk))
+        self.assertContains(response, 'name="target" value="{}"'.format(self.second.pk))
+        self.assertEqual(Organization.objects.count(), 2)
+
+    def test_merge(self):
+        deed = DeedFactory.create(organization=self.second)
+        initiative = InitiativeFactory.create(organization=self.second, has_organization=True)
+
+        response = self.post(
+            [self.first, self.second], post='yes', target=str(self.second.pk)
+        )
+
+        self.assertContains(response, '1 organisations were merged into samenvooreindhoven')
+        self.assertEqual(Organization.objects.get().pk, self.second.pk)
+        deed.refresh_from_db()
+        initiative.refresh_from_db()
+        self.assertEqual(deed.organization, self.second)
+        self.assertEqual(initiative.organization, self.second)
+        self.assertTrue(
+            LogEntry.objects.filter(object_id=str(self.first.pk), action_flag=3).exists()
+        )
+        self.assertTrue(
+            LogEntry.objects.filter(object_id=str(self.second.pk), action_flag=2).exists()
+        )
+
+    def test_merge_moves_everything_to_the_chosen_one(self):
+        deed = DeedFactory.create(organization=self.second)
+
+        self.post([self.first, self.second], post='yes', target=str(self.first.pk))
+
+        self.assertEqual(Organization.objects.get().pk, self.first.pk)
+        deed.refresh_from_db()
+        self.assertEqual(deed.organization, self.first)
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.website, 'https://samen.nl')
+        self.assertTrue(self.first.verified)
+
+    def test_merge_without_target(self):
+        response = self.post([self.first, self.second], post='yes')
+
+        self.assertContains(response, 'Pick the organisation you want to keep')
+        self.assertEqual(Organization.objects.count(), 2)
+
+    def test_refuses_two_connect_organizations(self):
+        ActorFactory.create(organization=self.first)
+        ActorFactory.create(organization=self.second)
+
+        response = self.post([self.first, self.second], post='yes', target=str(self.first.pk))
+
+        self.assertContains(response, 'can not be merged')
+        self.assertEqual(Organization.objects.count(), 2)
+
+    def test_connect_organization_has_to_be_kept(self):
+        ActorFactory.create(organization=self.second)
+
+        response = self.post([self.first, self.second], post='yes', target=str(self.first.pk))
+        self.assertContains(response, 'Pick the organisation you want to keep')
+        self.assertEqual(Organization.objects.count(), 2)
+
+        self.post([self.first, self.second], post='yes', target=str(self.second.pk))
+        self.assertEqual(Organization.objects.get().pk, self.second.pk)
+
+    def test_needs_permission(self):
+        self.client.force_login(BlueBottleUserFactory.create(is_staff=True))
+
+        response = self.post([self.first, self.second], post='yes', target=str(self.first.pk))
+
+        self.assertEqual(Organization.objects.count(), 2)
+        self.assertEqual(response.status_code, 403)

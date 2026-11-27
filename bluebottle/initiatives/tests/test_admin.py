@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import json
 from builtins import str
 
 from django.contrib.admin.sites import AdminSite
@@ -9,6 +10,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.status import HTTP_200_OK
 
+from bluebottle.clients import properties
 from bluebottle.deeds.tests.factories import DeedFactory
 from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.initiatives.admin import InitiativeAdmin, ThemeAdmin
@@ -421,6 +423,8 @@ class TestMigrateToOrganization(BluebottleAdminTestCase):
         self.owner = BlueBottleUserFactory.create()
         self.initiative = InitiativeFactory.create(
             title='Dharma Initiative',
+            pitch='Making the island better',
+            story=json.dumps({'html': '<p>We study the island</p>', 'delta': ''}),
             owner=self.owner,
             status='approved',
         )
@@ -460,6 +464,27 @@ class TestMigrateToOrganization(BluebottleAdminTestCase):
         self.assertEqual(
             messages, ['The initiative was migrated to the organisation Dharma Initiative.']
         )
+
+    def test_migrate_copies_pitch_and_story_in_base_language(self):
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.initiative.refresh_from_db()
+        organization = Organization.objects.get(pk=self.initiative.organization.pk)
+        organization.set_current_language(properties.LANGUAGE_CODE)
+        self.assertEqual(organization.slogan, 'Making the island better')
+        self.assertIn('We study the island', organization.story.html)
+        self.assertEqual(
+            list(organization.get_available_languages()), [properties.LANGUAGE_CODE]
+        )
+
+    def test_migrate_truncates_long_pitch(self):
+        self.initiative.pitch = 'x' * 350
+        self.initiative.save()
+
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.initiative.refresh_from_db()
+        self.assertEqual(len(self.initiative.organization.slogan), 255)
 
     def test_migrate_moves_activities(self):
         title = self.deed.title

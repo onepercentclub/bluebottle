@@ -13,6 +13,10 @@ from bluebottle.activity_pub.models.activities import Activity
 
 from bluebottle.utils.utils import get_subclasses
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class Join(Activity):
 
@@ -238,7 +242,7 @@ class TeamJoin(BaseJoin):
     def remote_contributor(self):
         """ Return the remote contributor, since the Join was created by the consumer"""
         adapter.adopt(self.actor.captain)
-        return self.actor.adopted
+        return self.actor.origin
 
     @property
     def local_contributor(self):
@@ -268,7 +272,8 @@ class TeamJoin(BaseJoin):
     @property
     def default_recipients(self):
         if not self.actor.is_local:
-            yield self.actor.adopted.activity.activity_pub_model.source
+            # The join should be send to the captains platform
+            yield self.actor.captain.source
         else:
             yield self.object.source
 
@@ -318,8 +323,10 @@ class TeamMemberJoin(BaseJoin):
     def reapply(self):
         if self.contributor.status == 'withdrawn':
             self.contributor.states.reapply(save=True, local=True)
-        else:
+        elif self.contributor.status in ('removed', 'cancelled'):
             self.contributor.states.readd(save=True, local=True)
+        else:
+            logger.info(f'join for {self.contributor} cannot be processed. Current status: {self.contributor.status}')
 
     class Meta:
         proxy = True

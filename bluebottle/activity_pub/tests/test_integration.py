@@ -18,8 +18,8 @@ from requests import Request, Response
 from bluebottle.activity_links.models import LinkedActivity, LinkedFunding, LinkedGrantApplication
 from bluebottle.activity_pub.adapters import adapter
 from bluebottle.activity_pub.effects import get_platform_actor
-from bluebottle.activity_pub.models.joins import BaseJoin, Join, PeriodicSlotJoin
 from bluebottle.activity_pub.models import (
+    ActivityPubModel, BaseJoin, Join, PeriodicSlotJoin,
     AdoptionTypeChoices, Follow, Accept, Event, Place,
     Recipient, RepetitionModeChoices, GoodDeed, Reject
 )
@@ -2118,6 +2118,7 @@ class SyncDateActivityTestCase(SyncTestCase, BluebottleTestCase):
             registration=registration,
             as_user=user
         )
+        self.slot_iri = self.participant.slot.origin.iri
 
     def join_without_registration(self):
         self.participant = DateParticipantFactory.create(
@@ -2141,12 +2142,15 @@ class SyncDateActivityTestCase(SyncTestCase, BluebottleTestCase):
             if message.to == [self.model.owner.email] and message.subject == owner_subject
         ]
         self.assertEqual(len(owner_mails), 1)
-        self.assertEqual(
-            self.synced_participant.slot,
-            self.model.slots.order_by('start', 'id').first(),
-        )
 
         supplier_slot = self.synced_participant.slot
+        self.assertEqual(
+            supplier_slot,
+            ActivityPubModel.objects.from_iri(
+                self.slot_iri
+            ).origin
+        )
+
         self.assertEqual(supplier_slot.contributor_count, 1)
 
         event = self.model.activity_pub_model

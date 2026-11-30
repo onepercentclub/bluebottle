@@ -500,6 +500,15 @@ class MemberAdminImpersonateLinksTest(BluebottleAdminTestCase):
         self.assertNotContains(response, self.back_office_url(self.staff))
         self.assertNotContains(response, self.front_end_url(self.staff))
 
+    def test_superuser_detail_has_no_links_but_a_message(self):
+        other = BlueBottleUserFactory.create(is_staff=True, is_superuser=True)
+        response = self.change_page(other)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, self.back_office_url(other))
+        self.assertNotContains(response, self.front_end_url(other))
+        self.assertContains(response, "Can&#x27;t impersonate another superuser")
+
     def test_staff_viewer_gets_no_links(self):
         response = self.change_page(self.member, user=self.staff_member)
 
@@ -608,6 +617,28 @@ class LoginAsAdminTest(BluebottleAdminTestCase):
         self.client.force_login(self.staff_member)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 403)
+
+    def test_cannot_login_as_superuser(self):
+        other = BlueBottleUserFactory.create(is_staff=True, is_superuser=True)
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse('admin:members_member_login_as', args=(other.pk,))
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(
+            response, "Can't impersonate another superuser", status_code=403
+        )
+
+        response = self._confirm_login_as(self.superuser, member=other)
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn('originalJwtToken', response.content.decode())
+
+    def test_cannot_login_as_unknown_member(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse('admin:members_member_login_as', args=(999999999,))
+        )
+        self.assertEqual(response.status_code, 404)
 
     def test_cannot_login_as_inactive_member(self):
         inactive = BlueBottleUserFactory.create(is_active=False)

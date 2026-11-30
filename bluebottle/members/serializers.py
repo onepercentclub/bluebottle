@@ -261,22 +261,21 @@ ACTIVITY_PERMISSION_MODELS = (
 )
 
 
-def can_add(user, model):
-    app_label, model_name = model.split('.')
-    return any(
-        user.has_perm(f'{app_label}.api_add_{prefix}{model_name}')
-        for prefix in ('', 'own_')
-    )
-
-
 class UserPermissionsSerializer(serializers.Serializer):
     def get_attribute(self, obj):
         return obj
 
     create_activity = serializers.SerializerMethodField()
 
+    def can_add(self, user, model):
+        app_label, model_name = model.split('.')
+        return any(
+            user.has_perm(f'{app_label}.api_add_{prefix}{model_name}')
+            for prefix in ('', 'own_')
+        )
+
     def get_create_activity(self, obj):
-        return any(can_add(obj, model) for model in ACTIVITY_PERMISSION_MODELS)
+        return any(self.can_add(obj, model) for model in ACTIVITY_PERMISSION_MODELS)
 
     project_list = PermissionField('initiative-list')
     project_manage_list = PermissionField('initiative-list')

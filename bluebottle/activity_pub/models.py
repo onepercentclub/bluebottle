@@ -51,7 +51,7 @@ class ActivityPubModel(PolymorphicModel):
                 reverse(f'json-ld:{model_name}', args=(str(self.pk),))
             )
 
-    def delete(self, using=None, keep_parents=False):
+    def delete(self, using=None, keep_parents=False, also_known_as=None):
         """
         Instead of removing the object, replace it with a TombuStone that keeps the same pk.
 
@@ -66,6 +66,7 @@ class ActivityPubModel(PolymorphicModel):
             Tombstone.objects.create(
                 activitypubmodel_ptr=self,
                 former_type=self.__class__.__name__,
+                also_known_as=also_known_as
             )
 
             result = super().delete(using=using, keep_parents=True)
@@ -82,7 +83,6 @@ class ActivityPubModel(PolymorphicModel):
             return result
         else:
             return super().delete(using=using, keep_parents=keep_parents)
-
 
     class Meta:
         verbose_name = _("GoodUp Connect object")

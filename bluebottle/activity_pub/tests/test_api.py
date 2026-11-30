@@ -80,7 +80,7 @@ class PersonAPITestCase(ActivityPubTestCase):
             }
         )
 
-    def test_get_deletedperson(self):
+    def test_get_deleted_person(self):
         pk = self.person.pk
         self.person.delete()
         response = self.client.get(self.person_url)
@@ -100,3 +100,10 @@ class PersonAPITestCase(ActivityPubTestCase):
 
             }
         )
+
+    def test_get_moved_person(self):
+        pk = self.person.pk
+        self.person.delete(also_known_as='http://example.com')
+        response = self.client.get(self.person_url)
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response.url, 'http://example.com')

@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import connection
 from django.http import Http404
+from parler.admin import HttpResponseRedirect
 from rest_framework import generics, status, response
 
 from bluebottle.celery import app
@@ -41,8 +42,11 @@ class ActivityPubView(generics.RetrieveAPIView):
         except Http404:
             try:
                 tombstone = Tombstone.objects.get(**kwargs)
-                serializer = TombstoneSerializer(instance=tombstone)
-                return response.Response(serializer.data, status=status.HTTP_410_GONE)
+                if tombstone.also_known_as:
+                    return HttpResponseRedirect(tombstone.also_known_as, status=301)
+                else:
+                    serializer = TombstoneSerializer(instance=tombstone)
+                    return response.Response(serializer.data, status=status.HTTP_410_GONE)
             except Tombstone.DoesNotExist:
                 raise Http404
 

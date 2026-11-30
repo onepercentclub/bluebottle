@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 10:50+0100\n"
+"POT-Creation-Date: 2026-11-30 12:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9156,15 +9156,19 @@ msgstr ""
 msgid "Impersonate"
 msgstr ""
 
-#: bluebottle/members/admin.py:1100
+#: bluebottle/members/admin.py:1071 bluebottle/members/admin.py:1098
+msgid "Can't impersonate another superuser"
+msgstr ""
+
+#: bluebottle/members/admin.py:1105
 msgid "Back-office"
 msgstr ""
 
-#: bluebottle/members/admin.py:1106
+#: bluebottle/members/admin.py:1111
 msgid "Front-end"
 msgstr ""
 
-#: bluebottle/members/admin.py:1111 bluebottle/members/forms.py:6
+#: bluebottle/members/admin.py:1116 bluebottle/members/forms.py:6
 #: bluebottle/members/templates/admin/members/login_as.html:9
 msgid "Login as"
 msgstr ""
@@ -9549,11 +9553,11 @@ msgid ""
 msgstr ""
 
 #: bluebottle/members/models.py:334
-msgid "Display names in reporting"
+msgid "Anonymise reporting"
 msgstr ""
 
 #: bluebottle/members/models.py:336
-msgid "Disable this to hide all names in reporting (Looker)"
+msgid "Anonymise member data in the reporting dashboards."
 msgstr ""
 
 #: bluebottle/members/models.py:340
@@ -12475,27 +12479,27 @@ msgstr ""
 msgid "You are already participating in or applied to this activity."
 msgstr ""
 
-#: bluebottle/time_based/serializers/interests.py:84
+#: bluebottle/time_based/serializers/interests.py:87
 msgid "This field is required."
 msgstr ""
 
-#: bluebottle/time_based/serializers/interests.py:92
+#: bluebottle/time_based/serializers/interests.py:95
 msgid "A slot is required for date activities."
 msgstr ""
 
-#: bluebottle/time_based/serializers/interests.py:96
+#: bluebottle/time_based/serializers/interests.py:99
 msgid "Slot does not belong to this activity."
 msgstr ""
 
-#: bluebottle/time_based/serializers/interests.py:103
+#: bluebottle/time_based/serializers/interests.py:106
 msgid "Interests can only be registered for full slots."
 msgstr ""
 
-#: bluebottle/time_based/serializers/interests.py:108
+#: bluebottle/time_based/serializers/interests.py:111
 msgid "Slot is only allowed for date activities."
 msgstr ""
 
-#: bluebottle/time_based/serializers/interests.py:112
+#: bluebottle/time_based/serializers/interests.py:115
 msgid "Interests can only be registered for full activities."
 msgstr ""
 

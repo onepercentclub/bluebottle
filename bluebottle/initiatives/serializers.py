@@ -14,7 +14,7 @@ from rest_framework_json_api.serializers import ModelSerializer
 from bluebottle.activities.models import Activity
 from bluebottle.activities.serializers.serializers import ActivityListSerializer
 from bluebottle.activities.states import ActivityStateMachine
-from bluebottle.activities.utils import get_stats_for_activities
+from bluebottle.activities.utils import get_stats_for_activities, organization_locked_to_owner
 from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer as OldImageSerializer
 )
@@ -332,6 +332,17 @@ class InitiativeSerializer(NoCommitMixin, ModelSerializer):
     admin_url = serializers.SerializerMethodField()
 
     is_open = serializers.ReadOnlyField()
+
+    def validate(self, data):
+        data = super().validate(data)
+
+        organization = organization_locked_to_owner(self.instance, self.context['request'].user)
+
+        if organization:
+            data['organization'] = organization
+            data['has_organization'] = True
+
+        return data
 
     def get_activities(self, instance):
         user = self.context['request'].user

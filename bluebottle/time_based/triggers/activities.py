@@ -719,7 +719,7 @@ class ScheduleActivityTriggers(RegistrationActivityTriggers):
         ),
 
         ModelChangedTrigger(
-            ['title', 'description', 'start', 'location', 'duration', 'image', 'is_online', 'review'],
+            ['title', 'description', 'start', 'location', 'duration', 'image', 'is_online', 'review', 'capacity'],
             effects=[
                 UpdateEventEffect,
             ]
@@ -775,6 +775,16 @@ class PeriodicActivityTriggers(RegistrationActivityTriggers):
             effects=[
                 CreateFirstSlotEffect,
             ]
+        ),
+        TransitionTrigger(
+            TimeBasedStateMachine.cancel,
+            effects=[
+                # Participants in the current period are still 'new', so also cancel those
+                RelatedTransitionEffect(
+                    'participants',
+                    ParticipantStateMachine.cancel
+                ),
+            ],
         ),
         ModelChangedTrigger(
             ['title', 'description', 'start', 'deadline', 'location', 'duration', 'period', 'image'],

@@ -15,6 +15,7 @@ from djmoney.money import Money
 from pytz import UTC
 from requests import Request, Response
 
+from bluebottle.activities.models import Contributor, Organizer
 from bluebottle.activity_links.models import LinkedActivity, LinkedFunding, LinkedGrantApplication
 from bluebottle.activity_pub.adapters import adapter
 from bluebottle.activity_pub.effects import get_platform_actor
@@ -65,6 +66,7 @@ from bluebottle.time_based.tests.factories import (
     ScheduleRegistrationFactory,
     TeamFactory,
     TeamMemberFactory,
+    TeamScheduleRegistrationFactory,
 )
 
 _real_geolocation_save = Geolocation.save
@@ -445,6 +447,21 @@ class TemplateTestCase(ActivityPubTestCase):
 
 
 class SyncTestCase(ActivityPubTestCase):
+    def get_participants(self, activity):
+        return Contributor.objects.filter(activity=activity).not_instance_of(Organizer)
+
+    def assert_consumer_participants_cancelled(self):
+        participants = self.get_participants(self.adopted)
+        self.assertTrue(participants)
+        for participant in participants:
+            self.assertStatus(participant, 'cancelled')
+
+    def assert_supplier_participants_cancelled(self):
+        participants = self.get_participants(self.model)
+        self.assertTrue(participants)
+        for participant in participants:
+            self.assertStatus(participant, 'withdrawn')
+
     def test_follow(self):
         platform_url = self.build_absolute_url('/')
         with LocalTenant(self.consumer):
@@ -752,6 +769,41 @@ class SyncTestCase(ActivityPubTestCase):
         self.assertFalse(
             Accept.objects.filter(object=self.model.activity_pub_model).exists()
         )
+
+    def test_cancel_consumer_with_participant(self):
+        self.test_join()
+        mail.outbox = []
+
+        with LocalTenant(self.consumer):
+            self.adopted.states.cancel(save=True)
+
+            self.adopted.refresh_from_db()
+            self.assertStatus(self.adopted, 'cancelled')
+            self.assertTrue(
+                Reject.objects.filter(object=self.adopted.origin).exists()
+            )
+            self.assertFalse(
+                Accept.objects.filter(object=self.adopted.origin).exists()
+            )
+
+            self.assert_consumer_participants_cancelled()
+
+        self.model.refresh_from_db()
+        self.assertStatus(self.model, 'open')
+        self.assertFalse(
+            Accept.objects.filter(object=self.model.activity_pub_model).exists()
+        )
+
+        self.assert_supplier_participants_cancelled()
+
+        mails = [
+            message for message in mail.outbox
+            if self.model.owner.email in message.to and
+            'has been cancelled on' in message.subject
+        ]
+        self.assertEqual(len(mails), 1)
+        self.assertIn(self.model.title, mails[0].subject)
+        self.assertIn(self.follow.actor.name, mails[0].subject)
 
     def test_restore_supplier(self):
         self.test_cancel_supplier()
@@ -1127,6 +1179,11 @@ class SyncPeriodicActivityTestCase(SyncTestCase, BluebottleTestCase):
     participant_factory = PeriodicRegistrationFactory
     expected_participant_status = 'accepted'
     removed_status = 'removed'
+
+    def assert_supplier_participants_cancelled(self):
+        # Periodic participants cannot withdraw; a leave stops the registration instead
+        self.synced_participant.refresh_from_db()
+        self.assertStatus(self.synced_participant, 'stopped')
 
     def create(self, **kwargs):
         super().create(
@@ -2483,6 +2540,25 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
     expected_participant_status = 'accepted'
     removed_status = 'removed'
 
+    def assert_consumer_participants_cancelled(self):
+        teams = self.adopted.teams.all()
+        self.assertTrue(teams)
+        for team in teams:
+            self.assertStatus(team, 'cancelled')
+            for member in team.team_members.all():
+                self.assertStatus(member, 'cancelled')
+
+    def assert_supplier_participants_cancelled(self):
+        teams = self.model.teams.all()
+        self.assertTrue(teams)
+        for team in teams:
+            self.assertStatus(team, 'withdrawn')
+            for member in team.team_members.all():
+                self.assertStatus(member, 'withdrawn')
+
+        for participant in self.get_participants(self.model):
+            self.assertStatus(participant, 'withdrawn')
+
     def create(self, **kwargs):
         super().create(
             location=GeolocationFactory.create(country=self.country),
@@ -2544,6 +2620,35 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.assertEqual(self.team.status, 'accepted')
         synced_member = self.synced_team.team_members.get()
         self.assertEqual(synced_member.status, 'withdrawn')
+
+    def test_join_after_registration(self):
+        self.test_adopt()
+
+        with LocalTenant(self.consumer):
+            mail.outbox = []
+            captain = BlueBottleUserFactory.create()
+            self.participant = TeamScheduleRegistrationFactory.create(
+                activity=self.adopted,
+                user=captain,
+                as_user=captain
+            )
+            team = TeamFactory.create(
+                activity=self.adopted,
+                user=captain,
+                registration=self.participant,
+            )
+            self.email = captain.email
+            self.participant.refresh_from_db()
+            team.refresh_from_db()
+            self.assertEqual(self.participant.status, 'accepted')
+            self.assertEqual(team.status, 'accepted')
+            self.assert_activity_manager_not_notified()
+
+            self.adopted.origin.refresh_from_db()
+            self.assertEqual(
+                self.adopted.origin.contributor_count,
+                [{'count': 1, 'source': self.follow.actor.pub_url}]
+            )
 
         self.synced_registration = TeamScheduleRegistration.objects.get()
         self.synced_team = Team.objects.get()
@@ -2640,6 +2745,7 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
 
     def test_readd_supplier(self):
         self.remove_supplier()
+        self.test_remove_supplier()
         mail.outbox = []
 
         self.synced_team.states.readd(save=True)
@@ -2647,7 +2753,7 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.assertEqual(len(Join.objects.all()), 2)
 
         with LocalTenant(self.consumer):
-            self.assertEqual(len(Join.objects.all()), 2)
+            self.assertEqual(len(Join.objects.filter(object=self.adopted.origin)), 2)
             self.team.refresh_from_db()
             self.assertStatus(self.team, 'accepted')
 
@@ -2668,6 +2774,24 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.assertEqual(len(Remove.objects.all()), 1)
 
         self.assert_activity_manager_not_notified()
+
+    def test_join_full(self):
+        self.test_adopt()
+        print('setting capacity')
+        self.model.capacity = 1
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertEqual(self.adopted.capacity, 1)
+            self.join()
+
+        self.model.refresh_from_db()
+        self.assertStatus(self.model, 'full')
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertStatus(self.adopted, 'full')
 
     def test_join_with_review(self):
         self.test_adopt()

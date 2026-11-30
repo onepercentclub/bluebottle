@@ -13,6 +13,10 @@ from bluebottle.activity_pub.models.activities import Activity
 
 from bluebottle.utils.utils import get_subclasses
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class Join(Activity):
 
@@ -37,6 +41,7 @@ class Join(Activity):
 
 class BaseJoin(Join):
     readd_transition = 'readd'
+    active_statuses = ('new', 'accepted', 'succeeded', 'scheduled')
 
     @classmethod
     def matches(cls, object, actor):
@@ -48,6 +53,9 @@ class BaseJoin(Join):
         if not self.is_local:
             # The join is from a non-local platform. Adopt the actor
             if self.contributor:
+                if self.contributor.status in self.active_statuses:
+                    # Already participating, e.g. restored here before the join arrived
+                    return
                 # There already is a contributor. Reapply that contributor
                 self.reapply()
             else:
@@ -234,7 +242,7 @@ class TeamJoin(BaseJoin):
     def remote_contributor(self):
         """ Return the remote contributor, since the Join was created by the consumer"""
         adapter.adopt(self.actor.captain)
-        return self.actor.adopted
+        return self.actor.origin
 
     @property
     def local_contributor(self):
@@ -264,7 +272,8 @@ class TeamJoin(BaseJoin):
     @property
     def default_recipients(self):
         if not self.actor.is_local:
-            yield self.actor.adopted.activity.activity_pub_model.source
+            # The join should be send to the captains platform
+            yield self.actor.captain.source
         else:
             yield self.object.source
 
@@ -314,8 +323,10 @@ class TeamMemberJoin(BaseJoin):
     def reapply(self):
         if self.contributor.status == 'withdrawn':
             self.contributor.states.reapply(save=True, local=True)
-        else:
+        elif self.contributor.status in ('removed', 'cancelled'):
             self.contributor.states.readd(save=True, local=True)
+        else:
+            logger.info(f'join for {self.contributor} cannot be processed. Current status: {self.contributor.status}')
 
     class Meta:
         proxy = True

@@ -1,8 +1,6 @@
-import os
 from builtins import object
 
 import factory
-from django.core.files import File
 
 from bluebottle.organizations.models import (
     OrganizationContact, Organization, OrganizationMember
@@ -18,25 +16,6 @@ class OrganizationFactory(factory.DjangoModelFactory):
     slug = factory.Sequence(lambda n: 'organization_{0}'.format(n))
     website = 'https://goodup.com'
     owner = factory.SubFactory(BlueBottleUserFactory)
-
-    @staticmethod
-    def _save_file(obj, field_name, path, create):
-        with open(path, 'rb') as file:
-            getattr(obj, field_name).save(
-                os.path.basename(path), File(file), save=create
-            )
-
-    @factory.post_generation
-    def image(obj, create, extracted, **kwargs):
-        """Pass `image=<path>` to store that file as the organization image."""
-        if extracted:
-            OrganizationFactory._save_file(obj, 'image', extracted, create)
-
-    @factory.post_generation
-    def logo(obj, create, extracted, **kwargs):
-        """Pass `logo=<path>` to store that file as the organization logo."""
-        if extracted:
-            OrganizationFactory._save_file(obj, 'logo', extracted, create)
 
     @factory.post_generation
     def created(obj, create, extracted, **kwargs):

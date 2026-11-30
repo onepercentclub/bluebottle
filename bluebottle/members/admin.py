@@ -1067,6 +1067,8 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
     def login_as_view(self, request, pk):
         if not request.user.is_superuser:
             return HttpResponseForbidden('Not allowed to login as user')
+        if get_object_or_404(Member, pk=pk).is_superuser:
+            return HttpResponseForbidden(_("Can't impersonate another superuser"))
         return self.login_as(request, pk)
 
     @confirmation_form(
@@ -1091,6 +1093,9 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
         request = get_current_request()
         if not request or not obj:
             return '-'
+
+        if request.user.is_superuser and obj.is_superuser:
+            return _("Can't impersonate another superuser")
 
         links = []
         if can_hijack(hijacker=request.user, hijacked=obj):

@@ -66,6 +66,11 @@ class ActivityOrganizationTestCase(TestCase):
         deed = DeedFactory.create(owner=self.member, organization=other)
         self.assertEqual(deed.organization, other)
 
+    def test_adopted_activity_not_linked(self):
+        host = OrganizationFactory.create()
+        deed = DeedFactory.create(owner=self.member, host_organization=host)
+        self.assertIsNone(deed.organization)
+
     def test_existing_activity_not_linked(self):
         member = BlueBottleUserFactory.create()
         deed = DeedFactory.create(owner=member)

@@ -1,12 +1,14 @@
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import connection
+from django.http import Http404
 from rest_framework import generics, status, response
 
 from bluebottle.celery import app
 from bluebottle.activity_pub.authentication import HTTPSignatureAuthentication
 from bluebottle.activity_pub.models import (
     Person, Inbox, Outbox, PublicKey, Follow, Accept, Create, Organization,
-    GoodDeed, Image, CrowdFunding, CollectCampaign, Place, Address, DoGoodEvent, SubEvent, Update,
+    GoodDeed, Image, CrowdFunding, CollectCampaign, Place, Address, DoGoodEvent, SubEvent, Tombstone, Update,
     Delete, Start, Cancel, Finish, GrantApplication
 )
 from bluebottle.activity_pub.parsers import JSONLDParser
@@ -18,7 +20,7 @@ from bluebottle.activity_pub.serializers.json_ld import (
     OrganizationSerializer, GoodDeedSerializer, ImageSerializer,
     CrowdFundingSerializer, CollectCampaignSerializer, PlaceSerializer, AddressSerializer,
     GrantApplicationSerializer,
-    DoGoodEventSerializer, SubEventSerializer, UpdateSerializer,
+    DoGoodEventSerializer, SubEventSerializer, TombstoneSerializer, UpdateSerializer,
     DeleteSerializer, StartSerializer, CancelSerializer, FinishSerializer
 )
 from bluebottle.clients.utils import LocalTenant
@@ -32,6 +34,18 @@ class ActivityPubView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return self.queryset.filter(iri__isnull=True)
+
+    def retrieve(self, *args, **kwargs):
+        try:
+            return super().retrieve(*args, **kwargs)
+        except Http404:
+            try:
+                tombstone = Tombstone.objects.get(**kwargs)
+                serializer = TombstoneSerializer(instance=tombstone)
+                return response.Response(serializer.data, status=status.HTTP_410_GONE)
+            except Tombstone.DoesNotExist:
+                raise Http404
+
 
 
 class PersonView(ActivityPubView):

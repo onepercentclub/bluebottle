@@ -58,6 +58,7 @@ class PersonAPITestCase(ActivityPubTestCase):
 
     def test_get_person(self):
         response = self.client.get(self.person_url)
+        self.assertEqual(response.status_code, 200)
 
         self.assertEqual(
             response.json(),
@@ -76,5 +77,26 @@ class PersonAPITestCase(ActivityPubTestCase):
                     'publicKeyPem': self.person.public_key.public_key_pem
                 },
                 'type': 'Person'
+            }
+        )
+
+    def test_get_deletedperson(self):
+        pk = self.person.pk
+        self.person.delete()
+        response = self.client.get(self.person_url)
+        self.assertEqual(response.status_code, 410)
+
+        self.assertEqual(
+            response.json(),
+            {
+                '@context': [
+                    'https://www.w3.org/ns/activitystreams',
+                    'https://w3id.org/security/v1',
+                    'https://goodup.com/json-ld'
+                ],
+                'id': self.build_absolute_url(reverse('json-ld:person', args=(pk, ))),
+                'type': 'Tombstone',
+                'formerType': 'Person',
+
             }
         )

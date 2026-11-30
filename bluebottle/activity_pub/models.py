@@ -3,7 +3,7 @@ from urllib.parse import urlparse
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from django.contrib.contenttypes.models import ContentType
-from django.db import models, connection
+from django.db import models, connection, transaction
 from django.db.models import Q
 from django.urls import reverse, resolve
 from django.utils.translation import gettext_lazy as _
@@ -51,9 +51,51 @@ class ActivityPubModel(PolymorphicModel):
                 reverse(f'json-ld:{model_name}', args=(str(self.pk),))
             )
 
+    def delete(self, using=None, keep_parents=False):
+        """
+        Instead of removing the object, replace it with a TombuStone that keeps the same pk.
+
+        All subclass rows (e.g. DoGoodEvent -> Event) are deleted using keep_parents=True,
+        so only the ActivityPubModel row remains. That row is then turned into a TombuStone.
+        """
+        if not keep_parents and self.is_local and not isinstance(self, Tombstone):
+            parents = [
+                parent.objects.non_polymorphic().get(pk=self.pk) for parent in self._meta.get_parent_list()
+            ]
+
+            Tombstone.objects.create(
+                activitypubmodel_ptr=self,
+                former_type=self.__class__.__name__,
+            )
+
+            result = super().delete(using=using, keep_parents=True)
+
+            for parent in parents:
+                if type(parent) == ActivityPubModel:
+                    # We keep the ActivityPubModel but set its content type
+                    parent.polymorphic_ctype = ContentType.objects.get_for_model(Tombstone)
+                    parent.save()
+                else:
+                    # Submodel are deleted.
+                    parent.delete(using=using, keep_parents=True)
+
+            return result
+        else:
+            return super().delete(using=using, keep_parents=keep_parents)
+
+
     class Meta:
         verbose_name = _("GoodUp Connect object")
         verbose_name_plural = _("GoodUp Connect objects")
+
+
+class Tombstone(ActivityPubModel):
+    former_type = models.CharField(max_length=200)
+    also_known_as = models.URLField(null=True)
+
+    class Meta:
+        verbose_name = _("Tombustone")
+        verbose_name_plural = _("Tombstones")
 
 
 class Actor(ActivityPubModel):

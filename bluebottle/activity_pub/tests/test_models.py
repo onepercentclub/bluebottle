@@ -4,14 +4,18 @@ from cryptography.hazmat.primitives.serialization import load_pem_public_key, lo
 
 from django.urls import reverse
 
-from bluebottle.activity_pub.tests.factories import FollowFactory, PersonFactory, OrganizationFactory, PublicKeyFactory
+from bluebottle.activity_pub.tests.factories import (
+    FollowFactory, PersonFactory, OrganizationFactory, PublicKeyFactory, DoGoodEventFactory
+)
 from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
     OrganizationFactory as BluebottleOrganizationFactory
 )
 from bluebottle.test.utils import BluebottleTestCase
-from bluebottle.activity_pub.models import ActivityPubModel, Person, Organization
+from bluebottle.activity_pub.models import (
+    ActivityPubModel, Person, Organization, Actor, Event, DoGoodEvent, ThombStone
+)
 
 
 class ActivityPubModelTestCase(BluebottleTestCase):
@@ -23,6 +27,39 @@ class ActivityPubModelTestCase(BluebottleTestCase):
         self.assertEqual(
             ActivityPubModel(iri='https://example.com').pub_url, 'https://example.com'
         )
+
+    def test_delete_creates_thombstone(self):
+        event = DoGoodEventFactory.create()
+        pk = event.pk
+
+        event.delete()
+
+        self.assertFalse(DoGoodEvent.objects.filter(pk=pk).exists())
+        self.assertFalse(Event.objects.non_polymorphic().filter(pk=pk).exists())
+
+        thombstone = ActivityPubModel.objects.get(pk=pk)
+        self.assertIsInstance(thombstone, ThombStone)
+        self.assertEqual(thombstone.formerType, 'DoGoodEvent')
+
+    def test_delete_direct_subclass_creates_thombstone(self):
+        person = PersonFactory.create()
+        pk = person.pk
+
+        person.delete()
+
+        self.assertFalse(Actor.objects.non_polymorphic().filter(pk=pk).exists())
+        thombstone = ThombStone.objects.get(pk=pk)
+        self.assertEqual(thombstone.formerType, 'Person')
+        self.assertIsNone(thombstone.iri)
+
+    def test_delete_thombstone(self):
+        person = PersonFactory.create()
+        pk = person.pk
+        person.delete()
+
+        ThombStone.objects.get(pk=pk).delete()
+
+        self.assertFalse(ActivityPubModel.objects.filter(pk=pk).exists())
 
 
 class PersonTestCase(BluebottleTestCase):

@@ -1,4 +1,7 @@
+from django.db import connection
+
 from rest_framework import serializers
+from rest_framework.reverse import reverse
 
 from bluebottle.activity_pub.adapters import adapter
 from bluebottle.activity_pub.models import (
@@ -14,6 +17,7 @@ from bluebottle.activity_pub.models import (
     Person,
     PublicKey,
     Create,
+    Tombstone,
     Update,
     Delete,
     Start,
@@ -467,3 +471,22 @@ class ActivitySerializer(PolymorphicActivityPubSerializer):
 
     class Meta:
         model = Activity
+
+
+class TombStoneIdField(ActivityPubIdField):
+    def __init__(self, *args, **kwargs):
+        serializers.CharField.__init__(self, source='*', read_only=True)
+
+    def to_representation(self, instance):
+        return connection.tenant.build_absolute_url(
+            reverse(f'json-ld:{instance.former_type.lower()}', args=(instance.pk, ))
+        )
+
+
+class TombstoneSerializer(ActivityPubSerializer):
+    id = TombStoneIdField()
+    type = TypeField('Tombstone')
+
+    class Meta(ActivityPubSerializer.Meta):
+        model = Tombstone
+        fields = ActivityPubSerializer.Meta.fields + ('former_type', )

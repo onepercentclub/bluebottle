@@ -13,6 +13,10 @@ from bluebottle.activity_pub.models.activities import Activity
 
 from bluebottle.utils.utils import get_subclasses
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class Join(Activity):
 
@@ -264,10 +268,8 @@ class TeamJoin(BaseJoin):
     @property
     def default_recipients(self):
         if not self.actor.is_local:
-            if not self.actor.adopted.activity.activity_pub_model.source.is_local:
-                yield self.actor.adopted.activity.activity_pub_model.source
-            else:
-                yield self.actor.captain.source
+            # The join should be send to the captains platform
+            yield self.actor.captain.source
         else:
             yield self.object.source
 
@@ -319,6 +321,8 @@ class TeamMemberJoin(BaseJoin):
             self.contributor.states.reapply(save=True, local=True)
         elif self.contributor.status in ('removed', 'cancelled'):
             self.contributor.states.readd(save=True, local=True)
+        else:
+            logger.info(f'join for {self.contributor} cannot be processed. Current status: {self.contributor.status}')
 
     class Meta:
         proxy = True

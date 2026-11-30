@@ -14,13 +14,6 @@ def notify(message_class, membership):
     transaction.on_commit(message.compose_and_send, robust=True)
 
 
-def is_direct_delete(origin):
-    """Only mail for deleted memberships, not for cascades from a member or organisation."""
-    if isinstance(origin, QuerySet):
-        return origin.model is OrganizationMember
-    return isinstance(origin, OrganizationMember)
-
-
 @receiver(pre_save, sender=OrganizationMember)
 def remember_previous_membership(sender, instance, raw=False, **kwargs):
     instance._previous_membership = None
@@ -48,5 +41,11 @@ def membership_saved(sender, instance, created, raw=False, **kwargs):
 
 @receiver(post_delete, sender=OrganizationMember)
 def membership_deleted(sender, instance, origin=None, **kwargs):
+    def is_direct_delete(origin):
+        """Only mail for deleted memberships, not for cascades from a member or organisation."""
+        if isinstance(origin, QuerySet):
+            return origin.model is OrganizationMember
+        return isinstance(origin, OrganizationMember)
+
     if is_direct_delete(origin):
         notify(OrganizationMemberRemovedMessage, instance)

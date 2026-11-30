@@ -1,61 +1,25 @@
-from rest_framework import generics
-from rest_framework import filters
 from rest_framework import response
 
 from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
-    IsAuthenticated, IsOwnerOrReadOnly, IsOwner, OneOf, TenantConditionalOpenClose
+    IsAuthenticated, IsOwnerOrReadOnly, OneOf, TenantConditionalOpenClose
 )
-
-from rest_framework_json_api.pagination import JsonApiPageNumberPagination
-from rest_framework_json_api.parsers import JSONParser
-from rest_framework_json_api.views import AutoPrefetchMixin
-
-from rest_framework_jwt.authentication import JSONWebTokenAuthentication
 
 from bluebottle.utils.views import (
-    ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination,
+    CreateAPIView, ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination, RetrieveUpdateAPIView,
 )
 
-from bluebottle.bluebottle_drf2.renderers import BluebottleJSONAPIRenderer, ElasticSearchJSONAPIRenderer
+from bluebottle.bluebottle_drf2.renderers import ElasticSearchJSONAPIRenderer
+from bluebottle.files.views import ImageContentView
 
 from bluebottle.organizations.filters import OrganizationSearchFilter
 from bluebottle.organizations.serializers import (
-    OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer,
-    OrganizationPreviewSerializer
+    OrganizationSerializer, OrganizationDetailSerializer,
+    OrganizationPreviewSerializer, OrganizationImageSerializer, OrganizationLogoSerializer
 )
 from bluebottle.organizations.models import (
-    Organization, OrganizationContact
+    Organization,
 )
-
-
-class OrganizationPagination(JsonApiPageNumberPagination):
-    page_size = 8
-
-
-class OrganizationContactList(AutoPrefetchMixin, generics.CreateAPIView):
-    queryset = OrganizationContact.objects.all()
-    serializer_class = OrganizationContactSerializer
-    permission_classes = (IsAuthenticated, )
-    filter_backends = (filters.SearchFilter,)
-    search_fields = ['name']
-    renderer_classes = (BluebottleJSONAPIRenderer, )
-    parser_classes = (JSONParser, )
-    authentication_classes = (
-        JSONWebTokenAuthentication,
-    )
-
-
-class OrganizationContactDetail(AutoPrefetchMixin, generics.RetrieveUpdateAPIView):
-    queryset = OrganizationContact.objects.all()
-    serializer_class = OrganizationContactSerializer
-
-    renderer_classes = (BluebottleJSONAPIRenderer, )
-    parser_classes = (JSONParser, )
-    permission_classes = (IsAuthenticated, IsOwner)
-    authentication_classes = (
-        JSONWebTokenAuthentication,
-    )
 
 
 class OrganizationPreviewList(JsonApiViewMixin, ListAPIView):
@@ -85,34 +49,14 @@ class OrganizationPreviewList(JsonApiViewMixin, ListAPIView):
     )
 
 
-class OrganizationSearchFilter(filters.SearchFilter):
-    search_param = "filter[search]"
-
-
-class OrganizationList(AutoPrefetchMixin, generics.ListCreateAPIView):
+class OrganizationList(JsonApiViewMixin, CreateAPIView):
     model = Organization
     queryset = Organization.objects.all()
     serializer_class = OrganizationSerializer
-    pagination_class = OrganizationPagination
-
-    filter_backends = (OrganizationSearchFilter, )
-
-    search_fields = ['name']
-
     permission_classes = (IsAuthenticated,)
-    renderer_classes = (BluebottleJSONAPIRenderer, )
-    parser_classes = (JSONParser, )
-
-    authentication_classes = (
-        JSONWebTokenAuthentication,
-    )
-
-    prefetch_for_includes = {
-        'owner': ['owner'],
-    }
 
 
-class OrganizationDetail(AutoPrefetchMixin, generics.RetrieveUpdateAPIView):
+class OrganizationDetail(JsonApiViewMixin, RetrieveUpdateAPIView):
     model = Organization
     queryset = Organization.objects.all()
     serializer_class = OrganizationDetailSerializer
@@ -120,8 +64,15 @@ class OrganizationDetail(AutoPrefetchMixin, generics.RetrieveUpdateAPIView):
         TenantConditionalOpenClose,
         OneOf(IsOwnerOrReadOnly, IsStaffMember),
     )
-    renderer_classes = (BluebottleJSONAPIRenderer, )
-    parser_classes = (JSONParser, )
-    authentication_classes = (
-        JSONWebTokenAuthentication,
-    )
+
+
+class OrganizationImage(ImageContentView):
+    queryset = Organization.objects
+    field = 'image'
+    allowed_sizes = OrganizationImageSerializer.sizes
+
+
+class OrganizationLogo(ImageContentView):
+    queryset = Organization.objects
+    field = 'logo'
+    allowed_sizes = OrganizationLogoSerializer.sizes

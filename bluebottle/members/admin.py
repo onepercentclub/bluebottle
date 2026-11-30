@@ -125,9 +125,6 @@ class MemberCreationForm(MemberForm):
         return user
 
 
-SUPERUSER_IMPERSONATION_MESSAGE = _("Can't impersonate another superuser")
-
-
 class SocialLoginSettingsInline(admin.TabularInline):
     extra = 1
     model = SocialLoginSettings
@@ -1071,7 +1068,7 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
         if not request.user.is_superuser:
             return HttpResponseForbidden('Not allowed to login as user')
         if get_object_or_404(Member, pk=pk).is_superuser:
-            return HttpResponseForbidden(SUPERUSER_IMPERSONATION_MESSAGE)
+            return HttpResponseForbidden(_("Can't impersonate another superuser"))
         return self.login_as(request, pk)
 
     @confirmation_form(
@@ -1098,7 +1095,7 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
             return '-'
 
         if request.user.is_superuser and obj.is_superuser:
-            return SUPERUSER_IMPERSONATION_MESSAGE
+            return _("Can't impersonate another superuser")
 
         links = []
         if can_hijack(hijacker=request.user, hijacked=obj):

@@ -17,7 +17,7 @@ from bluebottle.activity_pub.views import InboxView, JSONLDView
 from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.organizations.models import Organization as BluebottleOrganization
 from bluebottle.test.factory_models.organizations import OrganizationFactory as BluebottleOrganizationFactory
-from bluebottle.test.utils import BluebottleTestCase
+from bluebottle.test.utils import BluebottleTestCase, BluebottleAdminTestCase
 
 SHP = 'http://shp.localhost:8099'
 CONTEXT = ['https://www.w3.org/ns/activitystreams', 'https://w3id.org/security/v1', 'https://goodup.com/json-ld']
@@ -349,3 +349,76 @@ class OrganizationLinkOutboundTestCase(SocialHandprintMixin, BluebottleTestCase)
 
         self.assertEqual(Accept.objects.filter(object=self.link).count(), 1)
         self.assertFalse(Reject.objects.filter(object=self.link).exists())
+
+
+class OrganizationLinkAdminTestCase(SocialHandprintMixin, BluebottleAdminTestCase):
+    csrf_checks = False
+
+    def setUp(self):
+        super().setUp()
+        self.link = self.receive_link()
+        self.app.set_user(self.superuser)
+
+    def test_change_view(self):
+        url = reverse('admin:activity_pub_organizationlink_change', args=(self.link.pk, ))
+        page = self.app.get(url)
+
+        self.assertContains(page, 'Stichting Voorbeeld')
+        self.assertContains(page, 'Description from the SHP organization')
+        self.assertContains(page, 'https://voorbeeld.nl')
+        self.assertContains(page, reverse('admin:activity_pub_organizationlink_accept', args=(self.link.pk, )))
+
+    def test_accept_button(self):
+        url = reverse('admin:activity_pub_organizationlink_accept', args=(self.link.pk, ))
+        self.app.get(url).follow()
+
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.status, 'accepted')
+        self.assertTrue(Recipient.objects.filter(
+            activity__in=Accept.objects.filter(object=self.link), actor=self.service
+        ).exists())
+
+    def test_reject_button(self):
+        url = reverse('admin:activity_pub_organizationlink_reject', args=(self.link.pk, ))
+        self.app.get(url).follow()
+
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.status, 'rejected')
+        self.assertTrue(Reject.objects.filter(object=self.link).exists())
+
+    def test_accept_action(self):
+        page = self.app.get(reverse('admin:activity_pub_organizationlink_changelist'))
+        form = page.forms['changelist-form']
+        form['action'] = 'accept_organization_links'
+        form['_selected_action'] = [self.link.pk]
+        form.submit()
+
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.status, 'accepted')
+
+    def test_staff_cannot_accept(self):
+        url = reverse('admin:activity_pub_organizationlink_accept', args=(self.link.pk, ))
+        self.app.get(url, user=self.staff_member, status=403)
+
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.status, 'pending')
+
+    def test_following_admin_with_service(self):
+        page = self.app.get(reverse('admin:activity_pub_following_changelist'))
+        self.assertContains(page, 'Social Handprint')
+
+        page = self.app.get(reverse('admin:activity_pub_following_change', args=(self.follow.pk, )))
+        self.assertContains(page, 'Social Handprint')
+
+    def test_organization_admin_shows_link(self):
+        self.link.accept()
+        page = self.app.get(reverse('admin:organizations_organization_change', args=(self.organization.pk, )))
+
+        self.assertContains(page, 'Stichting Voorbeeld')
+        self.assertContains(page, 'https://voorbeeld.nl')
+
+    def test_organization_admin_without_link(self):
+        other = BluebottleOrganizationFactory.create()
+        page = self.app.get(reverse('admin:organizations_organization_change', args=(other.pk, )))
+
+        self.assertNotContains(page, 'Stichting Voorbeeld')

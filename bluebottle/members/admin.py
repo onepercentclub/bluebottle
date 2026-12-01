@@ -528,7 +528,7 @@ class MemberOrganizationInline(admin.TabularInline):
 
 @admin.register(Member)
 class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
-    raw_id_fields = ('partner_organization', 'place', 'location', 'avatar')
+    raw_id_fields = ('place', 'location', 'avatar')
     date_hierarchy = 'date_joined'
 
     formfield_overrides = {

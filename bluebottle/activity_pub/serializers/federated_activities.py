@@ -320,9 +320,9 @@ class FormattedAddressField(serializers.CharField):
         super().__init__(*args, **kwargs)
 
     def to_representation(self, value):
-        if value.geofeature:
-            return value.geofeature.place_name
-        return value.formatted_address or value.locality or '-'
+        geofeature = value.geofeature
+        name = geofeature and (geofeature.place_name or geofeature.name)
+        return name or value.formatted_address or value.locality or '-'
 
     def to_internal_value(self, value):
         return {'formatted_address': value}
@@ -330,8 +330,8 @@ class FormattedAddressField(serializers.CharField):
 
 class LocationSerializer(FederatedObjectBaseSerializer):
     type = TypeField('Place')
-    latitude = serializers.FloatField(source='position.x', allow_null=True)
-    longitude = serializers.FloatField(source='position.y', allow_null=True)
+    latitude = serializers.FloatField(source='position.y', allow_null=True)
+    longitude = serializers.FloatField(source='position.x', allow_null=True)
     name = FormattedAddressField()
     place_type = serializers.SerializerMethodField()
     identifier = IdentifierField(required=False, allow_null=True)

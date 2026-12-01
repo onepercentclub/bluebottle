@@ -250,7 +250,13 @@ class OrganizationSerializer(FederatedObjectBaseSerializer):
     name = serializers.CharField(allow_null=True)
     preferred_username = serializers.CharField(allow_null=True, source='slug')
     summary = serializers.CharField(
-        source='description',
+        source='slogan',
+        allow_blank=True,
+        allow_null=True,
+        required=False
+    )
+    content = RichTextField(
+        source='story',
         allow_blank=True,
         allow_null=True,
         required=False
@@ -260,7 +266,7 @@ class OrganizationSerializer(FederatedObjectBaseSerializer):
     class Meta:
         model = Organization
         fields = FederatedObjectBaseSerializer.Meta.fields + (
-            'name', 'summary', 'icon', 'preferred_username'
+            'name', 'summary', 'content', 'icon', 'preferred_username'
         )
 
 

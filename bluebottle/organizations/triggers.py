@@ -10,7 +10,7 @@ from bluebottle.fsm.triggers import (
 class OrganizationTriggers(TriggerManager):
     triggers = [
         ModelChangedTrigger(
-            ['name', 'description', 'logo', 'website'],
+            ['name', 'logo', 'website'],
             effects=[SyncEffect]
         ),
     ]

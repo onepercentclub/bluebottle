@@ -4,6 +4,7 @@ import django.db.models.deletion
 import parler.fields
 import parler.models
 from django.db import migrations, models, connection
+from bluebottle.clients.utils import LocalTenant
 
 
 def copy_request_access_instructions(apps, schema_editor):

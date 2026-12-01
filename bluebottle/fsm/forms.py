@@ -46,7 +46,7 @@ class StateMachineModelForm(forms.ModelForm, metaclass=StateMachineModelFormMeta
         super(StateMachineModelForm, self).__init__(*args, **kwargs)
         for field in self.state_machine_fields:
             machine = getattr(self.instance, field)
-            transitions = [] if self.instance._state.adding else machine.possible_transitions()
+            transitions = [] if self.instance._state.adding else machine.possible_transitions(user=self.user)
 
             self.fields[field].widget.attrs['obj'] = self.instance
             self.fields[field].label = _('Transitions')

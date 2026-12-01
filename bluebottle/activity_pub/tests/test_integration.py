@@ -908,7 +908,7 @@ class LinkTestCase(ActivityPubTestCase):
         if not location:
             return
 
-        with LocalTenant(self.other_tenant):
+        with LocalTenant(self.consumer):
             event = Event.objects.get()
             link = LinkedActivity.objects.get()
 

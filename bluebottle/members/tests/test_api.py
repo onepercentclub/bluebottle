@@ -1480,6 +1480,8 @@ class CurrentMemberAPITestCase(APITestCase):
         self.assertEqual(included[0]['id'], str(organization.pk))
         self.assertEqual(included[0]['attributes']['name'], 'GoodUp')
         self.assertEqual(included[0]['attributes']['slug'], organization.slug)
+        self.assertNotIn('members', included[0].get('relationships', {}))
+        self.assertNotIn('stats', included[0].get('meta', {}))
 
     def test_without_organization(self):
         self.perform_get(user=self.user)

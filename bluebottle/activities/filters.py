@@ -26,7 +26,7 @@ from bluebottle.categories.models import Category
 from bluebottle.geo.models import Country, Location, Place
 from bluebottle.initiatives.models import InitiativePlatformSettings, Theme
 from bluebottle.offices.models import OfficeRegion, OfficeSubRegion
-from bluebottle.organizations.models import Organization
+from bluebottle.organizations.models import Organization, OrganizationMember
 from bluebottle.segments.models import SegmentType
 from bluebottle.time_based.models import Skill
 from bluebottle.utils.filters import (
@@ -269,6 +269,24 @@ class ManagingFacet(Facet):
 
             if not user.is_authenticated:
                 return MatchNone()
+
+            organizations = [
+                str(pk) for pk in OrganizationMember.objects.filter(
+                    member=user
+                ).values_list('organization_id', flat=True)
+            ]
+            if organizations:
+                return Bool(
+                    should=[
+                        Term(manager=user.id),
+                        Nested(
+                            path="organization",
+                            query=Terms(organization__id=organizations),
+                        ),
+                    ],
+                    minimum_should_match=1,
+                )
+
             return Term(manager=user.id)
 
 

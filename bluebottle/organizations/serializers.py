@@ -1,6 +1,9 @@
 from builtins import object
 
+from django.core.validators import validate_email
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework_json_api.relations import ResourceRelatedField
 from rest_framework_json_api.serializers import ModelSerializer
 
@@ -9,7 +12,10 @@ from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer,
     SorlImageField,
 )
+from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.organizations.models import Organization, OrganizationContact, OrganizationMember
+from bluebottle.organizations.permissions import IsOrganizationMemberOrStaff
+from bluebottle.scim.models import SCIMPlatformSettings
 from bluebottle.utils.fields import (
     RichTextField,
     ValidationErrorsField,
@@ -139,6 +145,62 @@ class OrganizationMemberSerializer(ModelSerializer):
     class JSONAPIMeta(object):
         resource_name = 'organization-members'
         included_resources = ['member']
+
+
+class OrganizationLogoSerializer(serializers.ModelSerializer):
+    class Meta(object):
+        model = Organization
+        fields = ('logo',)
+        extra_kwargs = {'logo': {'required': True, 'allow_null': False}}
+
+
+class OrganizationMemberCreateSerializer(OrganizationMemberSerializer):
+    email = serializers.CharField(write_only=True)
+    member = ResourceRelatedField(read_only=True)
+    organization = ResourceRelatedField(queryset=Organization.objects.all())
+
+    def validate(self, data):
+        email = data.pop('email').strip()
+        organization = data['organization']
+
+        user = self.context['request'].user
+        if not IsOrganizationMemberOrStaff().has_object_action_permission(
+            self.context['request'].method, user, organization
+        ):
+            raise PermissionDenied()
+
+        member = Member.objects.filter(email__iexact=email).first()
+        if not member:
+            try:
+                validate_email(email)
+            except Exception:
+                raise serializers.ValidationError(_('Not a valid email address'), code='invalid')
+
+            member_settings = MemberPlatformSettings.load()
+            if (
+                (member_settings.closed or member_settings.confirm_signup) and
+                not SCIMPlatformSettings.load().enabled
+            ):
+                member = Member.create_by_email(email)
+            else:
+                raise serializers.ValidationError(
+                    _('User with email address not found'), code='not_found'
+                )
+
+        if organization.members.filter(member=member).exists():
+            raise serializers.ValidationError(
+                _('Already a member of this organisation'), code='exists'
+            )
+        if OrganizationMember.objects.filter(member=member).exists():
+            raise serializers.ValidationError(
+                _('This member already belongs to another organisation.'), code='exists'
+            )
+
+        data['member'] = member
+        return data
+
+    class Meta(OrganizationMemberSerializer.Meta):
+        fields = OrganizationMemberSerializer.Meta.fields + ('email', 'organization')
 
 
 class OrganizationDetailSerializer(OrganizationSerializer):

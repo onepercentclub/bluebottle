@@ -28,19 +28,19 @@ class JSONLDView(generics.RetrieveAPIView):
 
     queryset = ActivityPubModel.objects.filter(iri__isnull=True)
 
-    def retrieve(self, *args, **kwargs):
-        try:
-            return super().retrieve(*args, **kwargs)
-        except Http404:
-            try:
-                tombstone = Tombstone.objects.get(**kwargs)
-                if tombstone.also_known_as:
-                    return HttpResponseRedirect(tombstone.also_known_as, status=301)
-                else:
-                    serializer = ActivityPubSerializer(instance=tombstone)
-                    return response.Response(serializer.data, status=status.HTTP_410_GONE)
-            except Tombstone.DoesNotExist:
-                raise Http404
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+
+        status_code = status.HTTP_200_OK
+
+        if isinstance(instance, Tombstone):
+            if instance.also_known_as:
+                return HttpResponseRedirect(instance.also_known_as, status=status.HTTP_301_MOVED_PERMANENTLY)
+
+            status_code = status.HTTP_410_GONE
+
+        return response.Response(serializer.data, status=status_code)
 
 
 @app.task(
@@ -51,6 +51,8 @@ def create_task(request, tenant):
         serializer = ActivityPubSerializer(
             data=request.data, context={'request': request}
         )
+
+        print(request.data['id'], request.auth)
 
         serializer.is_valid(raise_exception=True)
 

@@ -39,6 +39,7 @@ from bluebottle.geo.models import Geolocation
 from bluebottle.grant_management.tests.factories import GrantApplicationFactory
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import MemberPlatformSettings
+from bluebottle.organizations.merge import merge_organizations
 from bluebottle.segments.tests.factories import SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import CountryFactory, GeolocationFactory
@@ -259,6 +260,18 @@ class ActivityPubTestCase:
         with LocalTenant(self.consumer):
             self.event = Event.objects.get()
             self.assertEqual(self.event.name, self.model.title)
+
+    def test_move_organization(self):
+        self.test_publish()
+
+        new_organization = OrganizationFactory.create(name='New organization')
+        adapter.sync(new_organization)
+
+        merge_organizations([self.model.organization], new_organization)
+        __import__('ipdb').set_trace()
+
+        self.assertFalse()
+
 
     def test_automatic_publish_on_approve(self):
         self.test_accept()
@@ -494,6 +507,7 @@ class SyncTestCase(ActivityPubTestCase):
         self.assertEqual(
             actor.adopted.name, 'New name'
         )
+
 
     def test_sync_organization_supplier(self):
         self.test_accept()
@@ -1016,7 +1030,7 @@ class SyncDeedTestCase(SyncTestCase, BluebottleTestCase):
         super().create(
             start=(datetime.now() + timedelta(days=10)).date(),
             end=(datetime.now() + timedelta(days=20)).date(),
-            organization=None,
+            organization=OrganizationFactory.create(),
             **kwargs
         )
         if 'status' not in kwargs:

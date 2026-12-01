@@ -72,16 +72,22 @@ class ActivityPubModel(PolymorphicModel):
                 parent.objects.non_polymorphic().get(pk=self.pk) for parent in self._meta.get_parent_list()
             ]
 
+            if also_known_as:
+                for relation in self._meta.related_objects:
+                    relation.related_model._base_manager.filter(
+                        **{relation.field.name: self}
+                    ).update(**{relation.field.name: also_known_as})
+
             Tombstone.objects.create(
                 activitypubmodel_ptr=self,
                 former_type=self.__class__.__name__,
-                also_known_as=also_known_as
+                also_known_as=also_known_as.pub_url
             )
 
             result = super().delete(using=using, keep_parents=True)
 
             for parent in parents:
-                if type(parent) is not ActivityPubModel:
+                if type(parent) is ActivityPubModel:
                     # We keep the ActivityPubModel but set its content type
                     parent.polymorphic_ctype = ContentType.objects.get_for_model(Tombstone)
                     parent.save()

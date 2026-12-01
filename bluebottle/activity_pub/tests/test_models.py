@@ -12,7 +12,7 @@ from bluebottle.test.factory_models.organizations import (
 )
 from bluebottle.test.utils import BluebottleTestCase
 from bluebottle.activity_pub.models import (
-    ActivityPubModel, Actor, Event, DoGoodEvent, ThombStone
+    ActivityPubModel, Actor, Event, DoGoodEvent, Tombstone
 )
 
 
@@ -26,7 +26,7 @@ class ActivityPubModelTestCase(BluebottleTestCase):
             ActivityPubModel(iri='https://example.com').pub_url, 'https://example.com'
         )
 
-    def test_delete_creates_thombstone(self):
+    def test_delete_creates_tombstone(self):
         event = DoGoodEventFactory.create()
         pk = event.pk
 
@@ -35,27 +35,27 @@ class ActivityPubModelTestCase(BluebottleTestCase):
         self.assertFalse(DoGoodEvent.objects.filter(pk=pk).exists())
         self.assertFalse(Event.objects.non_polymorphic().filter(pk=pk).exists())
 
-        thombstone = ActivityPubModel.objects.get(pk=pk)
-        self.assertIsInstance(thombstone, ThombStone)
-        self.assertEqual(thombstone.formerType, 'DoGoodEvent')
+        tombstone = ActivityPubModel.objects.get(pk=pk)
+        self.assertIsInstance(tombstone, Tombstone)
+        self.assertEqual(tombstone.former_type, 'DoGoodEvent')
 
-    def test_delete_direct_subclass_creates_thombstone(self):
+    def test_delete_direct_subclass_creates_tombstone(self):
         person = PersonFactory.create()
         pk = person.pk
 
         person.delete()
 
         self.assertFalse(Actor.objects.non_polymorphic().filter(pk=pk).exists())
-        thombstone = ThombStone.objects.get(pk=pk)
-        self.assertEqual(thombstone.formerType, 'Person')
-        self.assertIsNone(thombstone.iri)
+        tombstone = Tombstone.objects.get(pk=pk)
+        self.assertEqual(tombstone.former_type, 'Person')
+        self.assertIsNone(tombstone.iri)
 
-    def test_delete_thombstone(self):
+    def test_delete_tombstone(self):
         person = PersonFactory.create()
         pk = person.pk
         person.delete()
 
-        ThombStone.objects.get(pk=pk).delete()
+        Tombstone.objects.get(pk=pk).delete()
 
         self.assertFalse(ActivityPubModel.objects.filter(pk=pk).exists())
 

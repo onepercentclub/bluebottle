@@ -20,6 +20,7 @@ from bluebottle.activity_pub.models import (
     Tombstone,
     Reject,
     Update,
+    Move,
     Delete,
     Start,
     Cancel,
@@ -485,6 +486,16 @@ class UpdateSerializer(BaseActivitySerializer):
         return super().to_internal_value(data)
 
 
+class MoveSerializer(BaseActivitySerializer):
+    type = TypeField('Move')
+    object = RelatedResourceField(type=('Organization', 'Person', ))
+    target = RelatedResourceField(type=('Organization', 'Person', ))
+
+    class Meta(BaseActivitySerializer.Meta):
+        model = Move
+        fields = BaseActivitySerializer.Meta.fields + ('target', )
+
+
 class DeleteSerializer(BaseActivitySerializer):
     type = TypeField('Delete')
     object = RelatedResourceField(
@@ -556,11 +567,11 @@ class TombStoneIdField(ActivityPubIdField):
 
     def to_representation(self, instance):
         return connection.tenant.build_absolute_url(
-            reverse(f'json-ld:{instance.former_type.lower()}', args=(instance.pk, ))
+            reverse(f'json-ld:resource', args=(instance.former_type.lower(), instance.pk, ))
         )
 
 
-class TombstoneSerializer(ActivityPubIdField):
+class TombstoneSerializer(BaseActivityPubSerializer):
     id = TombStoneIdField()
     type = TypeField('Tombstone')
 

@@ -11,15 +11,19 @@ def copy_request_access_instructions(apps, schema_editor):
     PasswordAuthentication = apps.get_model('members', 'PasswordAuthentication')
     PasswordAuthenticationTranslation = apps.get_model('members', 'PasswordAuthenticationTranslation')
 
-    translations = MemberPlatformSettingsTranslation.objects.all()
+    Client = apps.get_model('clients', 'Client')
+    tenant = Client.objects.get(schema_name=connection.tenant.schema_name)
 
-    for password_authentication in PasswordAuthentication.objects.all():
-        for translation in translations:
-            PasswordAuthenticationTranslation.objects.create(
-                master=password_authentication,
-                language_code=translation.language_code,
-                request_access_instructions=translation.request_access_instructions,
-            )
+    with LocalTenant(tenant):
+        translations = MemberPlatformSettingsTranslation.objects.all()
+
+        for password_authentication in PasswordAuthentication.objects.all():
+            for translation in translations:
+                PasswordAuthenticationTranslation.objects.create(
+                    master=password_authentication,
+                    language_code=translation.language_code,
+                    request_access_instructions=translation.request_access_instructions,
+                )
 
 
 def copy_request_access_instructions_back(apps, schema_editor):
@@ -31,12 +35,16 @@ def copy_request_access_instructions_back(apps, schema_editor):
     if not settings:
         return
 
-    for translation in PasswordAuthenticationTranslation.objects.order_by('master_id'):
-        MemberPlatformSettingsTranslation.objects.get_or_create(
-            master=settings,
-            language_code=translation.language_code,
-            defaults={'request_access_instructions': translation.request_access_instructions},
-        )
+    Client = apps.get_model('clients', 'Client')
+    tenant = Client.objects.get(schema_name=connection.tenant.schema_name)
+
+    with LocalTenant(tenant):
+        for translation in PasswordAuthenticationTranslation.objects.order_by('master_id'):
+            MemberPlatformSettingsTranslation.objects.get_or_create(
+                master=settings,
+                language_code=translation.language_code,
+                defaults={'request_access_instructions': translation.request_access_instructions},
+            )
 
 
 class Migration(migrations.Migration):

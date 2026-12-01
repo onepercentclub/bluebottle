@@ -146,10 +146,11 @@ class TriggerMixin(object):
         # create a new statemachine when copying models.
         # Without this model.states.instance still points to the old model,
         # and state changes are only reflected on the old model.
-        for name, machine_class in list(result._state_machines.items()):
-            machine = machine_class(result)
+        if hasattr(result, '_state_machines'):
+            for name, machine_class in list(result._state_machines.items()):
+                machine = machine_class(result)
 
-            setattr(result, name, machine)
+                setattr(result, name, machine)
 
         return result
 

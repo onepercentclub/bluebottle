@@ -1,4 +1,3 @@
-import json
 from urllib.parse import urlparse
 from cryptography.hazmat.primitives.serialization import load_pem_public_key, load_pem_private_key
 
@@ -8,13 +7,12 @@ from bluebottle.activity_pub.tests.factories import (
     FollowFactory, PersonFactory, OrganizationFactory, PublicKeyFactory, DoGoodEventFactory
 )
 from bluebottle.cms.models import SitePlatformSettings
-from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
     OrganizationFactory as BluebottleOrganizationFactory
 )
 from bluebottle.test.utils import BluebottleTestCase
 from bluebottle.activity_pub.models import (
-    ActivityPubModel, Person, Organization, Actor, Event, DoGoodEvent, ThombStone
+    ActivityPubModel, Actor, Event, DoGoodEvent, ThombStone
 )
 
 
@@ -68,18 +66,8 @@ class PersonTestCase(BluebottleTestCase):
 
     def test_pub_url(self):
         self.assertEqual(
-            urlparse(self.model.pub_url).path, reverse('json-ld:person', args=(self.model.pk, ))
+            urlparse(self.model.pub_url).path, reverse('json-ld:resource', args=('person', self.model.pk, ))
         )
-
-    def test_from_object(self):
-        member = BlueBottleUserFactory.create()
-
-        model = Person.objects.from_model(member)
-        self.assertTrue(model.inbox_id)
-        self.assertTrue(model.outbox_id)
-        self.assertTrue(model.public_key_id)
-        self.assertTrue(model.name, member.full_name)
-        self.assertTrue(model.member, member)
 
 
 class OrganizationTestCase(BluebottleTestCase):
@@ -88,23 +76,8 @@ class OrganizationTestCase(BluebottleTestCase):
 
     def test_pub_url(self):
         self.assertEqual(
-            urlparse(self.model.pub_url).path, reverse('json-ld:organization', args=(self.model.pk, ))
+            urlparse(self.model.pub_url).path, reverse('json-ld:resource', args=('organization', self.model.pk, ))
         )
-
-    def test_from_object(self):
-        organization = BluebottleOrganizationFactory.create(
-            slogan='Our slogan',
-            story=json.dumps({'html': '<p>Our story</p>', 'delta': ''}),
-        )
-
-        model = Organization.objects.from_model(organization)
-        self.assertTrue(model.inbox_id)
-        self.assertTrue(model.outbox_id)
-        self.assertTrue(model.public_key_id)
-        self.assertEqual(model.name, organization.name)
-        self.assertEqual(model.organization, organization)
-        self.assertEqual(model.summary, 'Our slogan')
-        self.assertIn('Our story', model.content)
 
 
 class PublicKeyTestCase(BluebottleTestCase):
@@ -140,7 +113,7 @@ class FollowTestCase(BluebottleTestCase):
         self.model = FollowFactory.create(actor=None)
 
     def test_actor(self):
-        self.assertEqual(self.model.actor.organization, self.settings.organization)
+        self.assertEqual(self.model.actor.origin, self.settings.organization)
 
     def test_recipients(self):
         self.assertEqual(

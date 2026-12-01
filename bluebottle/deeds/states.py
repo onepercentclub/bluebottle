@@ -3,7 +3,7 @@ from django.utils.translation import gettext_lazy as _
 from bluebottle.activities.forms import ActivityCancelledForm
 from bluebottle.activities.states import ActivityStateMachine, ContributorStateMachine
 from bluebottle.deeds.models import Deed, DeedParticipant
-from bluebottle.fsm.state import register, State, Transition, EmptyState
+from bluebottle.fsm.state import register, State, Transition, EmptyState, AllStates
 
 
 @register(Deed)
@@ -101,6 +101,14 @@ class DeedStateMachine(ActivityStateMachine):
         automatic=False,
     )
 
+    start = Transition(
+        AllStates(),
+        ActivityStateMachine.open,
+        name=_('Start'),
+        automatic=True,
+        description=_("Start the activity. This is only for remote activities."),
+    )
+
 
 @register(DeedParticipant)
 class DeedParticipantStateMachine(ContributorStateMachine):
@@ -118,6 +126,11 @@ class DeedParticipantStateMachine(ContributorStateMachine):
         _('Participating'),
         'accepted',
         _('This person has been signed up for the activity and was accepted automatically.')
+    )
+    cancelled = State(
+        _('Cancelled'),
+        'cancelled',
+        _("The activity has been cancelled. This person's contribution is removed.")
     )
 
     def is_user(self, user):
@@ -151,10 +164,17 @@ class DeedParticipantStateMachine(ContributorStateMachine):
     )
 
     re_accept = Transition(
-        ContributorStateMachine.succeeded,
+        [
+            ContributorStateMachine.succeeded,
+            ContributorStateMachine.new,
+            rejected,
+            withdrawn,
+        ],
         accepted,
         name=_('Reaccept'),
-        description=_("Put a participant back as participating after it was successful."),
+        description=_("Reaccept user after previously withdrawing or rejecting."),
+        automatic=False,
+        permission=is_owner
     )
 
     withdraw = Transition(
@@ -190,10 +210,43 @@ class DeedParticipantStateMachine(ContributorStateMachine):
     )
 
     accept = Transition(
-        [rejected, withdrawn],
+        [
+            ContributorStateMachine.new,
+            ContributorStateMachine.failed
+        ],
         accepted,
-        name=_('Reaccept'),
-        description=_("Reaccept user after previously withdrawing or rejecting."),
-        automatic=False,
-        permission=is_owner,
+        name=_('Accept'),
+        description=_("Accept this person as a participant of this activity."),
+        automatic=True,
+    )
+
+    fail = ContributorStateMachine.fail.extend(
+        sources=[
+            ContributorStateMachine.new,
+            ContributorStateMachine.succeeded,
+            ContributorStateMachine.failed,
+            accepted
+        ],
+    )
+
+    cancel = Transition(
+        [
+            ContributorStateMachine.new,
+            accepted,
+            ContributorStateMachine.succeeded,
+        ],
+        cancelled,
+        name=_('Cancel'),
+        passed_label=_('cancelled'),
+        description=_("Cancel the participant, because the activity was cancelled."),
+        automatic=True,
+    )
+
+    restore = Transition(
+        cancelled,
+        accepted,
+        name=_('Restore'),
+        passed_label=_('restored'),
+        description=_("Restore the participant, because the activity was restored."),
+        automatic=True,
     )

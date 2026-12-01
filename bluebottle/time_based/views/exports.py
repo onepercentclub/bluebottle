@@ -244,8 +244,8 @@ class DateParticipantExportView(TimeBasedExportView):
     participant_model = DateParticipant
 
     fields = (
-        ("user__email", "Email"),
-        ("user__full_name", "Name"),
+        ("actual_user__email", "Email"),
+        ("actual_user__full_name", "Name"),
         ("created", "Registration Date"),
         ("slot__title", "Slot id"),
         ("slot__start", "Slot start"),
@@ -253,11 +253,12 @@ class DateParticipantExportView(TimeBasedExportView):
         ("slot__status", "Slot status"),
         ("status", "Participant status"),
         ("answer", "Registration answer"),
+        ("platform_name", "Platform"),
     )
 
     interest_export_fields = (
-        ('user__email', 'Email'),
-        ('user__full_name', 'Name'),
+        ('actual_user__email', 'Email'),
+        ('actual_user__full_name', 'Name'),
         ('created', 'Registration Date'),
         ("slot__title", "Slot id"),
         ("slot__start", "Slot start"),
@@ -279,12 +280,12 @@ class DateParticipantExportView(TimeBasedExportView):
         ).prefetch_related(
             "user__segments"
         ).select_related(
-            "user", "slot"
+            "user", "slot", "remote_user"
         ).order_by('status_order', 'slot__start', 'created')
 
     def get_interest_queryset(self):
         return self.get_object().interests.alias(
             status_order=self.slot_status_order
         ).select_related(
-            'user', 'slot'
+            'user', 'slot', 'remote_user'
         ).order_by('status_order', 'created', 'pk')

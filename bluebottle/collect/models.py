@@ -77,6 +77,17 @@ class CollectActivity(Activity):
     realized = models.DecimalField(decimal_places=3, max_digits=15, null=True, blank=True)
 
     @property
+    def readonly_fields(self):
+        readonly_fields = super().readonly_fields
+
+        if self.is_adopted:
+            readonly_fields = readonly_fields + [
+                'start', 'location', 'location_hint', 'target', 'realized', 'collect_type'
+            ]
+
+        return readonly_fields
+
+    @property
     def type(self):
         return self.collect_type.translations.name if self.collect_type else None
 
@@ -156,6 +167,10 @@ class CollectActivity(Activity):
             return self.contributors.instance_of(CollectContributor)
         else:
             return CollectContributor.objects.none()
+
+    @property
+    def cancelled_contributors(self):
+        return self.participants.filter(status='cancelled')
 
     @property
     def active_contributors(self):

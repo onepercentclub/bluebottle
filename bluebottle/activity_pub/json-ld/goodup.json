@@ -57,6 +57,11 @@
     "parent": "schema:parent",
     "email": "schema:email",
     "motivation": "goodup:motivation",
+    "OrganizationLink": "goodup:OrganizationLink",
+    "HandprintOrganization": "goodup:HandprintOrganization",
+    "organization": { "@id": "goodup:organization", "@type": "@id" },
+    "handprintOrganization": { "@id": "goodup:handprintOrganization", "@type": "@id" },
+    "requestedBy": "goodup:requestedBy",
     "address": {
       "@id": "as:address",
       "@type": "@id"

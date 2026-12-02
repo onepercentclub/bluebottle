@@ -30,7 +30,6 @@ def get_relations():
     ]
 
 
-
 def merge_organizations(sources, target):
     """
     Move everything that points at the source organizations to the target,
@@ -46,7 +45,9 @@ def merge_organizations(sources, target):
             continue
 
         relation.related_model._base_manager.filter(
-            **{'{}__in'.format(relation.field.name): sources}
+            **{
+                '{}__in'.format(relation.field.name): sources
+            }
         ).update(**{relation.field.name: target})
 
     # Always saved, so the search index gets updated for everything that moved

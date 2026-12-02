@@ -60,7 +60,7 @@ class ActivityPubModel(PolymorphicModel):
         verbose_name = _("GoodUp Connect object")
         verbose_name_plural = _("GoodUp Connect objects")
 
-    def delete(self, using=None, keep_parents=False, also_known_as=None):
+    def delete(self, using=None, keep_parents=False):
         """
         Instead of removing the object, replace it with a TombuStone that keeps the same pk.
 
@@ -72,16 +72,9 @@ class ActivityPubModel(PolymorphicModel):
                 parent.objects.non_polymorphic().get(pk=self.pk) for parent in self._meta.get_parent_list()
             ]
 
-            if also_known_as:
-                for relation in self._meta.related_objects:
-                    relation.related_model._base_manager.filter(
-                        **{relation.field.name: self}
-                    ).update(**{relation.field.name: also_known_as})
-
             Tombstone.objects.create(
                 activitypubmodel_ptr=self,
                 former_type=self.__class__.__name__,
-                also_known_as=also_known_as.pub_url
             )
 
             result = super().delete(using=using, keep_parents=True)
@@ -103,6 +96,13 @@ class ActivityPubModel(PolymorphicModel):
 class Tombstone(ActivityPubModel):
     former_type = models.CharField(max_length=200)
     also_known_as = models.URLField(null=True)
+
+    def move(self, resource):
+        from bluebottle.activity_pub.models import Move
+        self.also_known_as = resource.pub_url
+        Move.objects.create(object=self, target=resource)
+
+        self.save()
 
     class Meta:
         verbose_name = _("Tombustone")

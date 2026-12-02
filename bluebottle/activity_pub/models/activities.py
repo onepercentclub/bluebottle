@@ -464,7 +464,6 @@ class Move(Activity):
         for follow in Follow.objects.all():
             yield follow.actor
 
-
     def save(self, *args, **kwargs):
         creating = self._state.adding
 

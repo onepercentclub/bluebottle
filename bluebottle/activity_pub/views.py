@@ -1,7 +1,6 @@
 import logging
 
 from django.db import connection
-from django.http import Http404
 from parler.admin import HttpResponseRedirect
 from rest_framework import generics, status, response
 

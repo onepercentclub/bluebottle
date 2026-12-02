@@ -1,17 +1,7 @@
 from bluebottle.organizations.models import Organization
+from bluebottle.activity_pub.models import Move, ActivityPubModel
 
 COPY_FIELDS = ('website', 'logo', 'image', 'color')
-
-
-def get_relations():
-    """
-    All relations pointing at an organization, except the translations
-    that belong to the organization itself.
-    """
-    return [
-        relation for relation in Organization._meta.related_objects
-        if relation.get_accessor_name() != 'translations'
-    ]
 
 
 def has_actor(organization):
@@ -29,6 +19,17 @@ def is_used(organization, ignore_origin=False):
     return False
 
 
+def get_relations():
+    """
+    All relations pointing at an organization, except the translations
+    that belong to the organization itself.
+    """
+    return [
+        relation for relation in Organization._meta.related_objects
+        if relation.get_accessor_name() != 'translations'
+    ]
+
+
 def merge_organizations(sources, target):
     """
     Move everything that points at the source organizations to the target,
@@ -42,18 +43,16 @@ def merge_organizations(sources, target):
     for relation in get_relations():
         if relation.one_to_one:
             continue
+
         relation.related_model._base_manager.filter(
-            **{'{}__in'.format(relation.field.name): sources}
+            **{
+                '{}__in'.format(relation.field.name): sources
+            }
         ).update(**{relation.field.name: target})
 
     # Always saved, so the search index gets updated for everything that moved
     changed = ['updated']
-    if not target.origin_id:
-        for source in sources:
-            if source.origin_id:
-                target.origin_id = source.origin_id
-                changed.append('origin')
-                break
+
     for field in COPY_FIELDS:
         if not getattr(target, field):
             for source in sources:
@@ -61,15 +60,19 @@ def merge_organizations(sources, target):
                     setattr(target, field, getattr(source, field))
                     changed.append(field)
                     break
+
     if not target.verified and any(source.verified for source in sources):
         target.verified = True
         changed.append('verified')
+
     target.save(update_fields=changed)
 
-    kept = []
     for source in sources:
-        if is_used(source, ignore_origin=True):
-            kept.append(source)
-            continue
+        if hasattr(source, 'activity_pub_model'):
+            iri = source.activity_pub_model.pub_url
+            source.activity_pub_model.delete(also_known_as=target.activity_pub_model)
+            tombstone = ActivityPubModel.objects.from_iri(iri)
+
+            Move.objects.create(object=tombstone, target=target.activity_pub_model)
+
         source.delete()
-    return kept

@@ -260,6 +260,17 @@ class ActivityPubTestCase:
             self.event = Event.objects.get()
             self.assertEqual(self.event.name, self.model.title)
 
+    def test_move_organization(self):
+        self.test_publish()
+
+        new_organization = OrganizationFactory.create(name='New organization')
+        adapter.sync(new_organization)
+
+        new_organization.merge([self.model.organization])
+        __import__('ipdb').set_trace()
+
+        self.assertFalse()
+
     def test_automatic_publish_on_approve(self):
         self.test_accept()
 
@@ -1016,7 +1027,7 @@ class SyncDeedTestCase(SyncTestCase, BluebottleTestCase):
         super().create(
             start=(datetime.now() + timedelta(days=10)).date(),
             end=(datetime.now() + timedelta(days=20)).date(),
-            organization=None,
+            organization=OrganizationFactory.create(),
             **kwargs
         )
         if 'status' not in kwargs:

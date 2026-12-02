@@ -1241,7 +1241,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         )
         self.assertFound(matching)
 
-    def test_filter_managing_as_organization_manager(self):
+    def test_filter_managing_as_organization_member(self):
         organization, other_organization = OrganizationFactory.create_batch(2)
         manager = OrganizationMemberFactory.create(organization=organization, role='manager').member
         colleague = OrganizationMemberFactory.create(organization=organization).member
@@ -1254,7 +1254,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertFound(drafts)
 
         self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'}, user=colleague)
-        self.assertFound([])
+        self.assertFound(drafts)
 
     def test_filter_managing_as_organization_manager_includes_own_activities(self):
         organization = OrganizationFactory.create()

@@ -154,6 +154,13 @@ class OrganizationLogoSerializer(serializers.ModelSerializer):
         extra_kwargs = {'logo': {'required': True, 'allow_null': False}}
 
 
+class OrganizationImageSerializer(serializers.ModelSerializer):
+    class Meta(object):
+        model = Organization
+        fields = ('image',)
+        extra_kwargs = {'image': {'required': True, 'allow_null': False}}
+
+
 class OrganizationMemberCreateSerializer(OrganizationMemberSerializer):
     email = serializers.CharField(write_only=True)
     member = ResourceRelatedField(read_only=True)

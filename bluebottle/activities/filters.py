@@ -256,6 +256,7 @@ class MatchingFacet(BooleanFacet):
 
 class ManagingFacet(Facet):
     agg_type = "terms"
+    user_field = "manager"
 
     def get_aggregation(self):
         return A("filter", filter=MatchAll())
@@ -278,7 +279,7 @@ class ManagingFacet(Facet):
             if organizations:
                 return Bool(
                     should=[
-                        Term(manager=user.id),
+                        Term(**{self.user_field: user.id}),
                         Nested(
                             path="organization",
                             query=Terms(organization__id=organizations),
@@ -287,7 +288,7 @@ class ManagingFacet(Facet):
                     minimum_should_match=1,
                 )
 
-            return Term(manager=user.id)
+            return Term(**{self.user_field: user.id})
 
 
 class ReviewingFacet(Facet):

@@ -1008,6 +1008,53 @@ class InitiativeListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.search({'organization': 999999})
         self.assertFound([])
 
+    def test_filter_managing_as_organization_member(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+        member = OrganizationMemberFactory.create(organization=organization).member
+
+        drafts = InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=other_organization
+        )
+
+        self.search(
+            {'managing': '1', 'organization': organization.pk, 'status': 'draft'},
+            user=member
+        )
+        self.assertFound(drafts)
+
+    def test_filter_managing_as_non_member(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search(
+            {'managing': '1', 'organization': organization.pk, 'status': 'draft'},
+            user=BlueBottleUserFactory.create()
+        )
+        self.assertFound([])
+
+    def test_filter_managing_anonymous(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'})
+        self.assertFound([])
+
+    def test_draft_initiatives_are_not_public(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search({'organization': organization.pk, 'status': 'draft'})
+        self.assertFound([])
+
     def test_filter_theme(self):
         matching_theme, other_theme = ThemeFactory.create_batch(2)
 

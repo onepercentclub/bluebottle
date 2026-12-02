@@ -25,7 +25,8 @@ from bluebottle.organizations.filters import OrganizationSearchFilter
 from bluebottle.organizations.permissions import IsOrganizationMember, IsOrganizationMemberOrStaff
 from bluebottle.organizations.serializers import (
     OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer,
-    OrganizationLogoSerializer, OrganizationMemberCreateSerializer, OrganizationMemberSerializer,
+    OrganizationImageSerializer, OrganizationLogoSerializer, OrganizationMemberCreateSerializer,
+    OrganizationMemberSerializer,
     OrganizationPreviewSerializer
 )
 from bluebottle.organizations.models import (
@@ -166,9 +167,17 @@ class OrganizationLogo(JsonApiViewMixin, generics.GenericAPIView):
         OneOf(IsOwnerOrReadOnly, IsStaffMember, IsOrganizationMember),
     )
 
+    upload_serializer_class = OrganizationLogoSerializer
+
     def post(self, request, *args, **kwargs):
         organization = self.get_object()
-        logo = OrganizationLogoSerializer(organization, data=request.data, context=self.get_serializer_context())
-        logo.is_valid(raise_exception=True)
-        logo.save()
+        upload = self.upload_serializer_class(
+            organization, data=request.data, context=self.get_serializer_context()
+        )
+        upload.is_valid(raise_exception=True)
+        upload.save()
         return response.Response(self.get_serializer(organization).data)
+
+
+class OrganizationImage(OrganizationLogo):
+    upload_serializer_class = OrganizationImageSerializer

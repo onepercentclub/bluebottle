@@ -62,10 +62,13 @@ def create_support_saml_authentication(apps, schema_editor):
             organization = Organization.objects.create(
                 name=SUPPORT_ORGANIZATION_NAME,
                 slug=SUPPORT_ORGANIZATION_SLUG,
-                color=SUPPORT_ORGANIZATION_COLOR,
             )
-            with open(SUPPORT_ORGANIZATION_LOGO, 'rb') as logo:
-                organization.logo.save('goodup.png', ContentFile(logo.read()), save=True)
+
+        organization.color = SUPPORT_ORGANIZATION_COLOR
+        organization.save(update_fields=['color'])
+
+        with open(SUPPORT_ORGANIZATION_LOGO, 'rb') as logo:
+            organization.logo.save('goodup.png', ContentFile(logo.read()), save=True)
 
         vpn_client_ip = getattr(settings, 'VPN_CLIENT_IP', None)
         restricted_ips = [vpn_client_ip] if vpn_client_ip else []

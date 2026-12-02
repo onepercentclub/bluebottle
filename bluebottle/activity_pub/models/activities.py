@@ -8,6 +8,7 @@ from bluebottle.activity_pub.models.actors import Actor, Organization, Person, T
 from bluebottle.activity_pub.models.base import ActivityPubModel
 from bluebottle.activity_pub.models.events import SubEvent, Event
 from bluebottle.activity_pub.models.organization_links import OrganizationLink
+from bluebottle.activity_pub.models.handprints import Handprint
 from bluebottle.activity_pub.tasks import publish_to_recipient
 from bluebottle.activity_pub.utils import get_platform_actor
 from bluebottle.fsm.state import TransitionNotPossible
@@ -378,7 +379,7 @@ class Create(Activity):
                     Finish.objects.create(object=self.object)
                 elif self.object.origin.status in ('cancelled', 'rejected', 'deleted', 'expired'):
                     Cancel.objects.create(object=self.object)
-        elif not self.is_local and not isinstance(self.object, OrganizationLink):
+        elif not self.is_local and not isinstance(self.object, (OrganizationLink, Handprint)):
             follow = Follow.objects.get(object=self.actor)
 
             if (

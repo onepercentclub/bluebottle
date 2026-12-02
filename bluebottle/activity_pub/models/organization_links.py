@@ -21,6 +21,11 @@ class HandprintOrganization(ActivityPubModel):
     def __str__(self):
         return self.name
 
+    def remove_unlinked_handprints(self):
+        """Remove the received Handprints unless an accepted link still uses this organization."""
+        if not self.organization_links.filter(status=OrganizationLinkStatusChoices.accepted).exists():
+            self.handprints.all().delete()
+
 
 class OrganizationLinkStatusChoices(DjangoChoices):
     pending = ChoiceItem('pending', _('Pending'))
@@ -84,11 +89,29 @@ class OrganizationLink(ActivityPubModel):
 
         self.status = OrganizationLinkStatusChoices.rejected
         self.save()
+        self.handprint_organization.remove_unlinked_handprints()
         return Reject.objects.create(object=self)
 
     def revoke(self):
         self.status = OrganizationLinkStatusChoices.revoked
         self.save()
+        self.handprint_organization.remove_unlinked_handprints()
+
+    @classmethod
+    def accepts_from(cls, actor, handprint_organization):
+        """
+        Whether actor may send data about handprint_organization: it sent a pending or accepted link for it.
+        """
+        if not actor or not handprint_organization:
+            return False
+
+        links = cls.objects.filter(
+            handprint_organization=handprint_organization,
+            status__in=(OrganizationLinkStatusChoices.pending, OrganizationLinkStatusChoices.accepted),
+        )
+        return any(
+            link.requester and link.requester.pk == actor.pk for link in links
+        )
 
     @property
     def requester(self):

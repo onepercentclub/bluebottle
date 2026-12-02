@@ -37,7 +37,10 @@ from bluebottle.activity_pub.models import (
     Service,
     HandprintOrganization,
     OrganizationLink,
+    Handprint,
+    Actor,
 )
+from bluebottle.activity_pub.exceptions import ActivityNotStored
 from bluebottle.activity_pub.serializers.base import BaseActivityPubSerializer
 from bluebottle.activity_pub.serializers.relations import RelatedResourceField
 from bluebottle.activity_pub.utils import is_local
@@ -197,6 +200,56 @@ class OrganizationLinkSerializer(BaseActivityPubSerializer):
             'organization', 'handprint_organization', 'requested_by'
         )
         model = OrganizationLink
+
+
+class HandprintOrganizationIriField(RelatedField):
+    """
+    The IRI of a HandprintOrganization this platform already knows (from a link), or None.
+    """
+    def get_queryset(self):
+        return HandprintOrganization.objects.all()
+
+    def to_representation(self, value):
+        return value.pub_url
+
+    def to_internal_value(self, data):
+        iri = data.get('id') if isinstance(data, dict) else data
+        return self.get_queryset().filter(iri=iri).first()
+
+
+class HandprintSerializer(BaseActivityPubSerializer):
+    type = TypeField('Handprint')
+    attributed_to = HandprintOrganizationIriField(source='handprint_organization', allow_null=True)
+    name = serializers.CharField()
+    year = serializers.IntegerField()
+    verified_at = serializers.DateTimeField(required=False, allow_null=True)
+    currency = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    total_impact = serializers.IntegerField(required=False, allow_null=True)
+    sdg_impact = serializers.JSONField(required=False)
+
+    class Meta(BaseActivityPubSerializer.Meta):
+        fields = BaseActivityPubSerializer.Meta.fields + (
+            'attributed_to', 'name', 'year', 'verified_at', 'currency', 'total_impact', 'sdg_impact'
+        )
+        model = Handprint
+
+    def validate_sdg_impact(self, value):
+        # JSON-LD compaction of a one item @list still yields a list, but be lenient with single objects
+        if value is None:
+            return []
+        if isinstance(value, dict):
+            return [value]
+        return value
+
+
+def get_handprint_object(validated_data):
+    """The validated Handprint and the sending actor of an incoming activity, or (None, None)."""
+    obj = validated_data.get('object')
+    if isinstance(obj, dict) and obj.get('type') == 'Handprint':
+        actor_data = validated_data.get('actor') or {}
+        actor = Actor.objects.filter(iri=actor_data.get('iri')).first() if actor_data.get('iri') else None
+        return (obj, actor)
+    return (None, None)
 
 
 class TeamSerializer(BaseActivityPubSerializer):
@@ -538,12 +591,21 @@ class CreateSerializer(BaseActivitySerializer):
     object = RelatedResourceField(
         type=(
             'Event', 'GoodDeed', 'CrowdFunding', 'GrantApplication',
-            'CollectCampaign', 'DoGoodEvent', 'OrganizationLink'
+            'CollectCampaign', 'DoGoodEvent', 'OrganizationLink', 'Handprint'
         )
     )
 
     class Meta(BaseActivitySerializer.Meta):
         model = Create
+
+    def create(self, validated_data):
+        (handprint, actor) = get_handprint_object(validated_data)
+        if handprint and not Handprint.accepts_from(actor, handprint.get('handprint_organization')):
+            raise ActivityNotStored(
+                f'Handprint {handprint.get("iri")} is not of an organization linked by {actor}'
+            )
+
+        return super().create(validated_data)
 
 
 class UpdateSerializer(BaseActivitySerializer):
@@ -570,12 +632,24 @@ class DeleteSerializer(BaseActivitySerializer):
     object = RelatedResourceField(
         type=(
             'Event', 'GoodDeed', 'CrowdFunding', 'GrantApplication',
-            'CollectCampaign', 'DoGoodEvent', 'OrganizationLink'
+            'CollectCampaign', 'DoGoodEvent', 'OrganizationLink', 'Handprint'
         )
     )
 
     class Meta(BaseActivitySerializer.Meta):
         model = Delete
+
+    def create(self, validated_data):
+        (handprint, actor) = get_handprint_object(validated_data)
+        if handprint:
+            instance = Handprint.objects.filter(iri=handprint.get('iri')).first()
+            if instance and Handprint.accepts_from(actor, instance.handprint_organization):
+                instance.delete()
+                raise ActivityNotStored(f'Handprint {instance.iri} deleted')
+
+            raise ActivityNotStored(f'Delete of handprint {handprint.get("iri")} by {actor} ignored')
+
+        return super().create(validated_data)
 
 
 class CancelSerializer(BaseActivitySerializer):

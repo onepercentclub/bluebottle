@@ -10,7 +10,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import path, reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
@@ -38,7 +38,7 @@ from bluebottle.activity_pub.models import (
     Following,
     Follower, GoodDeed, CrowdFunding, CollectCampaign, DoGoodEvent, GrantApplication,
     Recipient, SubEvent, PublishedActivity, ReceivedActivity, Accept, PublishModeChoices, AdoptionTypeChoices, Cancel,
-    Finish, Join, Leave, Update, Start, Team, Service, HandprintOrganization, OrganizationLink,
+    Finish, Join, Leave, Update, Start, Team, Service, HandprintOrganization, OrganizationLink, Handprint,
 )
 from bluebottle.activity_pub.serializers.json_ld import OrganizationSerializer
 from bluebottle.activity_pub.tasks import publish_activity
@@ -82,6 +82,7 @@ class ActivityPubModelAdmin(PolymorphicParentModelAdmin):
         Service,
         HandprintOrganization,
         OrganizationLink,
+        Handprint,
     )
 
     def type(self, obj):
@@ -200,10 +201,50 @@ class ServiceAdmin(ActivityPubModelChildAdmin):
         return False
 
 
+def render_handprints(handprint_organization):
+    handprints = handprint_organization.handprints.non_polymorphic().order_by('-year', '-verified_at')
+    if not handprints:
+        return '-'
+
+    rows = format_html_join(
+        '',
+        '<tr><td>{}</td><td>{}</td><td>{} {}</td><td>{}</td></tr>',
+        (
+            (
+                handprint.year, handprint.name, handprint.currency or '',
+                handprint.total_impact if handprint.total_impact is not None else '-',
+                handprint.verified_at or '-',
+            )
+            for handprint in handprints
+        )
+    )
+    return format_html(
+        '<table><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr></thead><tbody>{}</tbody></table>',
+        _('Year'), _('Name'), _('Total impact'), _('Verified at'), rows,
+    )
+
+
 @admin.register(HandprintOrganization)
 class HandprintOrganizationAdmin(ActivityPubModelChildAdmin):
     list_display = ('name', 'url')
-    readonly_fields = ('name', 'summary', 'url', 'iri')
+    readonly_fields = ('name', 'summary', 'url', 'iri', 'handprints')
+    fields = readonly_fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def handprints(self, obj):
+        return render_handprints(obj)
+
+    handprints.short_description = _('Received Handprints')
+
+
+@admin.register(Handprint)
+class HandprintAdmin(ActivityPubModelChildAdmin):
+    list_display = ('name', 'year', 'handprint_organization', 'total_impact', 'verified_at')
+    readonly_fields = (
+        'handprint_organization', 'name', 'year', 'verified_at', 'currency', 'total_impact', 'sdg_impact', 'iri',
+    )
     fields = readonly_fields
 
     def has_add_permission(self, request, obj=None):
@@ -227,7 +268,7 @@ class OrganizationLinkAdmin(ActivityPubModelChildAdmin):
     readonly_fields = (
         'organization', 'handprint_organization_name', 'handprint_organization_summary',
         'handprint_organization_url', 'requested_by', 'requester', 'status', 'created', 'updated',
-        'decision_buttons', 'iri',
+        'decision_buttons', 'handprints', 'iri',
     )
     fields = readonly_fields
     actions = [accept_organization_links, reject_organization_links]
@@ -252,6 +293,11 @@ class OrganizationLinkAdmin(ActivityPubModelChildAdmin):
         return '-'
 
     handprint_organization_url.short_description = _('Website')
+
+    def handprints(self, obj):
+        return render_handprints(obj.handprint_organization)
+
+    handprints.short_description = _('Received Handprints')
 
     def decision_buttons(self, obj):
         if not obj or not obj.pk or not obj.is_pending:

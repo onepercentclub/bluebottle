@@ -1,4 +1,5 @@
 from django.db import migrations
+from django.db.models import Q
 
 SUPPORT_ENTITY_ID = 'sso-hub'
 
@@ -14,9 +15,9 @@ def mark_secondary_authentication_methods(apps, schema_editor):
     if not member_settings or not member_settings.closed:
         return
 
-    has_saml = SAMLAuthentication.objects.exclude(entity_id=SUPPORT_ENTITY_ID).exists()
-    if has_saml:
-        PasswordAuthentication.objects.update(secondary=True)
+    PasswordAuthentication.objects.filter(
+        Q(email_domains__isnull=True) | Q(email_domains=[])
+    ).update(secondary=True)
 
 
 class Migration(migrations.Migration):

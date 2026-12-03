@@ -14,21 +14,20 @@ def migrate_login_methods(apps, schema_editor):
 
     settings = MemberPlatformSettings.objects.get()
 
-    if 'password' in settings.login_methods:
-        polymorphic_ctype = ContentType.objects.get_for_model(PasswordAuthentication)
-        PasswordAuthentication.objects.create(
-            polymorphic_ctype=polymorphic_ctype,
-            enabled=True,
-            confirm_signup=settings.confirm_signup,
-            account_creation_rules=settings.account_creation_rules,
-            email_domains=settings.email_domains,
-            request_access_method=settings.request_access_method,
-            request_access_code=settings.request_access_code,
-            request_access_email=settings.request_access_email,
-        )
+    polymorphic_ctype = ContentType.objects.get_for_model(PasswordAuthentication)
+    PasswordAuthentication.objects.create(
+        polymorphic_ctype=polymorphic_ctype,
+        enabled=True,
+        confirm_signup=settings.confirm_signup,
+        account_creation_rules=settings.account_creation_rules,
+        email_domains=settings.email_domains,
+        request_access_method=settings.request_access_method,
+        request_access_code=settings.request_access_code,
+        request_access_email=settings.request_access_email,
+    )
 
     for social_login_method in settings.social_login_methods.all():
-        if social_login_method.backend == 'facebook':
+        if social_login_method.backend == 'facebook' and len(social_login_method.client_id or '') > 10:
             polymorphic_ctype = ContentType.objects.get_for_model(FacebookAuthentication)
             FacebookAuthentication.objects.create(
                 polymorphic_ctype=polymorphic_ctype,
@@ -37,7 +36,7 @@ def migrate_login_methods(apps, schema_editor):
                 client_id=social_login_method.client_id,
             )
 
-        if social_login_method.backend == 'google':
+        if social_login_method.backend == 'google' and len(social_login_method.client_id or '') > 10:
             polymorphic_ctype = ContentType.objects.get_for_model(GoogleAuthentication)
             GoogleAuthentication.objects.create(
                 polymorphic_ctype=polymorphic_ctype,

@@ -873,7 +873,8 @@ class AuthenticationLogInlineTestCase(BluebottleAdminTestCase):
 
 
 class PasswordAuthenticationAccessCodeAdminTestCase(BluebottleAdminTestCase):
-    extra_environ = {}
+    # The messages cookie is marked Secure, so it is only sent back over https
+    extra_environ = {'wsgi.url_scheme': 'https'}
     csrf_checks = False
     setup_auth = True
 
@@ -887,7 +888,8 @@ class PasswordAuthenticationAccessCodeAdminTestCase(BluebottleAdminTestCase):
         self.renew_url = reverse('admin:members_passwordauthentication_renew_code', args=(self.method.pk,))
 
     def test_generate_link(self):
-        page = self.app.get(self.change_url, user=self.superuser)
+        self.app.set_user(self.superuser)
+        page = self.app.get(self.change_url)
         self.assertEqual(page.status, '200 OK')
         self.assertContains(page, 'Generate link')
         self.assertContains(page, self.renew_url)
@@ -908,7 +910,8 @@ class PasswordAuthenticationAccessCodeAdminTestCase(BluebottleAdminTestCase):
         self.method.request_access_code = 'old-code'
         self.method.save()
 
-        page = self.app.get(self.change_url, user=self.superuser)
+        self.app.set_user(self.superuser)
+        page = self.app.get(self.change_url)
         self.assertContains(page, 'Re-new link')
         self.assertContains(page, '/auth/signup-with-code?code=old-code')
 

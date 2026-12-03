@@ -550,11 +550,6 @@ class PasswordAuthentication(SingletonAuthenticationMixin, TranslatableModel, Au
         ),
     )
 
-    REQUEST_ACCESS_METHODS = (
-        ('email', _('People request access by entering their email address')),
-        ('instructions', _('People request access by following your instructions')),
-    )
-
     confirm_signup = CheckboxField(
         _('verify email on sign up'),
         default=False,
@@ -572,13 +567,6 @@ class PasswordAuthentication(SingletonAuthenticationMixin, TranslatableModel, Au
         verbose_name=_('Whitelisted email domains'),
         blank=True, null=True,
         default=list,
-    )
-
-    request_access_method = models.CharField(
-        _('request access method'),
-        help_text=_('This rule only applies when requesting access is allowed.'),
-        choices=REQUEST_ACCESS_METHODS,
-        default='email',
     )
 
     request_access_email = models.EmailField(

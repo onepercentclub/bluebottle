@@ -31,7 +31,6 @@ class PasswordAuthenticationSerializerTestCase(AuthenticationMethodSerializerTes
             confirm_signup=True,
             account_creation_rules='whitelist_and_request',
             email_domains=['example.com', 'goodup.com'],
-            request_access_method='instructions',
             request_access_instructions='Ask your manager',
             request_access_email='access@example.com',
             request_access_code='secret-code',
@@ -51,7 +50,7 @@ class PasswordAuthenticationSerializerTestCase(AuthenticationMethodSerializerTes
         self.assertEqual(resource['attributes']['account-creation-rules'], 'whitelist_and_request')
         self.assertEqual(resource['attributes']['email-domains'], ['example.com', 'goodup.com'])
         self.assertEqual(resource['attributes']['request-access-email'], 'access@example.com')
-        self.assertEqual(resource['attributes']['request-access-method'], 'instructions')
+        self.assertNotIn('request-access-method', resource['attributes'])
         self.assertEqual(resource['attributes']['request-access-instructions'], 'Ask your manager')
         self.assertNotIn('relationships', resource)
         self.assertNotIn('meta', resource)

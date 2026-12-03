@@ -833,7 +833,6 @@ class PasswordAuthenticationSerializer(BaseAuthenticationMethodSerializer):
             'account_creation_rules',
             'email_domains',
             'request_access_email',
-            'request_access_method',
             'request_access_instructions',
         )
 

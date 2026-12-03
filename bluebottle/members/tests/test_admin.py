@@ -1,6 +1,7 @@
 # coding=utf-8
 import json
 import os
+import uuid
 from builtins import object
 from datetime import timedelta
 
@@ -869,3 +870,65 @@ class AuthenticationLogInlineTestCase(BluebottleAdminTestCase):
         response = page.forms['member_form'].submit()
         self.assertEqual(response.status_code, 302)
         self.assertEqual(AuthenticationLog.objects.filter(user=member).count(), 2)
+
+
+class PasswordAuthenticationAccessCodeAdminTestCase(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.method = PasswordAuthenticationFactory.create(
+            account_creation_rules='whitelist_and_request',
+            request_access_code=None,
+        )
+        self.change_url = reverse('admin:members_passwordauthentication_change', args=(self.method.pk,))
+        self.renew_url = reverse('admin:members_passwordauthentication_renew_code', args=(self.method.pk,))
+
+    def test_generate_link(self):
+        page = self.app.get(self.change_url, user=self.superuser)
+        self.assertEqual(page.status, '200 OK')
+        self.assertContains(page, 'Generate link')
+        self.assertContains(page, self.renew_url)
+
+        page = page.click(href=self.renew_url).follow()
+        self.assertEqual(page.request.path, self.change_url)
+        self.assertContains(page, 'Access code has been renewed successfully.')
+
+        self.method.refresh_from_db()
+        code = self.method.request_access_code
+        self.assertEqual(len(code), 12)
+        self.assertTrue(code.isalnum())
+
+        self.assertContains(page, 'Re-new link')
+        self.assertContains(page, f'/auth/signup-with-code?code={code}')
+
+    def test_renew_link(self):
+        self.method.request_access_code = 'old-code'
+        self.method.save()
+
+        page = self.app.get(self.change_url, user=self.superuser)
+        self.assertContains(page, 'Re-new link')
+        self.assertContains(page, '/auth/signup-with-code?code=old-code')
+
+        page = page.click(href=self.renew_url).follow()
+        self.assertEqual(page.request.path, self.change_url)
+
+        self.method.refresh_from_db()
+        self.assertNotEqual(self.method.request_access_code, 'old-code')
+        self.assertEqual(len(self.method.request_access_code), 12)
+        self.assertNotContains(page, 'code=old-code')
+        self.assertContains(page, f'/auth/signup-with-code?code={self.method.request_access_code}')
+
+    def test_renew_unknown_method(self):
+        url = reverse('admin:members_passwordauthentication_renew_code', args=(uuid.uuid4(),))
+        self.app.get(url, user=self.superuser, status=404)
+
+    def test_renew_anonymous(self):
+        response = self.app.get(self.renew_url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('login', response.location)
+
+        self.method.refresh_from_db()
+        self.assertIsNone(self.method.request_access_code)

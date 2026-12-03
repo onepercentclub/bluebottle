@@ -16,6 +16,7 @@ from django.forms import BaseInlineFormSet
 from django.forms.widgets import Select
 from django.http import HttpResponse
 from django.http.response import HttpResponseForbidden, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
 from django.template import loader
 from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, reverse
@@ -227,16 +228,15 @@ class PasswordAuthenticationAdmin(
         (_('Basic'), {'fields': ['translatable_info', 'enabled', 'secondary', 'confirm_signup']}),
         (_('Request Access'), {
             'fields': [
-                'account_creation_rules', 'email_domains', 'request_access_method',
+                'account_creation_rules', 'email_domains',
                 'request_access_info', 'request_access_instructions', 'request_access_email',
-                'request_access_code', 'request_access_code_display',
+                'request_access_code_display',
             ]
         }),
     )
 
     radio_fields = {
         'account_creation_rules': admin.HORIZONTAL,
-        'request_access_method': admin.HORIZONTAL,
     }
 
     def request_access_info(self, obj):
@@ -248,14 +248,17 @@ class PasswordAuthenticationAdmin(
 
     def request_access_code_display(self, obj):
         template = loader.get_template('admin/members/request_access_code_display.html')
-        renew_url = reverse('admin:members_passwordauthentication_renew_code')
+        if not obj or not obj.pk:
+            return '-'
+
+        renew_url = reverse('admin:members_passwordauthentication_renew_code', args=(obj.pk, ))
 
         context = {
-            'code': obj.request_access_code if obj else None,
+            'code': obj.request_access_code,
             'renew_url': renew_url,
         }
 
-        if obj and obj.request_access_code:
+        if obj.request_access_code:
             context['signup_url'] = tenant_url(f'/auth/signup-with-code?code={obj.request_access_code}')
 
         return template.render(context)
@@ -267,7 +270,7 @@ class PasswordAuthenticationAdmin(
 
         extra_urls = [
             path(
-                'renew-access-code/<int:pk>/',
+                'renew-access-code/<uuid:pk>/',
                 self.admin_site.admin_view(self.renew_access_code),
                 name='members_passwordauthentication_renew_code'
             ),
@@ -275,7 +278,7 @@ class PasswordAuthenticationAdmin(
         return extra_urls + urls
 
     def renew_access_code(self, request, pk):
-        obj = self.model.get(pk=pk)
+        obj = get_object_or_404(self.model, pk=pk)
 
         alphabet = string.ascii_letters + string.digits
         new_code = ''.join(secrets.choice(alphabet) for _ in range(12))
@@ -284,7 +287,7 @@ class PasswordAuthenticationAdmin(
         obj.save()
 
         self.message_user(request, _('Access code has been renewed successfully.'))
-        return HttpResponseRedirect(reverse('admin:members_memberplatformsettings_change', args=(obj.id,)))
+        return HttpResponseRedirect(reverse('admin:members_passwordauthentication_change', args=(obj.pk,)))
 
 
 @admin.register(FacebookAuthentication)
@@ -705,7 +708,7 @@ class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
         fields = self.permission_fields.copy()
 
         password_authentication = PasswordAuthentication.load()
-        if password_authentication.account_creation_rules == 'whitelist_and_request':
+        if password_authentication and password_authentication.account_creation_rules == 'whitelist_and_request':
             fields.insert(2, 'accepted')
         if OfficeSubRegion.objects.count():
             fields.insert(4, 'office_manager_info')

@@ -5,6 +5,7 @@ from bluebottle.organizations.models import (
 )
 from bluebottle.organizations.serializers import (
     OrganizationDetailSerializer, OrganizationContactSerializer,
+    OrganizationSerializer,
     OrganizationPreviewSerializer
 )
 from bluebottle.updates.permissions import IsStaffMember
@@ -86,7 +87,7 @@ class OrganizationSearchFilter(filters.SearchFilter):
 class OrganizationList(AutoPrefetchMixin, generics.ListCreateAPIView):
     model = Organization
     queryset = Organization.objects.filter(archived=False)
-    serializer_class = OrganizationPreviewSerializer
+    serializer_class = OrganizationSerializer
     pagination_class = OrganizationPagination
 
     filter_backends = (OrganizationSearchFilter, )

@@ -92,6 +92,13 @@ class MemberAdminTest(BluebottleAdminTestCase):
         self.assertContains(response, f'value="{membership.organization.pk}"')
         self.assertNotContains(response, 'organization_memberships-1-organization')
 
+    def test_list_shows_organization(self):
+        membership = OrganizationMemberFactory.create()
+        BlueBottleUserFactory.create()
+        response = self.client.get(reverse('admin:members_member_changelist'))
+        self.assertContains(response, membership.organization.name)
+        self.assertContains(response, 'Organisation')
+
     def test_invalid_form(self):
         response = self.client.get(self.add_member_url)
         csrf = self.get_csrf_token(response)
@@ -496,7 +503,7 @@ class MemberAdminExportTest(BluebottleTestCase):
         self.assertEqual(headers, [
             'email', 'phone number', 'remote id', 'first name', 'last name',
             'date joined', 'is initiator', 'is supporter', 'is volunteer',
-            'amount donated', 'time spent', 'subscribed to matching projects'])
+            'amount donated', 'time spent', 'subscribed to matching projects', 'organisation'])
         self.assertEqual(user_data[0], member.email)
         self.assertEqual(user_data[7], 'True')
         self.assertEqual(user_data[8], 'True')
@@ -543,9 +550,23 @@ class MemberAdminExportTest(BluebottleTestCase):
         self.assertEqual(headers, [
             'email', 'phone number', 'remote id', 'first name', 'last name',
             'date joined', 'is initiator', 'is supporter', 'is volunteer',
-            'amount donated', 'time spent', 'subscribed to matching projects', 'Food', 'Drinks'])
-        self.assertEqual(user_data[12], 'Bitterballen')
-        self.assertEqual(user_data[13], 'Bier')
+            'amount donated', 'time spent', 'subscribed to matching projects', 'organisation',
+            'Food', 'Drinks'])
+        self.assertEqual(user_data[13], 'Bitterballen')
+        self.assertEqual(user_data[14], 'Bier')
+
+    def test_member_organization_export(self):
+        membership = OrganizationMemberFactory.create(member__email='org@member.nl')
+        BlueBottleUserFactory.create(email='solo@member.nl')
+
+        response = self.export_action(self.member_admin, self.request, self.member_admin.get_queryset(self.request))
+
+        rows = {
+            row.split(';')[0]: row.split(';')
+            for row in response.content.decode('utf-8').split("\r\n")[1:] if row
+        }
+        self.assertEqual(rows['org@member.nl'][12], membership.organization.name)
+        self.assertEqual(rows['solo@member.nl'][12], '')
 
 
 @override_settings(SEND_WELCOME_MAIL=True)

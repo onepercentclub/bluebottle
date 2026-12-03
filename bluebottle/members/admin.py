@@ -787,6 +787,7 @@ class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
         ('amount_donated', 'amount donated'),
         ('time_spent', 'time spent'),
         ('subscribed', 'subscribed to matching projects'),
+        ('organization_name', 'organisation'),
     )
 
     def get_export_fields(self):
@@ -819,9 +820,19 @@ class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
         ('skills', SortedUnionFieldListFilter),
         ('groups', UnionFieldListFilter)
     )
-    list_display = ('email', 'first_name', 'last_name', 'is_staff',
+    list_display = ('email', 'first_name', 'last_name', 'organization_name', 'is_staff',
                     'date_joined', 'is_active', 'login_as_link')
     ordering = ('-date_joined', 'email',)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related(
+            'organization_memberships__organization'
+        )
+
+    def organization_name(self, obj):
+        return obj.organization_name
+
+    organization_name.short_description = _('Organisation')
 
     inlines = (MemberOrganizationInline, UserActivityInline, MemberMessagesInline)
 

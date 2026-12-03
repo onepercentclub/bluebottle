@@ -33,6 +33,7 @@ class OrganizationsDocument(Document):
     slogan = TextField()
     website = TextField()
     verified = fields.BooleanField()
+    archived = fields.BooleanField()
 
     created = fields.DateField()
 

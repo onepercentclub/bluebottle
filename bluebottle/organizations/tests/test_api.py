@@ -101,6 +101,16 @@ class OrganizationListTestCase(OrganizationsEndpointTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['meta']['pagination']['count'], 5)
 
+    def test_api_organizations_list_excludes_archived(self):
+        self.organization_1.archived = True
+        self.organization_1.save()
+
+        response = self.client.get(reverse('organization_list'), user=self.user_1)
+
+        self.assertEqual(response.data['meta']['pagination']['count'], 4)
+        ids = [item['id'] for item in response.json()['data']]
+        self.assertNotIn(str(self.organization_1.pk), ids)
+
     def test_api_organizations_search(self):
         """
         Tests that the organizations search is not intelligent.
@@ -613,6 +623,25 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
 
         self.search()
         self.assertFound(organizations)
+
+    def test_list_excludes_archived(self):
+        organizations = OrganizationFactory.create_batch(2)
+        OrganizationFactory.create(archived=True)
+
+        self.search()
+        self.assertFound(organizations)
+
+    def test_archive_updates_index(self):
+        organization = OrganizationFactory.create()
+
+        self.search()
+        self.assertFound([organization])
+
+        organization.archived = True
+        organization.save()
+
+        self.search()
+        self.assertFound([])
 
     def test_list_empty(self):
         self.search()

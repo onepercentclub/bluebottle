@@ -5,6 +5,7 @@ from bluebottle.utils.filters import (
     ElasticSearchFilter,
     Search,
 )
+from elasticsearch_dsl.query import Bool, Term
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,9 @@ class OrganizationSearch(Search):
 
     facets = {}
     possible_facets = {}
+
+    def search(self):
+        return super().search().filter(Bool(must_not=[Term(archived=True)]))
 
 
 class OrganizationSearchFilter(ElasticSearchFilter):

@@ -8,8 +8,9 @@ from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
+from django.db import connection
 from django.test.client import RequestFactory
-from django.test.utils import override_settings
+from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
@@ -96,8 +97,19 @@ class MemberAdminTest(BluebottleAdminTestCase):
         membership = OrganizationMemberFactory.create()
         BlueBottleUserFactory.create()
         response = self.client.get(reverse('admin:members_member_changelist'))
+        self.assertContains(response, 'column-organization_name')
         self.assertContains(response, membership.organization.name)
-        self.assertContains(response, 'Organisation')
+
+    def test_list_fetches_memberships_once(self):
+        OrganizationMemberFactory.create_batch(3)
+        with CaptureQueriesContext(connection) as queries:
+            self.client.get(reverse('admin:members_member_changelist'))
+
+        membership_queries = [
+            query for query in queries.captured_queries
+            if 'organizations_organizationmember' in query['sql']
+        ]
+        self.assertEqual(len(membership_queries), 1)
 
     def test_invalid_form(self):
         response = self.client.get(self.add_member_url)
@@ -561,12 +573,14 @@ class MemberAdminExportTest(BluebottleTestCase):
 
         response = self.export_action(self.member_admin, self.request, self.member_admin.get_queryset(self.request))
 
-        rows = {
-            row.split(';')[0]: row.split(';')
-            for row in response.content.decode('utf-8').split("\r\n")[1:] if row
-        }
-        self.assertEqual(rows['org@member.nl'][12], membership.organization.name)
-        self.assertEqual(rows['solo@member.nl'][12], '')
+        lines = [
+            row.split(';')
+            for row in response.content.decode('utf-8').split("\r\n") if row
+        ]
+        column = lines[0].index('organisation')
+        rows = {row[0]: row for row in lines[1:]}
+        self.assertEqual(rows['org@member.nl'][column], membership.organization.name)
+        self.assertEqual(rows['solo@member.nl'][column], '')
 
 
 @override_settings(SEND_WELCOME_MAIL=True)

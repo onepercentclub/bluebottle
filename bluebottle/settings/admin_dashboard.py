@@ -187,6 +187,13 @@ JET_SIDE_MENU_ITEMS = [
                 "label": _("Connected suppliers"),
             },
             {
+                "name": "activity_pub.organizationlink",
+                "permissions": ["activity_pub.change_organizationlink"],
+                "enabled": "cms.SitePlatformSettings.is_receiving_activities",
+                "url": "/en/admin/activity_pub/organizationlink/",
+                "label": _("Social Handprint links"),
+            },
+            {
                 "name": "activity_pub.publishedactivity",
                 "permissions": ["activity_pub.change_event"],
                 "enabled": "cms.SitePlatformSettings.is_publishing_activities",

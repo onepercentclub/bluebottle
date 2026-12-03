@@ -798,15 +798,26 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         self.search('')
         self.assertFound(organizations)
 
-    def test_sort_default_created_descending(self):
-        newest = OrganizationFactory.create(created=now() - timedelta(days=1))
-        oldest = OrganizationFactory.create(created=now() - timedelta(days=10))
-        middle = OrganizationFactory.create(created=now() - timedelta(days=5))
+    def test_sort_default_name(self):
+        charlie = OrganizationFactory.create(name='charlie')
+        alpha = OrganizationFactory.create(name='Alpha')
+        bravo = OrganizationFactory.create(name='Bravo')
 
         self.search()
         self.assertEqual(
             [item['id'] for item in self.data['data']],
-            [str(newest.pk), str(middle.pk), str(oldest.pk)]
+            [str(alpha.pk), str(bravo.pk), str(charlie.pk)]
+        )
+
+    def test_sort_name_descending(self):
+        charlie = OrganizationFactory.create(name='charlie')
+        alpha = OrganizationFactory.create(name='Alpha')
+        bravo = OrganizationFactory.create(name='Bravo')
+
+        self.search(sort='-name')
+        self.assertEqual(
+            [item['id'] for item in self.data['data']],
+            [str(charlie.pk), str(bravo.pk), str(alpha.pk)]
         )
 
     def test_sort_created(self):
@@ -832,13 +843,13 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         )
 
     def test_sort_unknown_falls_back_to_default(self):
-        newest = OrganizationFactory.create(created=now() - timedelta(days=1))
-        oldest = OrganizationFactory.create(created=now() - timedelta(days=10))
+        beta = OrganizationFactory.create(name='Beta')
+        alpha = OrganizationFactory.create(name='Alpha')
 
         self.search(sort='foo')
         self.assertEqual(
             [item['id'] for item in self.data['data']],
-            [str(newest.pk), str(oldest.pk)]
+            [str(alpha.pk), str(beta.pk)]
         )
 
     # Pagination

@@ -1,6 +1,6 @@
 from bluebottle.activities.models import Activity
 from bluebottle.activities.permissions import (
-    ActivityOwnerPermission, ActivityTypePermission, ActivityStatusPermission,
+    ActivityOrganizationMemberPermission, ActivityOwnerPermission, ActivityTypePermission, ActivityStatusPermission,
     DeleteActivityPermission, ActivitySegmentPermission
 )
 from bluebottle.activities.views import ActivityDetailView
@@ -43,7 +43,9 @@ class TimeBasedActivityListView(JsonApiViewMixin, ListCreateAPIView, CreatePermi
 class TimeBasedActivityDetailView(ActivityDetailView):
     permission_classes = (
         ActivityStatusPermission,
-        OneOf(ResourcePermission, ActivityOwnerPermission),
+        OneOf(
+            ResourcePermission, ActivityOwnerPermission, ActivityOrganizationMemberPermission
+        ),
         DeleteActivityPermission,
         ActivitySegmentPermission,
     )

@@ -1,6 +1,7 @@
 from rest_framework import permissions
 
 from bluebottle.initiatives.models import InitiativePlatformSettings
+from bluebottle.organizations.permissions import OrganizationMemberReadPermission
 from bluebottle.utils.permissions import IsOwner
 from bluebottle.utils.permissions import ResourcePermission, ResourceOwnerPermission, BasePermission
 
@@ -20,6 +21,14 @@ class ActivityOwnerPermission(ResourceOwnerPermission):
                 return True
         else:
             return is_owner or can_approve
+
+
+class ActivityOrganizationMemberPermission(OrganizationMemberReadPermission):
+    def get_organization_ids(self, obj):
+        ids = {obj.organization_id}
+        if obj.initiative_id:
+            ids.add(obj.initiative.organization_id)
+        return ids
 
 
 class RelatedActivityOwnerPermission(ResourceOwnerPermission):

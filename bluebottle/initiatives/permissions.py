@@ -1,4 +1,5 @@
 from bluebottle.initiatives.models import InitiativePlatformSettings
+from bluebottle.organizations.permissions import OrganizationMemberReadPermission
 from bluebottle.utils.permissions import ResourcePermission, ResourceOwnerPermission, BasePermission
 
 
@@ -25,6 +26,11 @@ class InitiativeOwnerPermission(ResourceOwnerPermission):
             user.is_staff or
             user.is_superuser
         )
+
+
+class InitiativeOrganizationMemberPermission(OrganizationMemberReadPermission):
+    def get_organization_ids(self, obj):
+        return {obj.organization_id}
 
 
 class ContactActivityManagerPermission(BasePermission):

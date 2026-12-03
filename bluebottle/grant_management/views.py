@@ -1,7 +1,7 @@
 from rest_framework_json_api.views import AutoPrefetchMixin
 
 from bluebottle.activities.permissions import (
-    ActivityOwnerPermission, ActivityTypePermission, ActivityStatusPermission,
+    ActivityOrganizationMemberPermission, ActivityOwnerPermission, ActivityTypePermission, ActivityStatusPermission,
     ActivitySegmentPermission
 )
 from bluebottle.activities.views import ActivityDetailView
@@ -45,7 +45,9 @@ class GrantApplicationDetail(ActivityDetailView):
     permission_classes = (
         ActivityStatusPermission,
         ActivitySegmentPermission,
-        OneOf(ResourcePermission, ActivityOwnerPermission),
+        OneOf(
+            ResourcePermission, ActivityOwnerPermission, ActivityOrganizationMemberPermission
+        ),
     )
 
 

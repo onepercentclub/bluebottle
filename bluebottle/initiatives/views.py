@@ -22,7 +22,7 @@ from bluebottle.initiatives.filters import InitiativeSearchFilter
 from bluebottle.initiatives.models import Initiative
 from bluebottle.initiatives.models import Theme
 from bluebottle.initiatives.permissions import (
-    InitiativeStatusPermission, InitiativeOwnerPermission
+    InitiativeStatusPermission, InitiativeOwnerPermission, InitiativeOrganizationMemberPermission
 )
 from bluebottle.initiatives.serializers import (
     InitiativeSerializer, InitiativeReviewTransitionSerializer,
@@ -148,7 +148,9 @@ class InitiativeDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateAPIVie
 
     permission_classes = (
         InitiativeStatusPermission,
-        OneOf(ResourcePermission, InitiativeOwnerPermission),
+        OneOf(
+            ResourcePermission, InitiativeOwnerPermission, InitiativeOrganizationMemberPermission
+        ),
     )
 
     prefetch_for_includes = {

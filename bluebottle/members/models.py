@@ -25,6 +25,8 @@ from bluebottle.utils.validators import FileMimetypeValidator, validate_file_inf
 from ..offices.models import OfficeSubRegion
 from ..segments.models import SegmentType, Segment
 
+PARTNER_GROUP_NAME = 'Partner'
+
 
 def default_support_groups():
     return ['Engineering Team', 'Support']
@@ -585,6 +587,14 @@ class Member(BlueBottleBaseUser):
             'organization'
         ).first()
         return membership.organization if membership else None
+
+    @property
+    def is_partner(self):
+        return self.groups.filter(name=PARTNER_GROUP_NAME).exists()
+
+    @property
+    def partner_group_organization(self):
+        return self.organization if self.is_partner else None
 
 
 class UserSegment(models.Model):

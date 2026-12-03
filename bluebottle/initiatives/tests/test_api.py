@@ -340,6 +340,43 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         data = json.loads(response.content)
         self.assertEqual(data['data']['attributes']['title'], 'Some title')
 
+    def get_included_members(self):
+        response = self.client.get(
+            self.url + '?include=owner,activity_managers',
+            user=self.visitor
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return {
+            item['id']: item['attributes']
+            for item in response.json()['included']
+            if item['type'] == 'members'
+        }
+
+    def test_members_organization_name(self):
+        manager = BlueBottleUserFactory.create()
+        other_manager = BlueBottleUserFactory.create()
+        lonely_manager = BlueBottleUserFactory.create()
+        self.initiative.activity_managers.add(manager, other_manager, lonely_manager)
+        OrganizationMemberFactory.create(
+            member=self.owner, organization=OrganizationFactory.create(name='Owner org')
+        )
+        OrganizationMemberFactory.create(
+            member=manager, organization=OrganizationFactory.create(name='Manager org')
+        )
+        OrganizationMemberFactory.create(
+            member=other_manager, organization=OrganizationFactory.create(name='Other org')
+        )
+
+        members = self.get_included_members()
+        self.assertEqual(members[str(self.owner.pk)]['organization-name'], 'Owner org')
+        self.assertEqual(members[str(manager.pk)]['organization-name'], 'Manager org')
+        self.assertEqual(members[str(other_manager.pk)]['organization-name'], 'Other org')
+        self.assertIsNone(members[str(lonely_manager.pk)]['organization-name'])
+
+    def test_members_without_organization(self):
+        members = self.get_included_members()
+        self.assertIsNone(members[str(self.owner.pk)]['organization-name'])
+
     def test_put_image(self):
         file_path = './bluebottle/files/tests/files/test-image.png'
         with open(file_path, 'rb') as test_file:

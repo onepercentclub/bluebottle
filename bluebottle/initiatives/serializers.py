@@ -83,6 +83,7 @@ class MemberSerializer(ModelSerializer):
     full_name = serializers.ReadOnlyField(source='get_full_name', read_only=True)
     is_active = serializers.BooleanField(read_only=True)
     short_name = serializers.ReadOnlyField(source='get_short_name', read_only=True)
+    organization_name = serializers.ReadOnlyField(source='organization.name', default=None)
 
     avatar = ImageField(required=False, allow_null=True)
 
@@ -92,7 +93,7 @@ class MemberSerializer(ModelSerializer):
             'id', 'first_name', 'last_name', 'initials',
             'full_name', 'short_name', 'is_active', 'date_joined',
             'about_me', 'is_co_financer', 'is_anonymous', 'avatar',
-            'is_staff'
+            'is_staff', 'organization_name'
         )
 
     class JSONAPIMeta(object):

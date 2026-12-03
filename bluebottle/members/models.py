@@ -9,6 +9,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.validators import validate_email
 from django.db import models
 from django.db.models import Sum, CharField
+from django.utils.functional import cached_property
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 from django_better_admin_arrayfield.models.fields import ArrayField
@@ -592,7 +593,7 @@ class Member(BlueBottleBaseUser):
     def is_partner(self):
         return self.groups.filter(name=PARTNER_GROUP_NAME).exists()
 
-    @property
+    @cached_property
     def partner_group_organization(self):
         return self.organization if self.is_partner else None
 

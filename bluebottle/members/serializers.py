@@ -479,6 +479,12 @@ class SignUpTokenSerializer(serializers.ModelSerializer):
                 code='password_authentication_disabled'
             )
 
+        if password_authentication.account_creation_rules == 'nobody':
+            raise serializers.ValidationError(
+                _('Creating an account with email and password is not allowed.'),
+                code='account_creation_disabled'
+            )
+
         email_domain = email.split('@')[1]
         email_domains = password_authentication.email_domains or []
 

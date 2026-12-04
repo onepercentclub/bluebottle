@@ -2381,7 +2381,7 @@ msgid "Shared to"
 msgstr "Compartido con"
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:35
-msgid "Click the button bellow to share this to your connected partners."
+msgid "Click the button below to share this to your connected partners."
 msgstr "Haz clic en el botón de abajo para compartir esto con tus socios conectados."
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:36

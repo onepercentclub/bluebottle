@@ -30,7 +30,7 @@ class OrganizationSearch(Search):
 
     def sort(self, search):
         if not self._sort and self._query:
-            return search.sort("name_keyword")
+            return search
         return super().sort(search)
 
     def search(self):

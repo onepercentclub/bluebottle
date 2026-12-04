@@ -53,7 +53,7 @@ class RecommendTaskTestCase(ESTestCase, BluebottleTestCase):
             subscribed=True,
             search_distance='50km',
             any_search_distance=False,
-            exclude_online=False
+            show_online_activities='both'
         )
         self.user.place = PlaceFactory.create(
             position=self.amsterdam
@@ -349,13 +349,28 @@ class RecommendTaskTestCase(ESTestCase, BluebottleTestCase):
         activities = get_matching_activities(self.user)
         self.assertFalse(activity in activities)
 
-    def test_exclude_online(self):
-        self.user.exclude_online = True
+    def test_show_online_activities_both(self):
+        activities = get_matching_activities(self.user)
+        self.assertTrue(any(activity.is_online for activity in activities))
+        self.assertTrue(any(not activity.is_online for activity in activities))
+
+    def test_show_online_activities_online(self):
+        self.user.show_online_activities = 'online'
         self.user.save()
 
         activities = get_matching_activities(self.user)
+        self.assertTrue(len(activities) > 0)
         for activity in activities:
             self.assertTrue(activity.is_online)
+
+    def test_show_online_activities_in_person(self):
+        self.user.show_online_activities = 'in-person'
+        self.user.save()
+
+        activities = get_matching_activities(self.user)
+        self.assertTrue(len(activities) > 0)
+        for activity in activities:
+            self.assertFalse(activity.is_online)
 
     def test_not_subscribed(self):
         self.user.subscribed = False

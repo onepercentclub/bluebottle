@@ -72,14 +72,14 @@ class DeedsListViewAPITestCase(APITestCase):
         self.assertEqual(self.model.organization, membership.organization)
         self.assertRelationship('partner-organization', [membership.organization])
 
-    def test_create_member_organization_cannot_be_changed(self):
-        membership = OrganizationMemberFactory.create(member=self.user)
+    def test_create_member_organization_can_be_changed(self):
+        OrganizationMemberFactory.create(member=self.user)
         other = OrganizationFactory.create()
         self.defaults['partner_organization'] = other
         self.fields.append('partner_organization')
         self.perform_create(user=self.user)
         self.assertStatus(status.HTTP_201_CREATED)
-        self.assertEqual(self.model.organization, membership.organization)
+        self.assertEqual(self.model.organization, other)
 
     def test_create_member_organization_precedes_initiative(self):
         membership = OrganizationMemberFactory.create(member=self.user)
@@ -417,19 +417,17 @@ class DeedsDetailViewAPITestCase(APITestCase):
 
         self.assertAttribute('description', new_description)
 
-    def test_put_member_organization_cannot_be_changed(self):
+    def test_put_member_organization_can_be_changed(self):
         membership = OrganizationMemberFactory.create(member=self.model.owner)
         self.model.organization = membership.organization
         self.model.save()
+        other = OrganizationFactory.create()
 
-        self.perform_update(
-            {'partner_organization': OrganizationFactory.create()},
-            user=self.model.owner
-        )
+        self.perform_update({'partner_organization': other}, user=self.model.owner)
 
         self.assertStatus(status.HTTP_200_OK)
         self.model.refresh_from_db()
-        self.assertEqual(self.model.organization, membership.organization)
+        self.assertEqual(self.model.organization, other)
 
     def test_put_member_other_organization_stays_editable(self):
         OrganizationMemberFactory.create(member=self.model.owner)

@@ -1,32 +1,27 @@
-from rest_framework import generics
-from rest_framework import filters
-from rest_framework import response
-
+from bluebottle.bluebottle_drf2.renderers import BluebottleJSONAPIRenderer, ElasticSearchJSONAPIRenderer
+from bluebottle.organizations.filters import OrganizationSearchFilter
+from bluebottle.organizations.models import (
+    Organization, OrganizationContact
+)
+from bluebottle.organizations.serializers import (
+    OrganizationDetailSerializer, OrganizationContactSerializer,
+    OrganizationSerializer,
+    OrganizationPreviewSerializer
+)
 from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
     IsAuthenticated, IsOwnerOrReadOnly, IsOwner, OneOf, TenantConditionalOpenClose
 )
-
-from rest_framework_json_api.pagination import JsonApiPageNumberPagination
-from rest_framework_json_api.parsers import JSONParser
-from rest_framework_json_api.views import AutoPrefetchMixin
-
-from rest_framework_jwt.authentication import JSONWebTokenAuthentication
-
 from bluebottle.utils.views import (
     ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination,
 )
-
-from bluebottle.bluebottle_drf2.renderers import BluebottleJSONAPIRenderer, ElasticSearchJSONAPIRenderer
-
-from bluebottle.organizations.filters import OrganizationSearchFilter
-from bluebottle.organizations.serializers import (
-    OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer,
-    OrganizationPreviewSerializer
-)
-from bluebottle.organizations.models import (
-    Organization, OrganizationContact
-)
+from rest_framework import filters
+from rest_framework import generics
+from rest_framework import response
+from rest_framework_json_api.pagination import JsonApiPageNumberPagination
+from rest_framework_json_api.parsers import JSONParser
+from rest_framework_json_api.views import AutoPrefetchMixin
+from rest_framework_jwt.authentication import JSONWebTokenAuthentication
 
 
 class OrganizationPagination(JsonApiPageNumberPagination):
@@ -91,7 +86,7 @@ class OrganizationSearchFilter(filters.SearchFilter):
 
 class OrganizationList(AutoPrefetchMixin, generics.ListCreateAPIView):
     model = Organization
-    queryset = Organization.objects.all()
+    queryset = Organization.objects.filter(archived=False)
     serializer_class = OrganizationSerializer
     pagination_class = OrganizationPagination
 

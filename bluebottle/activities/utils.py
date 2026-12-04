@@ -353,9 +353,6 @@ class BaseActivitySerializer(ModelSerializer):
             url = reverse('admin:%s_%s_change' % (obj._meta.app_label, obj._meta.model_name), args=[obj.id])
             return url
 
-    def validate_partner_organization(self, value):
-        return organization_locked_to_owner(self.instance, self.context['request'].user) or value
-
     def get_partner_organization(self, obj):
         if obj.organization:
             return obj.organization

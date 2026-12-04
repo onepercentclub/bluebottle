@@ -25,7 +25,7 @@ organization.settings(
 @registry.register_document
 @organization.document
 class OrganizationsDocument(Document):
-    name_keyword = fields.KeywordField(attr='name')
+    name_keyword = fields.KeywordField(attr='name', normalizer='lowercase')
     name = TextField(fielddata=True)
     slug = fields.KeywordField()
 
@@ -33,6 +33,7 @@ class OrganizationsDocument(Document):
     slogan = TextField()
     website = TextField()
     verified = fields.BooleanField()
+    archived = fields.BooleanField()
 
     created = fields.DateField()
 

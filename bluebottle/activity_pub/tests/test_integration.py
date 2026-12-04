@@ -1022,6 +1022,34 @@ class SyncDeedTestCase(SyncTestCase, BluebottleTestCase):
         if 'status' not in kwargs:
             self.submit()
 
+    def test_clear_dates(self):
+        self.test_adopt()
+
+        self.model.start = None
+        self.model.end = None
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertIsNone(self.adopted.start)
+            self.assertIsNone(self.adopted.end)
+
+    def test_clear_start_date_notifies_participant_of_new_date(self):
+        self.test_join()
+
+        mail.outbox = []
+        self.model.start = None
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertIsNone(self.adopted.start)
+
+        bodies = [message.body for message in mail.outbox if self.email in message.to]
+        self.assertTrue(bodies)
+        for body in bodies:
+            self.assertIn('Start: Today', body)
+
 
 class SyncDeadlineActivityTestCase(SyncTestCase, BluebottleTestCase):
     factory = DeadlineActivityFactory
@@ -1039,6 +1067,18 @@ class SyncDeadlineActivityTestCase(SyncTestCase, BluebottleTestCase):
             **kwargs
         )
         self.submit()
+
+    def test_clear_dates(self):
+        self.test_adopt()
+
+        self.model.start = None
+        self.model.deadline = None
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertIsNone(self.adopted.start)
+            self.assertIsNone(self.adopted.deadline)
 
     def test_lock(self):
         self.test_adopt()

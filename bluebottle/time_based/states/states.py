@@ -274,6 +274,9 @@ class RegisteredDateActivityStateMachine(TimeBasedStateMachine):
 
     cancel = ActivityStateMachine.cancel.extend(
         sources=[
+            ActivityStateMachine.draft,
+            ActivityStateMachine.needs_work,
+            ActivityStateMachine.submitted,
             ActivityStateMachine.open,
             ActivityStateMachine.succeeded,
             planned,

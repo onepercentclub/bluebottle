@@ -512,7 +512,7 @@ class SyncTestCase(ActivityPubTestCase):
                 actor.adopted.name, 'New name'
             )
 
-    def test_adopt(self):
+    def adopt(self):
         self.test_publish()
 
         with LocalTenant(self.consumer):
@@ -534,6 +534,14 @@ class SyncTestCase(ActivityPubTestCase):
                             self.adopted.location.formatted_address, self.model.location.formatted_address
                         )
 
+    def test_adopt(self):
+        self.adopt()
+
+        with LocalTenant(self.consumer):
+            with httmock.HTTMock(image_mock):
+                with mock.patch.object(
+                    Geolocation, 'save', _geolocation_save_skip_mapbox
+                ):
                     self.complete()
                     self.adopted.states.submit(save=True)
 
@@ -747,6 +755,33 @@ class SyncTestCase(ActivityPubTestCase):
             self.model.states.cancel(save=True)
 
             self.assertStatus(self.model, 'cancelled')
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertStatus(self.adopted, 'cancelled')
+
+    def test_cancel_supplier_adopted_draft(self):
+        self.adopt()
+
+        with LocalTenant(self.consumer):
+            self.assertStatus(self.adopted, 'draft')
+
+        with httmock.HTTMock(image_mock):
+            self.model.states.cancel(save=True)
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertStatus(self.adopted, 'cancelled')
+
+    def test_cancel_supplier_adopted_needs_work(self):
+        self.test_cancel_consumer()
+
+        with LocalTenant(self.consumer):
+            self.adopted.states.restore(save=True)
+            self.assertStatus(self.adopted, 'needs_work')
+
+        with httmock.HTTMock(image_mock):
+            self.model.states.cancel(save=True)
 
         with LocalTenant(self.consumer):
             self.adopted.refresh_from_db()

@@ -1,3 +1,4 @@
+from bluebottle.activities.tests.factories import RemoteMemberFactory
 from bluebottle.activities.messages.activity_manager import (
     ActivityRejectedNotification, ActivityCancelledNotification,
     ActivitySucceededNotification, ActivityRestoredNotification,
@@ -22,14 +23,18 @@ from bluebottle.time_based.messages import (
     InterestRegisteredNotification,
 )
 from bluebottle.time_based.messages.activity_manager import PastActivityRegisteredNotification
-from bluebottle.time_based.messages.participants import RegisteredActivityParticipantAddedNotification
+from bluebottle.time_based.messages.participants import (
+    RegisteredActivityParticipantAddedNotification, ManagerParticipantWithdrewNotification
+)
+from bluebottle.time_based.messages.teams import ManagerTeamWithdrewNotification
 from bluebottle.time_based.messages.registrations import ManagerRegistrationCreatedNotification, \
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
-    RegisteredDateParticipantFactory, InterestFactory
+    RegisteredDateParticipantFactory, InterestFactory, DeadlineParticipantFactory, TeamFactory,
+    TeamScheduleRegistrationFactory, ScheduleActivityFactory
 )
 
 
@@ -676,3 +681,61 @@ class InterestRegisteredNotificationTestCase(NotificationTestCase):
             "You'll need to apply and wait to be approved before you can participate."
         )
         self.assertBodyNotContains('first-come, first-served')
+
+
+class RemoteParticipantWithdrewNotificationTestCase(NotificationTestCase):
+
+    def setUp(self):
+        self.owner = BlueBottleUserFactory.create()
+        self.remote_user = RemoteMemberFactory.create(first_name='Remy', last_name='Remote')
+
+    def assertNamed(self):
+        self.assertBodyContains('Remy Remote')
+        self.assertBodyNotContains('None')
+
+    def test_slot_participant_withdrew(self):
+        activity = DateActivityFactory.create(owner=self.owner, slots=[])
+        slot = DateActivitySlotFactory.create(activity=activity)
+        self.obj = DateParticipantFactory.create(
+            activity=activity, slot=slot, user=None, remote_user=self.remote_user,
+            registration=DateRegistrationFactory.create(
+                activity=activity, user=None, remote_user=self.remote_user
+            ),
+        )
+        self.message_class = ManagerSlotParticipantWithdrewNotification
+        self.create()
+        self.assertNamed()
+
+    def test_participant_withdrew(self):
+        activity = DateActivityFactory.create(owner=self.owner, slots=[])
+        slot = DateActivitySlotFactory.create(activity=activity)
+        self.obj = DateParticipantFactory.create(
+            activity=activity, slot=slot, user=None, remote_user=self.remote_user,
+            registration=DateRegistrationFactory.create(
+                activity=activity, user=None, remote_user=self.remote_user
+            ),
+        )
+        self.message_class = ParticipantWithdrewNotification
+        self.create()
+        self.assertNamed()
+
+    def test_manager_participant_withdrew(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner)
+        self.obj = DeadlineParticipantFactory.create(
+            activity=activity, user=None, remote_user=self.remote_user,
+        )
+        self.message_class = ManagerParticipantWithdrewNotification
+        self.create()
+        self.assertNamed()
+
+    def test_manager_team_withdrew(self):
+        activity = ScheduleActivityFactory.create(owner=self.owner)
+        registration = TeamScheduleRegistrationFactory.create(
+            activity=activity, user=None, remote_user=self.remote_user
+        )
+        self.obj = TeamFactory.create(
+            activity=activity, registration=registration, user=None, remote_user=self.remote_user
+        )
+        self.message_class = ManagerTeamWithdrewNotification
+        self.create()
+        self.assertNamed()

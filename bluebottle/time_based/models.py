@@ -1821,6 +1821,10 @@ class Team(TriggerMixin, models.Model):
     def owner(self):
         return self.user
 
+    @property
+    def actual_user(self):
+        return self.user or self.remote_user
+
     class Meta:
         verbose_name = _("Team")
         verbose_name_plural = _("Teams")

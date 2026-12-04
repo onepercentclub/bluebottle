@@ -198,6 +198,26 @@ class DeedsDetailViewAPITestCase(APITestCase):
 
         self.fields = ['initiative', 'start', 'end', 'title', 'description']
 
+    def test_get_owner_organization(self):
+        organization = OrganizationFactory.create(name='Owner org')
+        OrganizationMemberFactory.create(member=self.model.owner, organization=organization)
+
+        self.perform_get(user=self.model.owner)
+
+        included = self.response.json()['included']
+        owner = next(
+            item for item in included
+            if item['type'] == 'members' and item['id'] == str(self.model.owner.pk)
+        )
+        self.assertEqual(
+            owner['relationships']['organization']['data']['id'], str(organization.pk)
+        )
+        self.assertIn(
+            ('organizations', 'Owner org'),
+            [(item['type'], item['attributes']['name']) for item in included
+             if item['type'] == 'organizations']
+        )
+
     def test_get(self):
         self.perform_get(user=self.model.owner)
 

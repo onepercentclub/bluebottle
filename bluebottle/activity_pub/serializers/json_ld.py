@@ -201,8 +201,8 @@ class BaseEventSerializer(BaseActivityPubSerializer):
 class GoodDeedSerializer(BaseEventSerializer):
     type = TypeField('GoodDeed')
 
-    start_time = serializers.DateTimeField(required=False, allow_null=True)
-    end_time = serializers.DateTimeField(required=False, allow_null=True)
+    start_time = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    end_time = serializers.DateTimeField(required=False, allow_null=True, default=None)
 
     class Meta(BaseEventSerializer.Meta):
         model = GoodDeed
@@ -255,8 +255,8 @@ class GrantApplicationSerializer(BaseEventSerializer):
 class CollectCampaignSerializer(BaseEventSerializer):
     type = TypeField('CollectCampaign')
 
-    start_time = serializers.DateTimeField(required=False, allow_null=True)
-    end_time = serializers.DateTimeField(required=False, allow_null=True)
+    start_time = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    end_time = serializers.DateTimeField(required=False, allow_null=True, default=None)
     location = RelatedResourceField(type='Place', allow_null=True, include=True, required=False)
     collect_type = serializers.CharField(required=False, allow_null=True)
     target = serializers.FloatField(required=False, allow_null=True)
@@ -335,8 +335,8 @@ class SubEventSerializer(BaseActivityPubSerializer):
 class DoGoodEventSerializer(BaseEventSerializer):
     type = TypeField('DoGoodEvent')
 
-    start_time = serializers.DateTimeField(required=False, allow_null=True)
-    end_time = serializers.DateTimeField(required=False, allow_null=True)
+    start_time = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    end_time = serializers.DateTimeField(required=False, allow_null=True, default=None)
     application_deadline = serializers.DateTimeField(required=False, allow_null=True)
 
     location = RelatedResourceField(type='Place', allow_null=True, include=True, required=False)

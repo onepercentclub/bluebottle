@@ -636,7 +636,7 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
                         'fields':
                             [
                                 'matching_options_set',
-                                'search_distance', 'any_search_distance', 'exclude_online',
+                                'search_distance', 'any_search_distance', 'show_online_activities',
                                 'place', 'favourite_themes', 'skills',
                             ]
                     }

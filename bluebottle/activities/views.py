@@ -18,9 +18,7 @@ from bluebottle.activities.models import (
     Activity, Contributor, Invite, Contribution, ActivityQuestion, ActivityAnswer,
     FileUploadAnswer, ActivityMessage,
 )
-from bluebottle.activities.permissions import (
-    ActivityOrganizationMemberPermission, ActivityOwnerPermission
-)
+from bluebottle.activities.permissions import ActivityOwnerPermission
 from bluebottle.activities.serializers.serializers import (
     ActivityLocation,
     ActivityLocationSerializer,
@@ -253,9 +251,7 @@ class ActivityDetailView(
         return self.queryset.model
 
     permission_classes = (
-        OneOf(
-            ResourcePermission, ActivityOwnerPermission, ActivityOrganizationMemberPermission
-        ),
+        OneOf(ResourcePermission, ActivityOwnerPermission),
     )
 
     def get_queryset(self, *args, **kwargs):

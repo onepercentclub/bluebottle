@@ -1,5 +1,5 @@
 from bluebottle.activities.permissions import (
-    ActivityOrganizationMemberPermission, ActivityOwnerPermission, ActivityTypePermission, ActivityStatusPermission,
+    ActivityOwnerPermission, ActivityTypePermission, ActivityStatusPermission,
     DeleteActivityPermission, ContributorPermission, ActivitySegmentPermission, ActivityManagerPermission
 )
 from bluebottle.activities.views import RelatedContributorListView, ActivityDetailView
@@ -32,9 +32,7 @@ class DeedListView(JsonApiViewMixin, ListCreateAPIView):
 class DeedDetailView(ActivityDetailView):
     permission_classes = (
         ActivityStatusPermission,
-        OneOf(
-            ResourcePermission, ActivityOwnerPermission, ActivityOrganizationMemberPermission
-        ),
+        OneOf(ResourcePermission, ActivityOwnerPermission),
         ActivitySegmentPermission,
         DeleteActivityPermission
     )

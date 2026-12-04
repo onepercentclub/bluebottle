@@ -1,28 +1,14 @@
 from rest_framework import permissions
 
-from bluebottle.utils.permissions import BasePermission
 
-
-class OrganizationMemberReadPermission(BasePermission):
+def partner_can_read(action, user, *organization_ids):
     """
-    Read-only access for partner group members to what is linked to their organisation.
+    Partner group members may read what is linked to their organisation.
 
-    Subclasses define which organisations an object is linked to. Writing is never
-    granted here, that stays with the owner, the activity managers and the reviewers.
+    Reading only: changing it stays with the owner, the activity managers and the reviewers.
     """
+    if action not in permissions.SAFE_METHODS or not user.is_authenticated:
+        return False
 
-    def get_organization_ids(self, obj):
-        raise NotImplementedError()
-
-    def has_action_permission(self, action, user, model_cls):
-        return (
-            action in permissions.SAFE_METHODS and
-            user.is_authenticated and
-            user.partner_group_organization is not None
-        )
-
-    def has_object_action_permission(self, action, user, obj):
-        if not self.has_action_permission(action, user, type(obj)):
-            return False
-
-        return user.partner_group_organization.pk in self.get_organization_ids(obj)
+    organization = user.partner_group_organization
+    return organization is not None and organization.pk in organization_ids

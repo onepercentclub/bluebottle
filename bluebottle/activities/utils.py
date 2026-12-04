@@ -474,6 +474,7 @@ class BaseActivitySerializer(ModelSerializer):
         included_resources = [
             'owner',
             'owner.avatar',
+            'owner.organization',
             'image',
             'initiative',
             'theme',

@@ -340,19 +340,24 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         data = json.loads(response.content)
         self.assertEqual(data['data']['attributes']['title'], 'Some title')
 
-    def get_included_members(self):
-        response = self.client.get(
-            self.url + '?include=owner,activity_managers',
-            user=self.visitor
-        )
+    def get_included(self):
+        response = self.client.get(self.url, user=self.visitor)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        return {
-            item['id']: item['attributes']
-            for item in response.json()['included']
-            if item['type'] == 'members'
+        included = response.json()['included']
+        members = {
+            item['id']: item for item in included if item['type'] == 'members'
         }
+        organizations = {
+            item['id']: item['attributes']['name']
+            for item in included if item['type'] == 'organizations'
+        }
+        return members, organizations
 
-    def test_members_organization_name(self):
+    def organization_name(self, member, members, organizations):
+        data = members[str(member.pk)]['relationships']['organization']['data']
+        return organizations[data['id']] if data else None
+
+    def test_members_organization(self):
         manager = BlueBottleUserFactory.create()
         other_manager = BlueBottleUserFactory.create()
         lonely_manager = BlueBottleUserFactory.create()
@@ -367,15 +372,15 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
             member=other_manager, organization=OrganizationFactory.create(name='Other org')
         )
 
-        members = self.get_included_members()
-        self.assertEqual(members[str(self.owner.pk)]['organization-name'], 'Owner org')
-        self.assertEqual(members[str(manager.pk)]['organization-name'], 'Manager org')
-        self.assertEqual(members[str(other_manager.pk)]['organization-name'], 'Other org')
-        self.assertIsNone(members[str(lonely_manager.pk)]['organization-name'])
+        members, organizations = self.get_included()
+        self.assertEqual(self.organization_name(self.owner, members, organizations), 'Owner org')
+        self.assertEqual(self.organization_name(manager, members, organizations), 'Manager org')
+        self.assertEqual(self.organization_name(other_manager, members, organizations), 'Other org')
+        self.assertIsNone(self.organization_name(lonely_manager, members, organizations))
 
     def test_members_without_organization(self):
-        members = self.get_included_members()
-        self.assertIsNone(members[str(self.owner.pk)]['organization-name'])
+        members, organizations = self.get_included()
+        self.assertIsNone(self.organization_name(self.owner, members, organizations))
 
     def test_put_image(self):
         file_path = './bluebottle/files/tests/files/test-image.png'

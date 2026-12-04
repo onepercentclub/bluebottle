@@ -384,7 +384,7 @@ class EnabledActivityTypesFormMixin:
 class FollowingAddForm(EnabledActivityTypesFormMixin, forms.ModelForm):
     platform_url = forms.URLField(
         label=_("Partner URL"),
-        help_text=_("Thi is the website address of the partner you want to follow."),
+        help_text=_("This is the website address of the partner you want to follow."),
     )
     default_owner = forms.ModelChoiceField(
         Member.objects.all(),

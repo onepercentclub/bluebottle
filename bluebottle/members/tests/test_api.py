@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, date
 
 import jwt
 import mock
+from django.contrib.auth.models import Group
 from django.core import mail
 from django.core.signing import TimestampSigner
 from django.test.client import RequestFactory
@@ -1482,6 +1483,19 @@ class CurrentMemberAPITestCase(APITestCase):
         self.assertEqual(included[0]['attributes']['slug'], organization.slug)
         self.assertNotIn('members', included[0].get('relationships', {}))
         self.assertNotIn('stats', included[0].get('meta', {}))
+
+    def test_is_partner(self):
+        self.user.groups.set([Group.objects.get_or_create(name='Partner')[0]])
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('is-partner', True)
+
+    def test_is_not_partner(self):
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('is-partner', False)
 
     def test_without_organization(self):
         self.perform_get(user=self.user)

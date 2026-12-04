@@ -150,6 +150,7 @@ class CurrentMemberSerializer(MemberSerializer):
     has_votes = serializers.SerializerMethodField()
     can_pledge = serializers.BooleanField(read_only=True)
     can_do_bank_transfer = serializers.BooleanField(read_only=True)
+    is_partner = serializers.BooleanField(read_only=True)
 
     payout_account = SerializerMethodResourceRelatedField(
         model=StripePayoutAccount,
@@ -180,6 +181,7 @@ class CurrentMemberSerializer(MemberSerializer):
             "profile",
             "can_pledge",
             "can_do_bank_transfer",
+            "is_partner",
             "payout_account",
             "primary_language",
             "translate_user_content"

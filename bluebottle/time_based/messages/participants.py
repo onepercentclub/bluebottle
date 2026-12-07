@@ -9,7 +9,7 @@ from bluebottle.time_based.messages import get_slot_info
 class ManagerParticipantNotification(TransitionMessage):
     context = {
         'title': 'activity.title',
-        'name': 'user.full_name',
+        'name': 'actual_user.full_name',
     }
 
     @property

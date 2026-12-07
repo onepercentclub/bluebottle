@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta
 from io import BytesIO
 from urllib.parse import urlparse
@@ -10,6 +11,7 @@ from django.db import connection
 from django.test import Client as TestClient
 from django.test.client import RequestFactory
 from django.test.utils import override_settings
+from django.urls import reverse
 from django.utils.timezone import get_current_timezone, now
 from djmoney.money import Money
 from pytz import UTC
@@ -2424,6 +2426,53 @@ class SyncDateActivityTestCase(SyncTestCase, BluebottleTestCase):
         with LocalTenant(self.consumer):
             adopted_slot = self.adopted.slots.order_by('start', 'id').first()
             self.assertEqual(adopted_slot.capacity, 42)
+
+    def test_add_slot(self):
+        self.test_adopt()
+
+        response = self.json_api_client.post(
+            reverse('date-slot-list'),
+            json.dumps({
+                'data': {
+                    'type': 'activities/time-based/date-slots',
+                    'attributes': {
+                        'start': (now() + timedelta(days=5)).isoformat(),
+                        'duration': '02:00',
+                        'is-online': True,
+                        'title': 'A new slot',
+                    },
+                    'relationships': {
+                        'activity': {
+                            'data': {
+                                'type': 'activities/time-based/dates',
+                                'id': self.model.pk
+                            }
+                        }
+                    }
+                }
+            }),
+            user=self.user,
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+
+        self.assertEqual(self.model.slots.count(), 4)
+        with LocalTenant(self.consumer):
+            self.assertEqual(self.adopted.slots.count(), 4)
+
+    def test_add_slot_with_location(self):
+        self.test_adopt()
+        location = GeolocationFactory.create(country=self.country)
+
+        with mock.patch.object(Geolocation, 'save', _geolocation_save_skip_mapbox):
+            slot = DateActivitySlotFactory.create(
+                activity=self.model,
+                location=location,
+                is_online=False,
+            )
+
+        self.assertEqual(slot.status, 'open')
+        with LocalTenant(self.consumer):
+            self.assertEqual(self.adopted.slots.count(), 4)
 
     def test_join_with_review(self):
         self.test_adopt()

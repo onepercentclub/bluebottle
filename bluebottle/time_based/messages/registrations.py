@@ -232,5 +232,5 @@ class TeamAppliedNotification(UserRegistrationNotification):
 
 
 class TeamJoinedNotification(UserRegistrationNotification):
-    subject = pgettext("platform-email", 'You have registered your team on "{site_name}"')
+    subject = pgettext("platform-email", 'You have joined with your team on "{site_name}"')
     template = "messages/registrations/schedule/team_joined"

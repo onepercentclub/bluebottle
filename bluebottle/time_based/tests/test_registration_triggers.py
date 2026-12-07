@@ -549,7 +549,7 @@ class TeamScheduleRegistrationTriggerTestCase(
         )
         self.assertEqual(
             mail.outbox[1].subject,
-            'You have registered your team on "Test"',
+            'You have joined with your team on "Test"',
         )
 
     def test_initial_review(self):

@@ -2160,7 +2160,7 @@ msgid "Partner URL"
 msgstr ""
 
 #: bluebottle/activity_pub/admin.py:365
-msgid "Thi is the website address of the partner you want to follow."
+msgid "This is the website address of the partner you want to follow."
 msgstr ""
 
 #: bluebottle/activity_pub/admin.py:370 bluebottle/activity_pub/admin.py:462

@@ -57,6 +57,15 @@ class TeamTriggers(TriggerManager):
             is_admin
         )
 
+    def no_review_needed(effect):
+        """No review needed"""
+        return not effect.instance.activity.review
+
+    def is_captain(effect):
+        """Is captain"""
+        user = effect.options.get('user')
+        return user and effect.instance.user_id == user.id
+
     def captain_has_other_team(effect):
         """Captain already started another team"""
         return Team.objects.filter(
@@ -82,7 +91,7 @@ class TeamTriggers(TriggerManager):
                 ),
                 NotificationEffect(
                     TeamJoinedNotification,
-                    conditions=[no_review_needed, is_user, captain_has_other_team]
+                    conditions=[no_review_needed, is_captain, captain_has_other_team]
                 ),
             ],
         ),

@@ -109,8 +109,10 @@ class TeamListAPIViewTestCase(APITestCase):
         count = Message.objects.filter(
             template='messages/registrations/schedule/team_joined'
         ).count()
-        subject = 'You have registered your team to the activity "{}"'.format(self.activity.title)
-        mails = [message for message in mail.outbox if message.subject == subject]
+        mails = [
+            message for message in mail.outbox
+            if message.subject == 'You have registered your team on "Test"'
+        ]
         self.assertEqual(count, len(mails))
         return mails
 

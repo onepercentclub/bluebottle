@@ -589,10 +589,13 @@ class Member(TriggerMixin, BlueBottleBaseUser):
 
     @property
     def organization(self):
-        membership = self.organization_memberships.select_related(
-            'organization'
-        ).first()
+        membership = next(iter(self.organization_memberships.all()), None)
         return membership.organization if membership else None
+
+    @property
+    def organization_name(self):
+        organization = self.organization
+        return organization.name if organization else ''
 
 
 class UserSegment(models.Model):

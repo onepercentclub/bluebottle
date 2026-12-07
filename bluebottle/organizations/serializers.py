@@ -1,9 +1,5 @@
 from builtins import object
 
-from rest_framework import serializers
-from rest_framework_json_api.relations import ResourceRelatedField
-from rest_framework_json_api.serializers import ModelSerializer
-
 from bluebottle.activities.utils import get_stats_for_activities
 from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer,
@@ -16,6 +12,9 @@ from bluebottle.utils.fields import (
     RequiredErrorsField,
 )
 from bluebottle.utils.serializers import NoCommitMixin, ResourcePermissionField
+from rest_framework import serializers
+from rest_framework_json_api.relations import ResourceRelatedField
+from rest_framework_json_api.serializers import ModelSerializer
 
 
 class OrganizationPreviewSerializer(ModelSerializer):
@@ -48,6 +47,7 @@ class OrganizationPreviewSerializer(ModelSerializer):
             "story",
             "website",
             "verified",
+            "archived",
             "activity_count",
         )
         meta_fields = (
@@ -117,7 +117,7 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
             'id', 'name', 'slug', 'description', 'slogan', 'story',
             'website', 'owner', 'logo', 'cover_image',
             'color', 'background_color', 'text_color',
-            'required', 'errors', 'verified',
+            'required', 'errors', 'verified', 'archived'
         )
 
         meta_fields = ['created', 'updated', 'errors', 'required', 'permissions']

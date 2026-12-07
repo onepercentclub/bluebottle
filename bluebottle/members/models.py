@@ -584,9 +584,7 @@ class Member(BlueBottleBaseUser):
 
     @property
     def organization(self):
-        membership = self.organization_memberships.select_related(
-            'organization'
-        ).first()
+        membership = next(iter(self.organization_memberships.all()), None)
         return membership.organization if membership else None
 
     @property

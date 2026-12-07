@@ -1,11 +1,15 @@
 import json
 from datetime import date, timedelta
 
+import mock
 from django.contrib.admin import site
 from django.core import mail
+from django.db import connection
 from django.utils.timezone import now
 
+from bluebottle.clients.utils import LocalTenant
 from bluebottle.collect.models import CollectActivity
+from bluebottle.collect.tasks import collect_tasks
 from bluebottle.collect.tests.factories import CollectActivityFactory, CollectContributorFactory
 from bluebottle.deeds.models import Deed
 from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
@@ -80,6 +84,9 @@ class SharedThankYouTests:
     def succeed(self):
         raise NotImplementedError
 
+    def test_on_by_default(self):
+        self.assertTrue(self.activity.send_thank_you_message)
+
     def test_sent(self):
         self.succeed()
 
@@ -104,7 +111,7 @@ class DeadlineThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
     def setUp(self):
         super().setUp()
         self.activity = self.publish(DeadlineActivityFactory.create(
-            initiative=self.initiative, owner=self.owner, send_thank_you_message=True, review=False,
+            initiative=self.initiative, owner=self.owner, review=False,
             registration_deadline=None,
             start=date.today() - timedelta(days=5),
             deadline=date.today() + timedelta(days=5),
@@ -162,7 +169,7 @@ class PeriodicThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
     def setUp(self):
         super().setUp()
         self.activity = self.publish(PeriodicActivityFactory.create(
-            initiative=self.initiative, owner=self.owner, send_thank_you_message=True, review=False,
+            initiative=self.initiative, owner=self.owner, review=False,
             registration_deadline=None,
             start=date.today() - timedelta(days=14),
             deadline=date.today() + timedelta(days=14),
@@ -225,7 +232,7 @@ class DateThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
     def setUp(self):
         super().setUp()
         self.activity = DateActivityFactory.create(
-            initiative=self.initiative, owner=self.owner, send_thank_you_message=True, review=False,
+            initiative=self.initiative, owner=self.owner, review=False,
             registration_deadline=None, slots=[],
         )
         self.slot = DateActivitySlotFactory.create(
@@ -270,6 +277,35 @@ class DateThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
         self.finish(second_slot)
         self.assertEqual(len(self.thank_you_mails()), 2)
 
+    def test_slot_details_in_mail(self):
+        self.slot.title = 'Morning shift'
+        self.slot.save()
+        self.finish(self.slot)
+
+        message = self.thank_you_mails()[0]
+        self.assertIn('Morning shift', message.body)
+        self.assertIn('slot-info', message.alternatives[0][0])
+
+    def test_each_mail_shows_own_slot(self):
+        self.slot.title = 'First slot'
+        self.slot.save()
+        second_slot = DateActivitySlotFactory.create(
+            activity=self.activity, start=now() + timedelta(days=4), title='Second slot'
+        )
+        DateParticipantFactory.create(
+            registration=self.participant.registration, slot=second_slot, as_user=self.user
+        )
+        mail.outbox = []
+
+        self.finish(self.slot)
+        self.finish(second_slot)
+
+        first, second = self.thank_you_mails()
+        self.assertIn('First slot', first.body)
+        self.assertNotIn('Second slot', first.body)
+        self.assertIn('Second slot', second.body)
+        self.assertNotIn('First slot', second.body)
+
     def test_send_once(self):
         self.finish(self.slot)
         self.slot.start = now() + timedelta(days=2)
@@ -285,7 +321,7 @@ class ScheduleThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
     def setUp(self):
         super().setUp()
         self.activity = self.publish(ScheduleActivityFactory.create(
-            initiative=self.initiative, owner=self.owner, send_thank_you_message=True, review=False,
+            initiative=self.initiative, owner=self.owner, review=False,
             registration_deadline=None,
         ))
         self.participant = ScheduleParticipantFactory.create(activity=self.activity, user=self.user)
@@ -311,7 +347,7 @@ class TeamScheduleThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
     def setUp(self):
         super().setUp()
         self.activity = self.publish(ScheduleActivityFactory.create(
-            initiative=self.initiative, owner=self.owner, send_thank_you_message=True, review=False,
+            initiative=self.initiative, owner=self.owner, review=False,
             registration_deadline=None, team_activity='teams',
         ))
         self.team = self.create_team()
@@ -355,7 +391,7 @@ class DeedThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
     def setUp(self):
         super().setUp()
         self.activity = self.publish(DeedFactory.create(
-            initiative=self.initiative, owner=self.owner, send_thank_you_message=True,
+            initiative=self.initiative, owner=self.owner,
             start=date.today() - timedelta(days=5), end=None,
         ))
         DeedParticipantFactory.create(activity=self.activity, user=self.user)
@@ -386,7 +422,7 @@ class CollectThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
     def setUp(self):
         super().setUp()
         self.activity = self.publish(CollectActivityFactory.create(
-            initiative=self.initiative, owner=self.owner, send_thank_you_message=True,
+            initiative=self.initiative, owner=self.owner,
             start=date.today() - timedelta(days=5), end=None,
         ))
         CollectContributorFactory.create(activity=self.activity, user=self.user)
@@ -401,6 +437,90 @@ class CollectThankYouTestCase(SharedThankYouTests, ThankYouTestCase):
 
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.status, 'succeeded')
+        self.assertEqual(len(self.thank_you_mails()), 1)
+
+
+class CollectEndDateThankYouTestCase(ThankYouTestCase):
+    activity_type = 'collectactivity'
+
+    def setUp(self):
+        super().setUp()
+        self.activity = self.publish(CollectActivityFactory.create(
+            initiative=self.initiative, owner=self.owner,
+            start=date.today(), end=date.today() + timedelta(days=10),
+        ))
+        self.contributor = CollectContributorFactory.create(activity=self.activity, user=self.user)
+        self.contributor.refresh_from_db()
+        mail.outbox = []
+
+    def run_tasks(self, when):
+        with mock.patch('bluebottle.collect.periodic_tasks.date') as periodic_date, \
+                mock.patch('bluebottle.collect.triggers.date') as trigger_date:
+            for mock_date in (periodic_date, trigger_date):
+                mock_date.today.return_value = when
+                mock_date.side_effect = lambda *args, **kw: date(*args, **kw)
+            collect_tasks()
+
+        with LocalTenant(connection.tenant, clear_tenant=True):
+            self.activity.refresh_from_db()
+            self.contributor.refresh_from_db()
+
+    def test_participant_waits_for_end_date(self):
+        self.assertEqual(self.contributor.status, 'accepted')
+
+    def test_end_moved_into_the_past(self):
+        self.activity.end = date.today() - timedelta(days=1)
+        self.activity.save()
+
+        self.activity.refresh_from_db()
+        self.contributor.refresh_from_db()
+        self.assertEqual(self.activity.status, 'succeeded')
+        self.assertEqual(self.contributor.status, 'succeeded')
+        self.assertEqual(len(self.thank_you_mails()), 1)
+
+    def test_end_moved_into_the_past_custom_message(self):
+        self.add_template(self.activity)
+        self.activity.end = date.today() - timedelta(days=1)
+        self.activity.save()
+
+        self.assertEqual(len(self.thank_you_mails()), 1)
+        self.assertIn('Drinks are on us!', self.thank_you_mails()[0].body)
+
+    def test_end_moved_into_the_past_disabled(self):
+        self.disable()
+        self.activity.end = date.today() - timedelta(days=1)
+        self.activity.save()
+
+        self.assertEqual(len(self.thank_you_mails()), 0)
+
+    def test_periodic_task(self):
+        self.run_tasks(self.activity.end + timedelta(days=1))
+
+        self.assertEqual(self.activity.status, 'succeeded')
+        self.assertEqual(self.contributor.status, 'succeeded')
+        self.assertEqual(len(self.thank_you_mails()), 1)
+
+    def test_periodic_task_custom_message(self):
+        self.add_template(self.activity)
+        self.run_tasks(self.activity.end + timedelta(days=1))
+
+        self.assertIn('Drinks are on us!', self.thank_you_mails()[0].body)
+
+    def test_periodic_task_withdrawn_participant_not_thanked(self):
+        self.contributor.states.withdraw(save=True)
+        other = BlueBottleUserFactory.create()
+        CollectContributorFactory.create(activity=self.activity, user=other)
+        mail.outbox = []
+
+        self.run_tasks(self.activity.end + timedelta(days=1))
+
+        self.assertEqual(len(self.thank_you_mails()), 0)
+        self.assertEqual(len(self.thank_you_mails(other)), 1)
+
+    def test_periodic_task_thanks_once(self):
+        self.run_tasks(self.activity.end + timedelta(days=1))
+        self.run_tasks(self.activity.end + timedelta(days=2))
+
         self.assertEqual(len(self.thank_you_mails()), 1)
 
 

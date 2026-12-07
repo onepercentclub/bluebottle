@@ -34,6 +34,7 @@ from bluebottle.time_based.states.participants import (
 )
 from bluebottle.time_based.states.slots import TeamScheduleSlotStateMachine
 from bluebottle.time_based.states.teams import TeamStateMachine, TeamMemberStateMachine
+from bluebottle.time_based.triggers.registrations import is_user, no_review_needed
 
 
 @register(Team)

@@ -62,6 +62,7 @@ from bluebottle.time_based.states import (
     RegisteredDateParticipantStateMachine, RegisteredDateActivityStateMachine, DateStateMachine,
     RegistrationStateMachine
 )
+from bluebottle.time_based.triggers.registrations import is_manager
 
 
 def activity_is_expired(effect):
@@ -1023,6 +1024,15 @@ class TeamScheduleParticipantTriggers(ContributorTriggers):
             ],
         ),
         TransitionTrigger(
+            TeamScheduleParticipantStateMachine.schedule,
+            effects=[
+                RelatedTransitionEffect(
+                    "contributions",
+                    ContributionStateMachine.reset,
+                ),
+            ],
+        ),
+        TransitionTrigger(
             TeamScheduleParticipantStateMachine.unschedule,
             effects=[
                 RelatedTransitionEffect(
@@ -1134,6 +1144,12 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         if effect.instance.slot:
             return effect.instance.slot.status == 'finished'
 
+    def participant_slot_is_not_finished(effect):
+        """
+        Slot has not ended yet
+        """
+        return effect.instance.slot and effect.instance.slot.status != 'finished'
+
     def applicant_is_accepted(effect):
         return effect.instance.registration and effect.instance.registration.status == 'accepted'
 
@@ -1239,6 +1255,16 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
             effects=[
                 DeleteInterestEffect,
                 CreateDateRegistrationEffect,
+                RelatedTransitionEffect(
+                    'registration',
+                    RegistrationStateMachine.restore,
+                    conditions=[is_participant],
+                ),
+                RelatedTransitionEffect(
+                    'registration',
+                    RegistrationStateMachine.add,
+                    conditions=[is_manager],
+                ),
                 CreateSlotTimeContributionEffect,
                 TransitionEffect(
                     DateParticipantStateMachine.add,
@@ -1307,6 +1333,11 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
                     'registration',
                     RegistrationStateMachine.restore,
                     conditions=[registration_is_withdrawn]
+                ),
+                RelatedTransitionEffect(
+                    'contributions',
+                    TimeContributionStateMachine.reset,
+                    conditions=[participant_slot_is_not_finished]
                 ),
                 CheckPreparationTimeContributionEffect,
                 RelatedTransitionEffect(

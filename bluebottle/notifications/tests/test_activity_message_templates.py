@@ -3,7 +3,9 @@ from datetime import date, timedelta
 
 from django.contrib.auth.models import Group
 from django.core import mail
+from django.template import defaultfilters
 from django.urls import reverse
+from django.utils.timezone import now
 from rest_framework import status
 
 from bluebottle.activities.messages.participant import InactiveParticipantAddedNotification
@@ -51,6 +53,7 @@ from bluebottle.time_based.tests.factories import (
     PeriodicRegistrationFactory,
     RegisteredDateActivityFactory,
     ScheduleActivityFactory,
+    ScheduleRegistrationFactory,
     TeamScheduleRegistrationFactory,
 )
 
@@ -345,7 +348,7 @@ class ActivityMessageTemplateSendTestCase(BluebottleTestCase):
     def assertDefaultSubject(self, message):
         self.assertEqual(
             message.subject,
-            'You have been selected for the activity "{}"'.format(self.activity.title)
+            'You have been accepted to the activity "{}"'.format(self.activity.title)
         )
 
     def test_accepted(self):
@@ -356,7 +359,7 @@ class ActivityMessageTemplateSendTestCase(BluebottleTestCase):
         message = self.user_mails()[0]
         self.assertDefaultSubject(message)
         self.assertIn('Hi there, see you soon!', message.body)
-        self.assertNotIn('Good news, you have been accepted', message.body)
+        self.assertNotIn('Good news! You have been accepted', message.body)
 
     def test_rejected(self):
         create_template(self.activity, action='reject')
@@ -427,7 +430,7 @@ class ActivityMessageTemplateSendTestCase(BluebottleTestCase):
 
         message = self.user_mails()[0]
         self.assertIn('Hi there, see you soon!', message.body)
-        self.assertIn('Good news, you have been accepted', message.body)
+        self.assertIn('Good news! You have been accepted', message.body)
 
     def test_template_subject_is_ignored(self):
         create_template(self.activity, subject='Custom {title}')
@@ -457,7 +460,28 @@ class ActivityMessageTemplateSendTestCase(BluebottleTestCase):
 
         message = self.user_mails()[0]
         self.assertIn('a { b', message.body)
-        self.assertIn('Good news, you have been accepted', message.body)
+        self.assertIn('Good news! You have been accepted', message.body)
+
+    def test_quill_lists_keep_their_type(self):
+        html = (
+            '<ol><li data-list="bullet">Bring water</li><li data-list="bullet">Wear boots</li></ol>'
+            '<ol><li data-list="ordered">First</li><li data-list="ordered">Second</li></ol>'
+        )
+        create_template(
+            self.activity,
+            body_html=json.dumps({'html': html, 'delta': ''})
+        )
+        registration = self.register()
+        registration.states.accept(save=True)
+
+        message = self.user_mails()[0]
+        self.assertIn('* Bring water', message.body)
+        self.assertIn('* Wear boots', message.body)
+        self.assertIn('1. First', message.body)
+        self.assertIn('2. Second', message.body)
+        self.assertNotIn('1. Bring water', message.body)
+        self.assertIn('<ul><li>Bring water</li><li>Wear boots</li></ul>', message.alternatives[0][0])
+        self.assertIn('<ol><li>First</li><li>Second</li></ol>', message.alternatives[0][0])
 
     def test_message_block_html_is_literal(self):
         create_template(
@@ -574,6 +598,113 @@ class TimeBasedMessageTemplateSendTestCase(BluebottleTestCase):
         ParticipantSlotParticipantRegisteredNotification(participant).compose_and_send()
 
         self.assertIn('Hi there, see you soon!', mail.outbox[0].body)
+
+
+class AcceptedWelcomeEmailTestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user = BlueBottleUserFactory.create(first_name='Henk')
+
+    def send(self, message_class, registration):
+        mail.outbox = []
+        message_class(registration).compose_and_send()
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertIn('Hi Henk,', message.body)
+        self.assertIn(registration.activity.title, message.body)
+        self.assertNotIn('counting on your participation', message.body)
+        self.assertNotIn('Good news, you have been accepted', message.body)
+        return message
+
+    def assertSubject(self, message, activity):
+        self.assertEqual(
+            message.subject,
+            'You have been accepted to the activity "{}"'.format(activity.title)
+        )
+        self.assertIn('Good news! You have been accepted to an activity on', message.body)
+
+    def test_date(self):
+        activity = DateActivityFactory.create(slots=[])
+        slot = DateActivitySlotFactory.create(
+            activity=activity, start=now() + timedelta(weeks=2), is_online=True
+        )
+        registration = DateRegistrationFactory.create(activity=activity, user=self.user)
+        DateParticipantFactory.create(registration=registration, slot=slot, activity=activity)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertSubject(message, activity)
+        self.assertIn(defaultfilters.date(slot.start), message.body)
+        self.assertIn('Anywhere/Online', message.body)
+        self.assertNotIn('indicated below', message.body)
+        self.assertNotIn("What's next", message.body)
+
+    def test_date_multiple_slots(self):
+        activity = DateActivityFactory.create(slots=[])
+        slots = [
+            DateActivitySlotFactory.create(
+                activity=activity, title='Slot {}'.format(i), start=now() + timedelta(weeks=i + 1)
+            )
+            for i in range(2)
+        ]
+        registration = DateRegistrationFactory.create(activity=activity, user=self.user)
+        for slot in slots:
+            DateParticipantFactory.create(registration=registration, slot=slot, activity=activity)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertSubject(message, activity)
+        self.assertIn('Slot 0', message.body)
+        self.assertIn('Slot 1', message.body)
+
+    def test_deadline(self):
+        activity = DeadlineActivityFactory.create(duration=timedelta(hours=3))
+        registration = DeadlineRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertSubject(message, activity)
+        self.assertIn("What's next", message.body)
+        self.assertIn('Expect to spend around 3 hours', message.body)
+        self.assertNotIn('specific date, time and location', message.body)
+
+    def test_periodic(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertSubject(message, activity)
+        self.assertIn("What's next", message.body)
+        self.assertIn('Expect to spend around 2 hour(s) every week', message.body)
+        self.assertIn('If you would like to stop contributing', message.body)
+        self.assertNotIn('You can always stop your contributions', message.body)
+
+    def test_schedule_participant(self):
+        activity = ScheduleActivityFactory.create()
+        registration = ScheduleRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertSubject(message, activity)
+        self.assertIn("What's next", message.body)
+        self.assertIn('The activity manager will contact you', message.body)
+        self.assertNotIn('invite people', message.body)
+
+    def test_schedule_team(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams')
+        registration = TeamScheduleRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserTeamRegistrationAcceptedNotification, registration)
+
+        self.assertEqual(
+            message.subject,
+            'Your team has been accepted to the activity "{}"'.format(activity.title)
+        )
+        self.assertIn('Good news! Your team has been accepted to an activity on', message.body)
+        self.assertIn('The activity manager will contact you', message.body)
+        self.assertIn('You can invite people to your team', message.body)
+        self.assertNotIn('unable to participate', message.body)
 
 
 class DateReviewJoinMessageTemplateTestCase(BluebottleTestCase):
@@ -874,6 +1005,119 @@ class BulkAddedParticipantMessageTemplateTestCase(BluebottleAdminTestCase):
         self.assertCustomMessageAppended(self.bulk_add(activity))
 
 
+class InlineAddedParticipantMessageTemplateTestCase(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+    custom = 'see you soon!'
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.user = BlueBottleUserFactory.create(first_name='Henk')
+
+    def add_inline(self, obj, form_id, prefix='contributors', send_messages=None):
+        url = reverse(
+            'admin:{}_{}_change'.format(obj._meta.app_label, obj._meta.model_name),
+            args=(obj.pk,)
+        )
+        page = self.app.get(url)
+        form = page.forms[form_id]
+        self.admin_add_inline_form_entry(form, prefix)
+        form[f'{prefix}-0-user'] = self.user.pk
+        mail.outbox = []
+        page = form.submit()
+        if 'confirm' in page.forms:
+            confirm = page.forms['confirm']
+            if send_messages is not None and 'send_messages' in confirm.fields:
+                confirm['send_messages'] = send_messages
+            confirm.submit()
+        return [m for m in mail.outbox if m.to == [self.user.email]]
+
+    def assertCustomMessageAppended(self, messages):
+        self.assertEqual(len(messages), 1)
+        message = messages[0]
+        default_text = 'You have been added to the activity'
+        self.assertIn(default_text, message.body)
+        self.assertIn('Hi there, see you soon!', message.body)
+        self.assertLess(message.body.index(default_text), message.body.index(self.custom))
+
+    def test_schedule(self):
+        activity = ScheduleActivityFactory.create(status='open')
+        create_template(activity, action='join', subject='', insert_method='append')
+
+        messages = self.add_inline(activity, 'scheduleactivity_form')
+
+        self.assertEqual(activity.registrations.count(), 1)
+        self.assertCustomMessageAppended(messages)
+
+    def test_deed(self):
+        activity = DeedFactory.create(status='open')
+        create_template(activity, action='join', subject='', insert_method='append')
+
+        messages = self.add_inline(activity, 'deed_form')
+
+        self.assertEqual(activity.participants.count(), 1)
+        self.assertCustomMessageAppended(messages)
+
+    def test_deed_without_custom_message(self):
+        activity = DeedFactory.create(status='open')
+
+        messages = self.add_inline(activity, 'deed_form')
+
+        self.assertEqual(len(messages), 1)
+        self.assertIn('You have been added to the activity', messages[0].body)
+        self.assertNotIn(self.custom, messages[0].body)
+
+    def test_date_slot(self):
+        activity = DateActivityFactory.create(slots=[], status='open')
+        slot = DateActivitySlotFactory.create(activity=activity)
+        create_template(activity, action='join', subject='', insert_method='append')
+
+        messages = self.add_inline(slot, 'dateactivityslot_form', prefix='participants')
+
+        self.assertEqual(slot.participants.count(), 1)
+        self.assertCustomMessageAppended(messages)
+
+    def test_deadline(self):
+        activity = DeadlineActivityFactory.create(status='open')
+        create_template(activity, action='join', subject='', insert_method='append')
+
+        self.assertCustomMessageAppended(self.add_inline(activity, 'deadlineactivity_form'))
+
+    def test_collect(self):
+        activity = CollectActivityFactory.create(status='open')
+        create_template(activity, action='join', subject='', insert_method='append')
+
+        self.assertCustomMessageAppended(self.add_inline(activity, 'collectactivity_form'))
+
+    def test_existing_participants_are_not_mailed(self):
+        activity = DeedFactory.create(status='open')
+        DeedParticipantFactory.create(activity=activity, user=self.user)
+        url = reverse('admin:deeds_deed_change', args=(activity.pk,))
+        form = self.app.get(url).forms['deed_form']
+        form['title'] = 'A new title'
+        mail.outbox = []
+        page = form.submit()
+        if 'confirm' in page.forms:
+            page.forms['confirm'].submit()
+
+        self.assertEqual([m for m in mail.outbox if m.to == [self.user.email]], [])
+
+    def test_empty_added_row_is_ignored(self):
+        activity = DeedFactory.create(status='open')
+        url = reverse('admin:deeds_deed_change', args=(activity.pk,))
+        form = self.app.get(url).forms['deed_form']
+        self.admin_add_inline_form_entry(form, 'contributors')
+        mail.outbox = []
+        page = form.submit()
+        if 'confirm' in page.forms:
+            page.forms['confirm'].submit()
+
+        self.assertEqual(activity.participants.count(), 0)
+        self.assertEqual(mail.outbox, [])
+
+
 class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
     def setUp(self):
         super().setUp()
@@ -881,10 +1125,11 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         self.owner = BlueBottleUserFactory.create()
         self.url = reverse('activity-message-default-list')
 
-    def get(self, activity, user=None):
-        return self.client.get(
-            self.url, {'filter[activity]': activity.pk}, user=user or self.owner
-        )
+    def get(self, activity, user=None, recipient=None):
+        params = {'filter[activity]': activity.pk}
+        if recipient:
+            params['filter[recipient]'] = recipient.pk
+        return self.client.get(self.url, params, user=user or self.owner)
 
     def previews(self, response):
         return {
@@ -904,13 +1149,19 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         )
         self.assertEqual(
             previews['accept']['subject'],
-            'You have been selected for the activity "Clean the park"'
+            'You have been accepted to the activity "Clean the park"'
         )
         self.assertIn('Clean the park', previews['accept']['body'])
-        self.assertIn('Hi [name],', previews['accept']['body'])
+        self.assertIn('Hi [Participant&#x27;s first name],', previews['accept']['body'])
         self.assertNotIn('<html', previews['accept']['body'])
         self.assertEqual(previews['accept']['action-title'], 'View activity')
-        self.assertEqual(previews['reject']['action-title'], 'View all activities')
+        self.assertEqual(previews['reject']['action-title'], 'View activity')
+        self.assertEqual(
+            previews['reject']['subject'],
+            'You have been rejected from the activity "Clean the park"'
+        )
+        self.assertIn("Unfortunately you won't be able to participate", previews['reject']['body'])
+        self.assertIn('Clean the park', previews['reject']['body'])
 
     def test_deed(self):
         activity = DeedFactory.create(owner=self.owner, title='Plant a tree')
@@ -934,10 +1185,195 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         previews = self.previews(self.get(activity))
         self.assertEqual(set(previews), {'join', 'apply', 'accept', 'reject', 'succeed'})
 
+    def test_deadline_without_duration(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner, duration=None)
+        body = self.previews(self.get(activity))['join']['body']
+
+        self.assertIn('around (x) hours', body)
+
+    def test_deadline_with_duration(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner, duration=timedelta(hours=3))
+        body = self.previews(self.get(activity))['join']['body']
+
+        self.assertIn('around 3 hours', body)
+
+    def test_periodic_without_duration_and_period(self):
+        activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)
+        body = self.previews(self.get(activity))['join']['body']
+
+        self.assertIn('around (x) hour(s) every (period)', body)
+
+    def test_periodic_with_duration_and_period(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=2), period='weeks'
+        )
+        body = self.previews(self.get(activity))['join']['body']
+
+        self.assertIn('around 2 hour(s) every week', body)
+
+    def test_periodic_accept_without_duration_and_period(self):
+        activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertIn('Expect to spend around (x) hour(s) every (period)', body)
+
+    def test_periodic_accept_with_duration_and_period(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=2), period='weeks'
+        )
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertIn('Expect to spend around 2 hour(s) every week', body)
+
+    def test_date_single_slot(self):
+        activity = DateActivityFactory.create(owner=self.owner, slots=[])
+        slot = DateActivitySlotFactory.create(
+            activity=activity, start=now() + timedelta(weeks=2), is_online=True
+        )
+        body = self.previews(self.get(activity))['join']['body']
+
+        self.assertIn(defaultfilters.date(slot.start), body)
+        self.assertIn('Anywhere/Online', body)
+        self.assertNotIn('[Date]', body)
+
+    def test_date_single_slot_without_date(self):
+        activity = DateActivityFactory.create(owner=self.owner, slots=[])
+        DateActivitySlotFactory.create(activity=activity, start=None, location=None)
+        body = self.previews(self.get(activity))['join']['body']
+
+        for placeholder in ('[Date]', '[Time]', '[Location]'):
+            self.assertIn(placeholder, body)
+        self.assertNotIn('to ()', body)
+
+    def test_date_multiple_slots(self):
+        activity = DateActivityFactory.create(owner=self.owner)
+        DateActivitySlotFactory.create(activity=activity, title='Second slot')
+        body = self.previews(self.get(activity))['join']['body']
+
+        for placeholder in ('[Date]', '[Time]', '[Location]'):
+            self.assertIn(placeholder, body)
+        self.assertNotIn('Second slot', body)
+
+    def assertAcceptIntro(self, body):
+        self.assertIn('Good news! You have been accepted to an activity on', body)
+        self.assertNotIn('counting on your participation', body)
+
+    def test_date_accept_single_slot(self):
+        activity = DateActivityFactory.create(owner=self.owner, slots=[])
+        slot = DateActivitySlotFactory.create(
+            activity=activity, start=now() + timedelta(weeks=2), is_online=True
+        )
+        previews = self.previews(self.get(activity))
+        accept = previews['accept']
+
+        self.assertEqual(
+            accept['subject'], 'You have been accepted to the activity "{}"'.format(activity.title)
+        )
+        self.assertAcceptIntro(accept['body'])
+        self.assertIn(defaultfilters.date(slot.start), accept['body'])
+        self.assertIn(defaultfilters.date(slot.start), previews['apply']['body'])
+        self.assertIn('Anywhere/Online', accept['body'])
+        self.assertNotIn('[Date]', accept['body'])
+        self.assertNotIn('indicated below', accept['body'])
+
+    def test_date_accept_multiple_slots(self):
+        activity = DateActivityFactory.create(owner=self.owner)
+        DateActivitySlotFactory.create(activity=activity, title='Second slot')
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertAcceptIntro(body)
+        for placeholder in ('[Date]', '[Time]', '[Location]'):
+            self.assertIn(placeholder, body)
+        self.assertNotIn('Second slot', body)
+
+    def test_deadline_accept_whats_next(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner, duration=timedelta(hours=3))
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertAcceptIntro(body)
+        self.assertIn("What's next:", body)
+        self.assertIn('Expect to spend around 3 hours', body)
+
+    def test_periodic_accept_whats_next(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=2), period='weeks'
+        )
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertAcceptIntro(body)
+        self.assertIn('Expect to spend around 2 hour(s) every week', body)
+        self.assertIn('stop your participation from the activity detail page', body)
+        self.assertNotIn('You can always stop your contributions', body)
+
+    def test_schedule_accept_whats_next(self):
+        activity = ScheduleActivityFactory.create(owner=self.owner)
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertAcceptIntro(body)
+        self.assertIn('The activity manager will contact you to discuss a specific date', body)
+        self.assertNotIn('Invite', body)
+
+    def test_schedule_team_accept_whats_next(self):
+        activity = ScheduleActivityFactory.create(owner=self.owner, team_activity='teams')
+        accept = self.previews(self.get(activity))['accept']
+
+        self.assertEqual(
+            accept['subject'], 'Your team has been accepted to the activity "{}"'.format(activity.title)
+        )
+        self.assertIn('Good news! Your team has been accepted to an activity on', accept['body'])
+        self.assertIn('The activity manager will contact you to discuss a specific date', accept['body'])
+        self.assertIn('Invite', accept['body'])
+        self.assertNotIn('unable to participate', accept['body'])
+
     def test_schedule_teams(self):
         activity = ScheduleActivityFactory.create(owner=self.owner, team_activity='teams')
         previews = self.previews(self.get(activity))
         self.assertIn('team', previews['accept']['subject'])
+        self.assertEqual(
+            previews['reject']['subject'],
+            'Your team has been rejected from the activity "{}"'.format(activity.title)
+        )
+        self.assertIn("Unfortunately your team won't be able to participate", previews['reject']['body'])
+        self.assertEqual(previews['reject']['action-title'], 'View activity')
+        self.assertIn('Hi [Team captain&#x27;s first name],', previews['accept']['body'])
+
+    def test_recipient_first_name(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner)
+        registration = DeadlineRegistrationFactory.create(
+            activity=activity, user=BlueBottleUserFactory.create(first_name='Emory')
+        )
+        previews = self.previews(self.get(activity, recipient=registration.user))
+
+        for action in ('accept', 'reject'):
+            self.assertIn('Hi Emory,', previews[action]['body'])
+
+    def test_recipient_first_name_team(self):
+        activity = ScheduleActivityFactory.create(owner=self.owner, team_activity='teams')
+        registration = TeamScheduleRegistrationFactory.create(
+            activity=activity, user=BlueBottleUserFactory.create(first_name='Emory')
+        )
+        previews = self.previews(self.get(activity, recipient=registration.user))
+
+        self.assertIn('Hi Emory,', previews['accept']['body'])
+
+    def test_recipient_not_registered(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner)
+        stranger = BlueBottleUserFactory.create(first_name='Stranger')
+        previews = self.previews(self.get(activity, recipient=stranger))
+
+        self.assertNotIn('Stranger', previews['accept']['body'])
+        self.assertIn('Hi [Participant&#x27;s first name],', previews['accept']['body'])
+
+    def test_invalid_recipient(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner)
+        response = self.client.get(
+            self.url,
+            {'filter[activity]': activity.pk, 'filter[recipient]': 'abc'},
+            user=self.owner,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('Hi [Participant&#x27;s first name],', self.previews(response)['accept']['body'])
 
     def test_unsupported_type(self):
         response = self.get(RegisteredDateActivityFactory.create(owner=self.owner))
@@ -998,7 +1434,7 @@ class RegistrationReviewMessageTestCase(BluebottleTestCase):
     def test_accept_appends_message(self):
         message = self.transition('accept', '<p>Bring gloves</p>')
 
-        self.assertIn('Good news, you have been accepted', message.body)
+        self.assertIn('Good news! You have been accepted', message.body)
         self.assertIn('Bring gloves', message.body)
         self.assertLess(
             message.body.index('Good news'), message.body.index('Bring gloves')
@@ -1007,7 +1443,7 @@ class RegistrationReviewMessageTestCase(BluebottleTestCase):
     def test_reject_appends_message(self):
         message = self.transition('reject', '<p>Maybe next time</p>')
 
-        self.assertIn('Unfortunately, you have not been selected', message.body)
+        self.assertIn("Unfortunately you won't be able to participate", message.body)
         self.assertIn('Maybe next time', message.body)
 
     def test_message_replaces_activity_template(self):
@@ -1018,7 +1454,7 @@ class RegistrationReviewMessageTestCase(BluebottleTestCase):
         self.assertNotIn('see you soon', message.body)
         self.assertEqual(
             message.subject,
-            'You have been selected for the activity "{}"'.format(self.activity.title)
+            'You have been accepted to the activity "{}"'.format(self.activity.title)
         )
 
 
@@ -1030,29 +1466,29 @@ class SendThankYouMessageAPITestCase(BluebottleTestCase):
         self.activity = DeadlineActivityFactory.create(owner=self.owner)
         self.url = reverse('deadline-detail', args=(self.activity.pk,))
 
-    def test_default_off(self):
+    def test_default_on(self):
         response = self.client.get(self.url, user=self.owner)
-        self.assertFalse(response.json()['data']['attributes']['send-thank-you-message'])
+        self.assertTrue(response.json()['data']['attributes']['send-thank-you-message'])
 
-    def enable(self, user):
+    def disable(self, user):
         data = {
             'data': {
                 'type': 'activities/time-based/deadlines',
                 'id': self.activity.pk,
-                'attributes': {'send-thank-you-message': True},
+                'attributes': {'send-thank-you-message': False},
             }
         }
         response = self.client.patch(self.url, json.dumps(data), user=user)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.activity.refresh_from_db()
-        self.assertTrue(self.activity.send_thank_you_message)
+        self.assertFalse(self.activity.send_thank_you_message)
 
-    def test_owner_enables(self):
-        self.enable(self.owner)
+    def test_owner_disables(self):
+        self.disable(self.owner)
 
-    def test_staff_enables(self):
-        self.enable(create_staff_user())
+    def test_staff_disables(self):
+        self.disable(create_staff_user())
 
-    def test_superuser_enables(self):
-        self.enable(BlueBottleUserFactory.create(is_superuser=True))
+    def test_superuser_disables(self):
+        self.disable(BlueBottleUserFactory.create(is_superuser=True))

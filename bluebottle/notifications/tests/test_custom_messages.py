@@ -166,13 +166,13 @@ def _message_cases():
             'label': 'registration_accepted',
             'factory': DateRegistrationFactory,
             'message': UserRegistrationAcceptedNotification,
-            'default_snippet': 'Good news, you have been accepted for the activity',
+            'default_snippet': 'Good news! You have been accepted to an activity',
         },
         {
             'label': 'registration_rejected',
             'factory': DateRegistrationFactory,
             'message': UserRegistrationRejectedNotification,
-            'default_snippet': 'you have not been selected for the activity',
+            'default_snippet': "won't be able to participate in an activity",
         }
     ]
 

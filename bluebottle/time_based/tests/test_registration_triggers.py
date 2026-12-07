@@ -1,15 +1,19 @@
 from datetime import timedelta
 
+from dateutil.relativedelta import relativedelta
 from django.core import mail
 from django.utils.timezone import now
 
+from bluebottle.activities.tasks import data_retention_contribution_task
 from bluebottle.fsm.state import TransitionNotPossible
 from bluebottle.initiatives.tests.factories import (
     InitiativeFactory,
     InitiativePlatformSettingsFactory,
 )
+from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import BluebottleTestCase
+from bluebottle.time_based.models import PeriodicParticipant, PeriodicRegistration
 from bluebottle.time_based.tests.factories import (
     TeamFactory,
     TeamMemberFactory,
@@ -96,7 +100,7 @@ class RegistrationTriggerTestCase:
 
         self.assertEqual(
             mail.outbox[-1].subject,
-            'You have been selected for the activity "{}"'.format(self.activity.title),
+            'You have been accepted to the activity "{}"'.format(self.activity.title),
         )
 
     def test_fill(self):
@@ -134,7 +138,7 @@ class RegistrationTriggerTestCase:
 
         self.assertEqual(
             mail.outbox[-1].subject,
-            'You have not been selected for the activity "{}"'.format(
+            'You have been rejected from the activity "{}"'.format(
                 self.activity.title
             ),
         )
@@ -210,7 +214,7 @@ class DateRegistrationTriggerTestCase(
             subjects
         )
         self.assertEqual(
-            subjects.count('You have been selected for the activity "{}"'.format(self.activity.title)),
+            subjects.count('You have been accepted to the activity "{}"'.format(self.activity.title)),
             1
         )
 
@@ -275,7 +279,9 @@ class DateRegistrationTriggerTestCase(
 
         self.assertEqual(len(mail.outbox), 1)
         body = mail.outbox[0].body
-        self.assertIn('You can participate at the place and time indicated below', body)
+        self.assertIn('Good news! You have been accepted to an activity', body)
+        self.assertNotIn('indicated below', body)
+        self.assertNotIn('counting on your participation', body)
         self.assertIn(self.slot.title, body)
         self.assertIn(other_slot.title, body)
         self.assertNotIn('will be in contact', body)
@@ -436,7 +442,9 @@ class PeriodicRegistrationTriggerTestCase(
         self.test_initial()
         mail.outbox = []
         self.registration.states.stop(save=True)
-        self.assertEqual(self.registration.participants.get().status, "new")
+        participant = self.registration.participants.get()
+        self.assertEqual(participant.status, "removed")
+        self.assertEqual(participant.contributions.get().status, "failed")
         self.assertEqual(len(mail.outbox), 2)
         self.assertEqual(
             mail.outbox[0].subject,
@@ -446,6 +454,66 @@ class PeriodicRegistrationTriggerTestCase(
             mail.outbox[1].subject,
             f'A participant for your activity "{self.activity.title}" has stopped',
         )
+
+    def test_stop_keeps_finished_participants(self):
+        self.test_initial()
+        first_slot = self.activity.slots.get()
+        first_slot.states.start(save=True)
+        first_slot.states.finish(save=True)
+
+        finished = first_slot.participants.get()
+        running = self.registration.participants.exclude(pk=finished.pk).get()
+        self.assertEqual(finished.status, "succeeded")
+        self.assertEqual(running.status, "new")
+
+        self.registration.states.stop(save=True)
+
+        finished.refresh_from_db()
+        running.refresh_from_db()
+        self.assertEqual(finished.status, "succeeded")
+        self.assertEqual(finished.contributions.get().status, "succeeded")
+        self.assertEqual(running.status, "removed")
+        self.assertEqual(running.contributions.get().status, "failed")
+
+    def test_delete(self):
+        self.test_initial()
+        first_slot = self.activity.slots.get()
+        first_slot.states.start(save=True)
+        first_slot.states.finish(save=True)
+        finished = first_slot.participants.get()
+        running = self.registration.participants.exclude(pk=finished.pk).get()
+
+        self.registration.delete()
+
+        finished = PeriodicParticipant.objects.get(pk=finished.pk)
+        running = PeriodicParticipant.objects.get(pk=running.pk)
+        self.assertIsNone(finished.registration)
+        self.assertEqual(finished.status, "succeeded")
+        self.assertEqual(finished.contributions.get().status, "succeeded")
+        self.assertIsNone(running.registration)
+        self.assertEqual(running.status, "removed")
+        self.assertEqual(running.contributions.get().status, "failed")
+
+    def test_data_retention_keeps_finished_contributions(self):
+        self.test_initial()
+        first_slot = self.activity.slots.get()
+        first_slot.states.start(save=True)
+        first_slot.states.finish(save=True)
+        finished = first_slot.participants.get()
+
+        member_settings = MemberPlatformSettings.load()
+        member_settings.retention_anonymize = 6
+        member_settings.save()
+        PeriodicRegistration.objects.filter(pk=self.registration.pk).update(
+            created=now() - relativedelta(months=8)
+        )
+
+        data_retention_contribution_task()
+
+        finished = PeriodicParticipant.objects.get(pk=finished.pk)
+        self.assertFalse(PeriodicRegistration.objects.filter(pk=self.registration.pk).exists())
+        self.assertEqual(finished.status, "succeeded")
+        self.assertEqual(finished.contributions.get().status, "succeeded")
 
     def test_unfill_stop(self):
         self.test_fill()
@@ -552,8 +620,15 @@ class TeamScheduleRegistrationTriggerTestCase(
         )
         self.assertEqual(
             mail.outbox[1].subject,
-            'You have registered your team on "Test"',
+            'You have registered your team to the activity "{}"'.format(
+                self.activity.title
+            ),
         )
+        self.assertIn(
+            "You registered your team to an activity on Test!",
+            mail.outbox[1].body,
+        )
+        self.assertIn(self.activity.title, mail.outbox[1].body)
 
     def test_initial_review(self):
         self.activity.review = True
@@ -602,7 +677,7 @@ class TeamScheduleRegistrationTriggerTestCase(
 
         self.assertEqual(
             mail.outbox[-1].subject,
-            'Your team has not been selected for the activity "{}"'.format(
+            'Your team has been rejected from the activity "{}"'.format(
                 self.activity.title
             ),
         )
@@ -623,7 +698,7 @@ class TeamScheduleRegistrationTriggerTestCase(
 
         self.assertEqual(
             mail.outbox[-1].subject,
-            'Your team has been selected for the activity "{}"'.format(
+            'Your team has been accepted to the activity "{}"'.format(
                 self.activity.title
             ),
         )

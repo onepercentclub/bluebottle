@@ -6,6 +6,9 @@ from django.utils.timezone import now
 from openpyxl import load_workbook
 from rest_framework import status
 
+from bluebottle.activities.models import RemoteMember
+from bluebottle.activity_pub.tests.factories import DoGoodEventFactory
+from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.segments.tests.factories import SegmentTypeFactory, SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
@@ -65,6 +68,7 @@ class DeadlineActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, APIT
     url_name = 'deadline-detail'
     serializer = DeadlineActivitySerializer
     factory = DeadlineActivityFactory
+    participant_factory = DeadlineParticipantFactory
 
     fields = TimeBasedActivityDetailAPITestCase.fields + ['capacity', 'deadline', 'duration', 'is_online']
     attributes = TimeBasedActivityDetailAPITestCase.attributes + [
@@ -91,6 +95,112 @@ class DeadlineActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, APIT
         self.perform_get(user=self.model.owner)
 
         self.assertMeta("registration-status", {"accepted": 3, "new": 1, "rejected": 2})
+
+    def test_contributor_count_uses_remote_total_for_synced_activity(self):
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+        contributor_count = [
+            {
+                'source': site_settings.organization.activity_pub_model.pub_url,
+                'count': 2
+            },
+            {
+                'source': 'http://example.com/first-actor',
+                'count': 4
+            },
+            {
+                'source': 'http://example.com/other-actoe',
+                'count': 4
+            }
+        ]
+        DoGoodEventFactory.create(adopted=self.model, contributor_count=contributor_count)
+        DeadlineParticipantFactory.create(activity=self.model, status='accepted')
+
+        self.perform_get(user=self.model.owner)
+        self.assertStatus(status.HTTP_200_OK)
+        # There should be 8 contributors. two from each platform
+        self.assertMeta('remote-contributor-count', 8)
+
+    def test_contributor_count_uses_remote_total_for_synced_activity_missing_self(self):
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+        contributor_count = [
+            {
+                'source': 'http://example.com/first-actor',
+                'count': 4
+            },
+            {
+                'source': 'http://example.com/other-actoe',
+                'count': 4
+            }
+        ]
+        DoGoodEventFactory.create(adopted=self.model, contributor_count=contributor_count)
+        DeadlineParticipantFactory.create(activity=self.model, status='accepted')
+
+        self.perform_get(user=self.model.owner)
+        self.assertStatus(status.HTTP_200_OK)
+        # There should be 9 contributors. 8 remote, and 1 local ignoring the count provided by the supplier
+        self.assertMeta('remote-contributor-count', 8)
+
+    def test_put_synced_readonly(self):
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+
+        DoGoodEventFactory.create(adopted=self.model)
+
+        old_description = self.model.description.html
+        old_duration = self.model.duration
+        old_deadline = self.model.deadline
+
+        self.perform_update(
+            {
+                'description': 'Test description',
+                'duration': '04:00:00',
+                'deadline': date.today() + timedelta(days=40),
+            },
+            user=self.model.owner,
+        )
+
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.description.html, old_description)
+        self.assertEqual(self.model.duration, old_duration)
+        self.assertEqual(self.model.deadline, old_deadline)
+
+        self.perform_get(user=self.model.owner)
+        self.assertMeta(
+            'readonly-fields',
+            [
+                'attributes.title',
+                'attributes.description',
+                'relationships.image',
+                'attributes.videoUrl',
+                'attributes.slug',
+                'attributes.nextStepLink',
+                'attributes.nextStepTitle',
+                'attributes.nextStepButtonLabel',
+                'attributes.nextStepDescription',
+                'attributes.capacity',
+                'attributes.registrationDeadline',
+                'attributes.review',
+                'attributes.reviewTitle',
+                'attributes.reviewDescription',
+                'attributes.reviewLink',
+                'attributes.reviewDocumentEnabled',
+                'attributes.registrationFlow',
+                'attributes.isOnline',
+                'relationships.location',
+                'attributes.locationHint',
+                'attributes.start',
+                'attributes.deadline',
+                'attributes.onlineMeetingUrl',
+                'attributes.duration',
+            ],
+        )
 
 
 class DeadlineActivityTransitionListAPITestCase(TimeBasedActivityTransitionListAPITestCase, APITestCase):
@@ -163,6 +273,32 @@ class DeadlineParticipantRelatedListAPITestCase(TimeBasedParticipantRelatedListA
         'start': date.today() + timedelta(days=10),
         'deadline': date.today() + timedelta(days=20),
     }
+
+    def test_get_remote_user(self):
+        remote_user = RemoteMember.objects.create(
+            first_name='Remote',
+            last_name='Deadline Participant',
+            email='remote@example.com',
+        )
+        participant = DeadlineParticipantFactory.create(
+            activity=self.activity,
+            user=None,
+            remote_user=remote_user,
+            status='succeeded',
+        )
+
+        self.perform_get(user=self.activity.owner)
+        self.assertStatus(status.HTTP_200_OK)
+
+        payload = next(
+            item for item in self.response.json()['data']
+            if item['id'] == str(participant.pk)
+        )
+        self.assertEqual(
+            payload['relationships']['remote-user']['data']['id'],
+            str(remote_user.pk)
+        )
+        self.assertIncluded('remote-user', remote_user)
 
 
 class DeadlineParticipantListAPITestCase(APITestCase):
@@ -240,6 +376,25 @@ class DeadlineParticipantDetailAPITestCase(TimeBasedParticipantDetailAPITestCase
         'start': date.today() + timedelta(days=10),
         'deadline': date.today() + timedelta(days=20),
     }
+
+    def test_get_remote_user(self):
+        remote_user = RemoteMember.objects.create(
+            first_name='Remote',
+            last_name='Deadline Participant',
+            email='remote@example.com',
+        )
+        self.participant.user = None
+        self.participant.remote_user = remote_user
+        self.participant.save(update_fields=['user', 'remote_user'])
+
+        self.perform_get(user=self.activity.owner)
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertEqual(
+            self.response.json()['data']['relationships']['remote-user']['data']['id'],
+            str(remote_user.pk)
+        )
+        self.assertIncluded('remote-user', remote_user)
 
 
 class DeadlineParticipantTransitionListAPITestCase(TimeBasedParticipantTransitionListAPITestCase, APITestCase):

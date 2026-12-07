@@ -19,10 +19,11 @@ from bluebottle.utils.fields import ImageField
 from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.validators import FileMimetypeValidator, validate_file_infection
+from bluebottle.fsm.triggers import TriggerMixin
 
 
 @python_2_unicode_compatible
-class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
+class Organization(TriggerMixin, ValidatedModelMixin, TranslatableModel, models.Model):
     """
     Organizations can run Projects. An organization has one or more members.
     """
@@ -56,7 +57,7 @@ class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
         settings.AUTH_USER_MODEL, verbose_name=_('owner'), null=True, on_delete=models.CASCADE
     )
 
-    origin = models.ForeignKey(
+    origin_old = models.ForeignKey(
         'activity_pub.Organization', null=True, related_name="organizations", on_delete=models.SET_NULL
     )
 

@@ -372,11 +372,14 @@ class BlueBottleBaseUser(AbstractBaseUser, PermissionsMixin):
         msg.content_subtype = 'html'  # Main content is now text/html
         msg.send()
 
-    def get_jwt_token(self):
+    def get_jwt_token(self, impersonator=None):
         jwt_encode_handler = api_settings.JWT_ENCODE_HANDLER
         jwt_payload_handler = api_settings.JWT_PAYLOAD_HANDLER
 
         payload = jwt_payload_handler(self)
+        if impersonator is not None:
+            payload['impersonated'] = True
+            payload['impersonator'] = impersonator.pk
         token = jwt_encode_handler(payload)
         return token
 
@@ -459,7 +462,7 @@ class BlueBottleBaseUser(AbstractBaseUser, PermissionsMixin):
 
     def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
         self.generate_username()
-        super(BlueBottleBaseUser, self).save(force_insert, force_update, using, update_fields)
+        super().save(force_insert, force_update, using, update_fields)
 
 
 @receiver(post_save)

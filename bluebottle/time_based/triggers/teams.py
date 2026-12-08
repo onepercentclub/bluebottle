@@ -53,7 +53,6 @@ def added_by_admin(effect):
 class TeamTriggers(TriggerManager):
     def should_auto_accept(effect):
         """ Check if the team should be auto accepted """
-        is_admin = added_by_admin(effect)
         return (
             not effect.instance.activity.review or
             (
@@ -61,7 +60,7 @@ class TeamTriggers(TriggerManager):
                 effect.instance.registration and
                 effect.instance.registration.status == 'accepted'
             ) or
-            is_admin
+            added_by_admin(effect)
         )
 
     triggers = [

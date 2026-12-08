@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.utils.timezone import now
 
 from bluebottle.activities.messages.participant import InactiveParticipantAddedNotification
@@ -252,7 +254,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
     def activity_has_started(effect):
         """ Activity has started """
         if effect.instance.activity.start:
-            return effect.instance.activity.start < now().date()
+            return effect.instance.activity.start <= date.today()
         return True
 
     def is_not_self(self):
@@ -283,10 +285,14 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
             DeadlineParticipantStateMachine.accept,
             effects=[
                 FollowActivityEffect,
-                TransitionEffect(DeadlineParticipantStateMachine.succeed),
+                TransitionEffect(
+                    DeadlineParticipantStateMachine.succeed,
+                    conditions=[activity_has_started],
+                ),
                 RelatedTransitionEffect(
                     "contributions",
                     ContributionStateMachine.succeed,
+                    conditions=[activity_has_started],
                 ),
                 RelatedTransitionEffect(
                     'activity',
@@ -1324,6 +1330,10 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         TransitionTrigger(
             DateParticipantStateMachine.accept,
             effects=[
+                RelatedTransitionEffect(
+                    'slot_contributions',
+                    TimeContributionStateMachine.reset,
+                ),
                 TransitionEffect(
                     RegistrationParticipantStateMachine.succeed,
                     conditions=[participant_slot_is_finished]

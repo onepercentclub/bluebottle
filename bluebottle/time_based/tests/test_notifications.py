@@ -26,10 +26,12 @@ from bluebottle.time_based.messages.participants import RegisteredActivityPartic
 from bluebottle.time_based.messages.registrations import ManagerRegistrationCreatedNotification, \
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
+from bluebottle.time_based.messages.teams import UserTeamMemberTeamWithdrewNotification
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
-    RegisteredDateParticipantFactory, InterestFactory
+    RegisteredDateParticipantFactory, InterestFactory, ScheduleActivityFactory,
+    TeamFactory, TeamMemberFactory
 )
 
 
@@ -676,3 +678,33 @@ class InterestRegisteredNotificationTestCase(NotificationTestCase):
             "You'll need to apply and wait to be approved before you can participate."
         )
         self.assertBodyNotContains('first-come, first-served')
+
+
+class TeamMemberNotificationTestCase(NotificationTestCase):
+
+    def setUp(self):
+        self.captain = BlueBottleUserFactory.create(
+            first_name='Frans',
+            last_name='Beckenbauer'
+        )
+        self.member = BlueBottleUserFactory.create()
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity='teams',
+        )
+        self.team = TeamFactory.create(activity=self.activity, user=self.captain)
+        self.obj = TeamMemberFactory.create(team=self.team, user=self.member)
+
+    def test_team_withdrew_notification(self):
+        self.message_class = UserTeamMemberTeamWithdrewNotification
+        self.create()
+        self.assertRecipients([self.member])
+        self.assertSubject('Your team has withdrawn from the activity "Save the world!"')
+        self.assertBodyContains(
+            'Frans Beckenbauer has withdrawn your team from the activity "Save the world!".'
+        )
+        self.assertBodyContains('there are more activities out there that need your help')
+        self.assertActionLink(
+            self.activity.get_absolute_url() + f'?teamId={self.team.pk}'
+        )
+        self.assertActionTitle('View team')

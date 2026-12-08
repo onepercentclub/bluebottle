@@ -9,6 +9,7 @@ from bluebottle.test.factory_models.geo import GeolocationFactory
 from bluebottle.test.utils import NotificationTestCase
 from django.contrib.gis.geos import Point
 from django.template import defaultfilters
+from django.utils.timezone import now
 from datetime import date, timedelta
 from bluebottle.time_based.messages import (
     ParticipantRemovedNotification, ParticipantFinishedNotification,
@@ -25,11 +26,16 @@ from bluebottle.time_based.messages.activity_manager import PastActivityRegister
 from bluebottle.time_based.messages.participants import RegisteredActivityParticipantAddedNotification
 from bluebottle.time_based.messages.registrations import ManagerRegistrationCreatedNotification, \
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification
+from bluebottle.time_based.messages.registrations import (
+    TeamAppliedNotification, UserTeamRegistrationAcceptedNotification
+)
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
+from bluebottle.time_based.messages.teams import UserTeamScheduledNotification
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
-    RegisteredDateParticipantFactory, InterestFactory
+    RegisteredDateParticipantFactory, InterestFactory, ScheduleActivityFactory,
+    TeamScheduleRegistrationFactory, TeamFactory
 )
 
 
@@ -676,3 +682,58 @@ class InterestRegisteredNotificationTestCase(NotificationTestCase):
             "You'll need to apply and wait to be approved before you can participate."
         )
         self.assertBodyNotContains('first-come, first-served')
+
+
+class TeamInviteNotificationTestCase(NotificationTestCase):
+    invite_text = (
+        "You can invite people to your team while you wait to be scheduled "
+        "or do it when the date, time and location is confirmed."
+    )
+
+    def setUp(self):
+        self.captain = BlueBottleUserFactory.create(first_name='Frans')
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity="teams",
+            review=False,
+        )
+        self.registration = TeamScheduleRegistrationFactory.create(
+            activity=self.activity,
+            user=self.captain,
+        )
+        self.team = TeamFactory.create(
+            registration=self.registration,
+            activity=self.activity,
+            user=self.captain,
+        )
+
+    def test_team_applied(self):
+        self.obj = self.registration
+        self.message_class = TeamAppliedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertBodyContains(self.invite_text)
+
+    def test_team_registration_accepted(self):
+        self.obj = self.registration
+        self.message_class = UserTeamRegistrationAcceptedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team has been selected for the activity "Save the world!"')
+        self.assertBodyContains(self.invite_text)
+
+    def test_team_scheduled(self):
+        slot = self.team.slots.first()
+        slot.start = now() + timedelta(days=2)
+        slot.duration = timedelta(hours=2)
+        slot.location = GeolocationFactory.create()
+        slot.save()
+
+        self.obj = self.team
+        self.message_class = UserTeamScheduledNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team has been scheduled for the activity "Save the world!"')
+        self.assertBodyContains(
+            "You can invite people to your team and let them join your team."
+        )

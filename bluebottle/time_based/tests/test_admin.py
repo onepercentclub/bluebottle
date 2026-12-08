@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.contrib.admin.sites import AdminSite
 from django.contrib.gis.geos import Point
+from django.core import mail
 from django.test import RequestFactory
 from django.urls import reverse
 from django.utils.timezone import now
@@ -30,6 +31,7 @@ from bluebottle.time_based.tests.factories import (
     DeadlineActivityFactory,
     InterestFactory,
     ScheduleActivityFactory, ScheduleRegistrationFactory,
+    TeamFactory,
     TimeContributionFactory,
 )
 from bluebottle.time_based.triggers.contributions import should_succeed_instantly
@@ -277,7 +279,13 @@ class DateActivityAdminScenarioTestCase(BluebottleAdminTestCase):
         form['slots-1-duration_0'] = 2
         form['slots-1-duration_1'] = 0
 
-        page = form.submit().follow()
+        page = form.submit()
+        self.assertEqual(page.status, '200 OK')
+        self.assertIn('confirm', page.forms, 'Effects of the new slots need confirmation')
+
+        page = page.forms['confirm'].submit()
+        self.assertEqual(page.status_code, 302)
+        page = page.follow()
 
         self.assertEqual(page.status, '200 OK', 'Slots added to the activity')
         activity = DateActivity.objects.get(title='Activity with multiple slots')
@@ -638,3 +646,57 @@ class DuplicateSlotAdminTestCase(BluebottleAdminTestCase):
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.slots.count(), 6)
         self.assertEqual(self.activity.status, 'open')
+
+
+class TeamAdminTestCase(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.superuser)
+        self.captain = BlueBottleUserFactory.create()
+        initiative = InitiativeFactory.create()
+        activity = ScheduleActivityFactory.create(
+            team_activity='teams', initiative=initiative
+        )
+        initiative.states.submit()
+        initiative.states.approve(save=True)
+        activity.states.publish(save=True)
+        self.team = TeamFactory.create(activity=activity, user=self.captain)
+        self.url = reverse('admin:time_based_team_change', args=(self.team.pk,))
+
+    def _add_team_member(self, send_messages=True):
+        self.user = BlueBottleUserFactory.create()
+        mail.outbox = []
+        page = self.app.get(self.url)
+        form = page.forms['team_form']
+        self.admin_add_inline_form_entry(form, 'team_members')
+        form['team_members-1-user'] = self.user.pk
+        page = form.submit()
+        self.assertIn('confirm', page.forms)
+        form = page.forms['confirm']
+        if not send_messages:
+            form['send_messages'] = False
+        form.submit()
+
+    def test_add_team_member_sends_messages(self):
+        self._add_team_member()
+
+        self.assertTrue(self.team.team_members.filter(user=self.user).exists())
+        subjects = [(m.to[0], m.subject) for m in mail.outbox]
+        self.assertTrue(
+            any(to == self.user.email and 'part of' in subject for to, subject in subjects),
+            subjects
+        )
+        self.assertTrue(
+            any(to == self.captain.email and 'joined your team' in subject for to, subject in subjects),
+            subjects
+        )
+
+    def test_add_team_member_without_messages(self):
+        self._add_team_member(send_messages=False)
+
+        self.assertTrue(self.team.team_members.filter(user=self.user).exists())
+        self.assertEqual(len(mail.outbox), 0)

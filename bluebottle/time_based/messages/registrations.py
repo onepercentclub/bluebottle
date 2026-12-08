@@ -171,7 +171,7 @@ class ScheduleUserJoinedNotification(UserRegistrationNotification):
 
 
 class TeamScheduleUserAppliedNotification(UserRegistrationNotification):
-    subject = pgettext('platform-email', 'You have applied to the activity "{title}"')
+    subject = pgettext('platform-email', 'Your team\'s application for "{title}" is being reviewed')
     template = 'messages/registrations/schedule/team_applied'
 
 

@@ -1565,6 +1565,19 @@ class InitiativePlatformSettingsApiTestCase(APITestCase):
         data = response.json()
         self.assertTrue(data['platform']['initiatives']['include_full_activities'])
 
+    def test_get_allowed_organizations(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['platform']['initiatives']['allowed_organizations'], 'any')
+
+        self.settings.allowed_organizations = 'verified_only'
+        self.settings.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['platform']['initiatives']['allowed_organizations'], 'verified_only')
+
     def test_get_office_restriction_settings(self):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)

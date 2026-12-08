@@ -1958,7 +1958,6 @@ class FundingPlatformSettingsAPITestCase(APITestCase):
                 "business_types": ["individual"],
                 "enable_iban_check": False,
                 "matching_name": "Dagobert Duck",
-                "public_accounts": False,
                 "stripe_publishable_key": "test-pub-key",
                 "fixed_target": False,
             },

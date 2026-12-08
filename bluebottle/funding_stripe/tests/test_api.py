@@ -22,6 +22,7 @@ from bluebottle.funding_stripe.tests.factories import (
     StripePaymentProviderFactory,
     StripePaymentIntentFactory,
 )
+from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.funding_stripe.tests.base import FundingStripeTestCase
@@ -940,6 +941,36 @@ class ExternalAccountsTestCase(FundingStripeTestCase):
             self.external_account_url, user=BlueBottleUserFactory.create()
         )
         self.assertEqual(len(response.json()["data"]), 0)
+
+    def test_get_accounts_verified_only(self):
+        verified = ExternalAccountFactory.create(
+            connect_account=StripePayoutAccountFactory.create(
+                account_id="verified-account-id", public=True, status="verified"
+            ),
+            account_id="verified-account-id-external",
+        )
+        ExternalAccountFactory.create(
+            connect_account=StripePayoutAccountFactory.create(
+                account_id="unverified-account-id", public=True, status="incomplete"
+            ),
+            account_id="unverified-account-id-external",
+        )
+        ExternalAccountFactory.create(
+            connect_account=StripePayoutAccountFactory.create(
+                account_id="private-account-id", public=False, status="verified"
+            ),
+            account_id="private-account-id-external",
+        )
+
+        settings = InitiativePlatformSettings.load()
+        settings.allowed_organizations = "verified_only"
+        settings.save()
+
+        response = self.client.get(self.external_account_url, user=self.user)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        ids = [resource["id"] for resource in response.json()["data"]]
+        self.assertEqual(ids, [str(verified.pk)])
 
     def test_get(self):
         self.mock_stripe_listobject_retrieve.reset_mock()

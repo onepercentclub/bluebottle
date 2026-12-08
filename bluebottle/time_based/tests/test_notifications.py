@@ -11,6 +11,7 @@ from django.contrib.gis.geos import Point
 from django.template import defaultfilters
 from datetime import date, timedelta
 from bluebottle.time_based.messages import (
+    TeamAddedNotification, ManagerTeamAddedOwnerNotification,
     ParticipantRemovedNotification, ParticipantFinishedNotification,
     ParticipantWithdrewNotification, NewParticipantNotification, ManagerParticipantAddedOwnerNotification,
     ParticipantRemovedOwnerNotification, ParticipantJoinedNotification,
@@ -26,10 +27,11 @@ from bluebottle.time_based.messages.participants import RegisteredActivityPartic
 from bluebottle.time_based.messages.registrations import ManagerRegistrationCreatedNotification, \
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
+from bluebottle.time_based.messages.teams import UserTeamReAddedNotification
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
-    RegisteredDateParticipantFactory, InterestFactory
+    RegisteredDateParticipantFactory, InterestFactory, ScheduleActivityFactory, TeamFactory
 )
 
 
@@ -676,3 +678,45 @@ class InterestRegisteredNotificationTestCase(NotificationTestCase):
             "You'll need to apply and wait to be approved before you can participate."
         )
         self.assertBodyNotContains('first-come, first-served')
+
+
+class TeamNotificationTestCase(NotificationTestCase):
+
+    def setUp(self):
+        self.captain = BlueBottleUserFactory.create(first_name='Frans')
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity='teams',
+        )
+        self.obj = TeamFactory.create(activity=self.activity, user=self.captain)
+
+    def test_team_added(self):
+        self.message_class = TeamAddedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team was added to the activity "Save the world!" 🎉')
+        self.assertBodyContains('Your team was added to the activity "Save the world!".')
+        self.assertBodyContains('You can view your team on the activity detail page.')
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View activity')
+
+    def test_manager_team_added(self):
+        self.message_class = ManagerTeamAddedOwnerNotification
+        self.create()
+        self.assertRecipients([self.activity.owner])
+        self.assertSubject('A team has been added to your activity "Save the world!" 🎉')
+        self.assertBodyContains(
+            f'{self.captain.full_name}\'s team has been added to your activity "Save the world!".'
+        )
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View this activity')
+
+    def test_user_team_readded(self):
+        self.message_class = UserTeamReAddedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team was re-added to the activity "Save the world!"')
+        self.assertBodyContains('Your team has been re-added to the activity "Save the world!".')
+        self.assertBodyContains('You can view your team on the activity detail page.')
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View activity')

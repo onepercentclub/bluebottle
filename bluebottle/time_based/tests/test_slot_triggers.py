@@ -10,7 +10,11 @@ from bluebottle.initiatives.tests.factories import (
     InitiativePlatformSettingsFactory,
 )
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
-from bluebottle.test.utils import BluebottleTestCase
+from bluebottle.test.utils import BluebottleTestCase, TriggerTestCase
+from bluebottle.time_based.messages.teams import (
+    CaptainTeamDetailsChangedNotification,
+    UserTeamDetailsChangedNotification,
+)
 from bluebottle.time_based.tests.factories import (
     TeamFactory,
     PeriodicActivityFactory,
@@ -238,39 +242,43 @@ class TeamScheduleSlotTriggerTestCase(BluebottleTestCase):
 
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_schedule(self):
+        self.slot.start = now() + timedelta(days=2)
+        self.slot.save()
+
+        self.assertStatus("scheduled")
+        self.assertStatus("scheduled", self.slot.team)
+
+        subjects = dict(
+            (message.to[0], message.subject) for message in mail.outbox
+        )
+        self.assertEqual(len(mail.outbox), 4)
+        self.assertEqual(len(subjects), 4)
+
+        scheduled_subject = f'Your team has been scheduled for the activity "{self.activity.title}"'
+        self.assertEqual(subjects[self.team.user.email], scheduled_subject)
+        for member in self.members:
+            self.assertEqual(subjects[member.user.email], scheduled_subject)
+
     def test_user_team_details_changed_after_schedule(self):
         self.slot.start = now() + timedelta(days=2)
         self.slot.save()
-        self.assertStatus("scheduled")
-        self.assertStatus("scheduled", self.slot.team)
-        self.assertEqual(len(mail.outbox), 4)
-        message = mail.outbox[0]
-        self.assertTrue(
-            message.subject,
-            f'Your team has been scheduled for the activity "{self.activity.title}."',
-        )
-        message = mail.outbox[1]
-        self.assertTrue(
-            message.subject,
-            f'The date or location for your team has been changed for the activity "{self.activity.title}."',
-        )
         mail.outbox = []
 
         self.slot.start = now() + timedelta(days=5)
         self.slot.save()
 
+        self.assertStatus("scheduled")
+
         self.assertEqual(len(mail.outbox), 4)
+        self.assertEqual(
+            set(message.to[0] for message in mail.outbox),
+            set(member.user.email for member in self.team.team_members.all()),
+        )
         for message in mail.outbox:
-            self.assertTrue(
-                message.recipients()[0]
-                in [
-                    member.user.email
-                    for member in self.team.team_members.all()
-                ]
-            )
-            self.assertTrue(
+            self.assertEqual(
                 message.subject,
-                f'The date or location for your team has been changed for the activity "{self.activity.title}."',
+                f'The date or location for your team has been changed for the activity "{self.activity.title}"',
             )
 
     def test_change_start_reopen(self):
@@ -281,6 +289,45 @@ class TeamScheduleSlotTriggerTestCase(BluebottleTestCase):
 
         self.assertStatus("scheduled")
         self.assertStatus("scheduled", self.team)
+
+
+class TeamScheduleSlotNotificationTriggerTestCase(TriggerTestCase):
+    def setUp(self):
+        super().setUp()
+        InitiativePlatformSettingsFactory.create(
+            activity_types=["scheduleactivity"]
+        )
+        initiative = InitiativeFactory.create()
+        self.activity = ScheduleActivityFactory.create(
+            initiative=initiative,
+            registration_deadline=None,
+            review=False,
+            team_activity="teams",
+        )
+        initiative.states.submit()
+        initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+
+        self.team = TeamFactory.create(activity=self.activity)
+        TeamMemberFactory.create_batch(2, team=self.team)
+        self.model = self.team.slots.get()
+
+    def test_first_schedule(self):
+        self.model.start = now() + timedelta(days=2)
+
+        with self.execute():
+            self.assertNoNotificationEffect(UserTeamDetailsChangedNotification)
+            self.assertNoNotificationEffect(CaptainTeamDetailsChangedNotification)
+
+    def test_change_after_schedule(self):
+        self.model.start = now() + timedelta(days=2)
+        self.model.save()
+
+        self.model.start = now() + timedelta(days=5)
+
+        with self.execute():
+            self.assertNotificationEffect(UserTeamDetailsChangedNotification)
+            self.assertNotificationEffect(CaptainTeamDetailsChangedNotification)
 
 
 class DateActivitySlotTriggerTestCase(BluebottleTestCase):

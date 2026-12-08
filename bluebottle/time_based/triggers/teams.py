@@ -13,6 +13,7 @@ from bluebottle.time_based.effects.teams import (
     CreateTeamMemberSlotParticipantsEffect,
     DeleteTeamMemberSlotParticipantsEffect,
 )
+from bluebottle.time_based.messages.registrations import TeamJoinedNotification
 from bluebottle.time_based.messages.teams import (
     CaptainTeamMemberJoinedNotification,
     ManagerTeamRemovedNotification,
@@ -26,7 +27,6 @@ from bluebottle.time_based.messages.teams import (
     CaptainTeamMemberRemovedNotification,
     UserTeamMemberRemovedNotification,
 )
-from bluebottle.time_based.messages.registrations import TeamJoinedNotification
 from bluebottle.time_based.messages.thank_you import TeamThankYouNotification
 from bluebottle.time_based.models import Team, TeamMember
 from bluebottle.time_based.states.participants import (
@@ -34,7 +34,6 @@ from bluebottle.time_based.states.participants import (
 )
 from bluebottle.time_based.states.slots import TeamScheduleSlotStateMachine
 from bluebottle.time_based.states.teams import TeamStateMachine, TeamMemberStateMachine
-from bluebottle.time_based.triggers.registrations import is_user, no_review_needed
 
 
 @register(Team)

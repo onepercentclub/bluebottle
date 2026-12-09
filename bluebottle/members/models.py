@@ -247,8 +247,11 @@ class MemberPlatformSettings(TranslatableModel, BasePlatformSettings):
     )
 
     translate_user_content = models.BooleanField(
-        _('translate user content'),
-        help_text=_('Give users the option to translate user generated content.'),
+        _("Translate user content into each visitor's chosen language."),
+        help_text=_(
+            'Visitors see translated content by default and can switch back to the original. '
+            'Content is translated by DeepL.'
+        ),
         default=False
     )
 
@@ -325,6 +328,12 @@ class MemberPlatformSettings(TranslatableModel, BasePlatformSettings):
             'will remain displayed in full and Activity managers and initiators will see '
             'the full names of their participants. And staff members will see all names in full.'
         )
+    )
+
+    hide_names_in_reporting = models.BooleanField(
+        _('Anonymise reporting'),
+        default=False,
+        help_text=_('Anonymise member data in the reporting dashboards.')
     )
 
     retention_anonymize = models.PositiveIntegerField(

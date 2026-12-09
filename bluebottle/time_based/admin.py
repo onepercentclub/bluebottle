@@ -23,7 +23,6 @@ from polymorphic.admin import (
     PolymorphicInlineSupportMixin,
     PolymorphicParentModelAdmin,
 )
-from pytz import timezone
 
 from bluebottle.activities.admin import (
     ActivityBulkAddForm,
@@ -36,13 +35,14 @@ from bluebottle.activities.admin import (
 from bluebottle.files.fields import PrivateDocumentField
 from bluebottle.files.widgets import PrivateDocumentWidget
 from bluebottle.fsm.admin import (
+    SendMessagesOnAddInlineMixin,
     StateMachineAdmin,
     StateMachineAdminMixin,
     StateMachineFilter,
 )
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import MemberPlatformSettings
-from bluebottle.notifications.admin import MessageAdminInline
+from bluebottle.notifications.admin import MessageAdminInline, ActivityMessageTemplateAdminInline
 from bluebottle.offices.admin import RegionManagerAdminMixin
 from bluebottle.time_based.models import (
     ActivitySlot,
@@ -80,6 +80,7 @@ from bluebottle.utils.admin import (
     admin_info_box,
     export_as_csv_action,
 )
+from bluebottle.utils.utils import get_current_timezone_for_location
 from bluebottle.utils.widgets import TimeDurationWidget, get_human_readable_duration
 
 
@@ -434,6 +435,7 @@ class TeamAdmin(
     PolymorphicInlineSupportMixin,
     RegionManagerAdminMixin,
     BulkAddMixin,
+    SendMessagesOnAddInlineMixin,
     StateMachineAdmin,
 ):
     model = Team
@@ -644,9 +646,8 @@ class ActivityInterestAdminInline(BaseInterestAdminInline):
     fk_name = 'activity'
     verbose_name = _('Interested member')
     verbose_name_plural = _('Interested members')
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).filter(slot__isnull=True)
+    readonly_fields = ['edit', 'created', 'slot']
+    fields = ['edit', 'created', 'user']
 
     def save_new(self, form, commit=True):
         interest = super().save_new(form, commit=False)
@@ -654,6 +655,16 @@ class ActivityInterestAdminInline(BaseInterestAdminInline):
         if commit:
             interest.save()
         return interest
+
+
+class DateActivityInterestAdminInline(ActivityInterestAdminInline):
+    fields = ActivityInterestAdminInline.fields + ['slot']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('slot')
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 class SlotInterestAdminInline(BaseInterestAdminInline):
@@ -675,7 +686,8 @@ class DateActivityAdmin(TimeBasedAdmin):
     inlines = (
         DateActivitySlotInline,
         DateRegistrationAdminInline,
-        ActivityInterestAdminInline,
+        DateActivityInterestAdminInline,
+        ActivityMessageTemplateAdminInline,
     ) + TimeBasedAdmin.inlines
     readonly_fields = TimeBasedAdmin.readonly_fields + ['team_activity']
     save_as = True
@@ -712,6 +724,7 @@ class DeadlineActivityAdmin(TimeBasedAdmin):
     inlines = (
         DeadlineParticipantAdminInline,
         ActivityInterestAdminInline,
+        ActivityMessageTemplateAdminInline,
     ) + TimeBasedAdmin.inlines
     raw_id_fields = TimeBasedAdmin.raw_id_fields + ['location']
     readonly_fields = TimeBasedAdmin.readonly_fields
@@ -804,7 +817,7 @@ class ScheduleActivityAdmin(TimeBasedAdmin):
 
     def get_inlines(self, request, obj):
         inlines = super().get_inlines(request, obj)
-        interest_inline = (ActivityInterestAdminInline,)
+        interest_inline = (ActivityInterestAdminInline, ActivityMessageTemplateAdminInline)
         if obj and obj.id:
             # get the stored object, so you can switch between teams/individuals
             # without getting a form error, because of switching inlines
@@ -1043,6 +1056,7 @@ class PeriodicActivityAdmin(TimeBasedAdmin):
         PeriodicRegistrationAdminInline,
         PeriodicSlotAdminInline,
         ActivityInterestAdminInline,
+        ActivityMessageTemplateAdminInline,
     ) + TimeBasedAdmin.inlines
     raw_id_fields = TimeBasedAdmin.raw_id_fields + ['location']
     readonly_fields = TimeBasedAdmin.readonly_fields
@@ -1093,7 +1107,7 @@ class PeriodicActivityAdmin(TimeBasedAdmin):
     duration_string.short_description = _('Duration')
 
 
-class DateParticipantInline(admin.TabularInline):
+class DateParticipantInline(SendMessagesOnAddInlineMixin, admin.TabularInline):
     model = DateParticipant
     readonly_fields = ['participant_link', 'smart_status', 'registration_status']
     fields = ['participant_link', 'user', 'smart_status', 'registration_status']
@@ -1149,8 +1163,8 @@ class SlotAdmin(StateMachineAdmin):
     activity_link.short_description = _('Activity')
 
     def get_form(self, request, obj=None, **kwargs):
-        if obj and not obj.is_online and obj.location:
-            local_start = obj.start.astimezone(timezone(obj.location.timezone))
+        if obj and obj.start:
+            local_start = obj.start.astimezone(get_current_timezone_for_location(obj.location, obj.is_online))
             platform_start = obj.start.astimezone(get_current_timezone())
             offset = local_start.utcoffset() - platform_start.utcoffset()
 
@@ -1287,9 +1301,7 @@ class SlotDuplicateForm(forms.Form):
     title = _('Duplicate slot')
 
     def __init__(self, slot, data=None, *args, **kwargs):
-        start = slot.start
-        if slot.location:
-            start = start.astimezone(timezone(slot.location.timezone))
+        start = slot.start.astimezone(get_current_timezone_for_location(slot.location, slot.is_online))
         if data:
             super(SlotDuplicateForm, self).__init__(data)
         else:
@@ -1405,10 +1417,7 @@ class DateSlotAdmin(BulkAddMixin, SlotAdmin):
                 slot_overview = reverse('admin:time_based_dateactivity_change', args=(slot.activity.pk,))
                 return HttpResponseRedirect(slot_overview + '#/tab/inline_0/')
 
-        if slot.location:
-            start = slot.start.astimezone(timezone(slot.location.timezone))
-        else:
-            start = slot.start
+        start = slot.start.astimezone(get_current_timezone_for_location(slot.location, slot.is_online))
 
         settings = MemberPlatformSettings.load()
 
@@ -1497,7 +1506,7 @@ class ParticipantSlotForm(ModelForm):
 class ParticipantSlotFormSet(BaseInlineFormSet):
 
     def __init__(self, *args, **kwargs):
-        if 'data' not in kwargs:
+        if 'data' not in kwargs and kwargs.get('instance') and kwargs['instance'].activity_id:
             instance = kwargs['instance']
             new = []
             for slot in instance.activity.slots.exclude(participants__registration=instance).all():
@@ -1544,6 +1553,8 @@ class ParticipantSlotInline(admin.TabularInline):
     form = ParticipantSlotForm
 
     def get_extra(self, request, obj=None, **kwargs):
+        if obj is None:
+            return 0
         ids = [sp.slot_id for sp in obj.participants.all()]
         return obj.activity.slots.exclude(id__in=ids).count()
 

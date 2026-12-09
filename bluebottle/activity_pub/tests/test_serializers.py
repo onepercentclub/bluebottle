@@ -102,8 +102,8 @@ class DoGoodEventSerializerTestCase(BluebottleTestCase):
             for slot in do_good_event.sub_event.all()
         }
         expected_locations = {
-            (first_location.position.x, first_location.position.y),
-            (second_location.position.x, second_location.position.y),
+            (first_location.position.y, first_location.position.x),
+            (second_location.position.y, second_location.position.x),
         }
         self.assertSetEqual(serialized_locations, expected_locations)
 
@@ -331,8 +331,8 @@ class ShareActivityGeofeatureLocationTestCase(BluebottleTestCase):
         event = adapter.create_or_update_event(funding)
         self.assertEqual(event.location.name, place.place_name)
         self.assertEqual(event.location.place_type, 'city')
-        self.assertEqual(event.location.latitude, geolocation.position.x)
-        self.assertEqual(event.location.longitude, geolocation.position.y)
+        self.assertEqual(event.location.latitude, geolocation.position.y)
+        self.assertEqual(event.location.longitude, geolocation.position.x)
         self.assertEqual(event.location.address.locality, 'Amsterdam')
         self.assertEqual(
             event.location.identifier,
@@ -343,6 +343,39 @@ class ShareActivityGeofeatureLocationTestCase(BluebottleTestCase):
             }]
         )
         self.assertEqual(GeoFeature.objects.count(), feature_count)
+
+    def test_share_geofeature_without_names_falls_back_to_address_fields(self):
+        place = self.create_geofeature('dXJu-test-nameless', 'place', '')
+        geolocation, place = self.create_geolocation_from_geofeatures(primary=place)
+        geolocation.locality = 'Assendelft'
+        geolocation.save(skip_mapbox_sync=True)
+        funding = FundingFactory.create(impact_location=geolocation)
+
+        event = adapter.create_or_update_event(funding)
+        self.assertEqual(event.location.name, 'Assendelft')
+
+    def test_share_geofeature_without_place_name_uses_name(self):
+        place = GeoFeature.objects.create(mapbox_id='dXJu-test-name-only', feature_type='place')
+        place.set_current_language('en')
+        place.name = 'Assendelft'
+        place.place_name = ''
+        place.save()
+        geolocation, place = self.create_geolocation_from_geofeatures(primary=place)
+        funding = FundingFactory.create(impact_location=geolocation)
+
+        location = FederatedFundingSerializer(
+            instance=funding,
+            context=self.context,
+        ).data['location']
+        self.assertEqual(location['name'], 'Assendelft')
+
+    def test_share_geofeature_without_names_or_address_uses_placeholder(self):
+        place = self.create_geofeature('dXJu-test-nameless-2', 'place', '')
+        geolocation, place = self.create_geolocation_from_geofeatures(primary=place)
+        funding = FundingFactory.create(impact_location=geolocation)
+
+        event = adapter.create_or_update_event(funding)
+        self.assertEqual(event.location.name, '-')
 
     def test_share_neighborhood_includes_parent_city(self):
         place = self.create_geofeature(

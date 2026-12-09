@@ -277,6 +277,59 @@ class DeadlineParticipantTriggerCase(ParticipantTriggerTestCase, BluebottleTestC
             'You have been added to the activity "{}" 🎉'.format(self.activity.title),
         )
 
+    def test_register_before_start(self):
+        self.activity.start = date.today() + timedelta(days=3)
+        self.activity.save()
+
+        self.register()
+
+        self.assertEqual(self.participant.status, "accepted")
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(contribution.status, "new")
+
+    def test_register_on_start(self):
+        self.activity.start = date.today()
+        self.activity.save()
+
+        self.register()
+
+        self.assertEqual(self.participant.status, "succeeded")
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(contribution.status, "succeeded")
+
+    def test_added_through_admin_before_start(self):
+        self.activity.start = date.today() + timedelta(days=3)
+        self.activity.save()
+
+        self.create(as_user=self.admin_user)
+
+        self.assertEqual(self.participant.status, "accepted")
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(contribution.status, "new")
+
+    def test_accept_before_start(self):
+        self.activity.start = date.today() + timedelta(days=3)
+        self.activity.review = True
+        self.activity.save()
+
+        self.register()
+        self.assertEqual(self.participant.status, "new")
+
+        self.participant.registration.states.accept(save=True)
+        self.participant.refresh_from_db()
+
+        self.assertEqual(self.participant.status, "accepted")
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(contribution.status, "new")
+
     def test_initial_removed_through_admin(self):
         self.create(as_user=self.admin_user)
         mail.outbox = []
@@ -714,6 +767,47 @@ class TeamScheduleParticipantTriggerTestCase(BluebottleTestCase):
 
         self.assertStatus(self.participant, "scheduled")
         self.assertStatus(self.participant.contributions.get(), "new")
+
+    def test_reject_team_member(self):
+        self.create()
+        self.schedule(now() + timedelta(days=1))
+
+        self.team_member.states.reject(save=True)
+
+        self.assertStatus(self.participant, "rejected")
+        self.assertStatus(self.participant.contributions.get(), "failed")
+
+    def test_accept_rejected_team_member(self):
+        self.test_reject_team_member()
+
+        self.team_member.states.accept(save=True)
+
+        self.assertStatus(self.participant, "scheduled")
+        self.assertStatus(self.participant.contributions.get(), "new")
+
+    def test_accept_rejected_team_member_unscheduled_slot(self):
+        self.create()
+
+        self.team_member.states.reject(save=True)
+        self.assertStatus(self.participant, "rejected")
+
+        self.team_member.states.accept(save=True)
+        self.assertStatus(self.participant, "accepted")
+        self.assertStatus(self.participant.contributions.get(), "new")
+
+    def test_accept_rejected_team_member_finished_slot(self):
+        self.create()
+        self.schedule(now())
+        self.schedule(now() - timedelta(days=2))
+        self.assertStatus(self.participant, "succeeded")
+
+        self.team_member.states.reject(save=True)
+        self.assertStatus(self.participant, "rejected")
+        self.assertStatus(self.participant.contributions.get(), "failed")
+
+        self.team_member.states.accept(save=True)
+        self.assertStatus(self.participant, "succeeded")
+        self.assertStatus(self.participant.contributions.get(), "succeeded")
 
     def test_succeed(self):
         self.create()

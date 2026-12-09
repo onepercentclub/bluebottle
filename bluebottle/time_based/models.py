@@ -1033,6 +1033,15 @@ class DateParticipant(Participant):
     )
 
     @property
+    def slot_contributions(self):
+        if self.pk:
+            return self.contributions.filter(
+                timecontribution__contribution_type=ContributionTypeChoices.date
+            )
+        else:
+            return []
+
+    @property
     def answer(self):
         return self.registration.answer
 
@@ -1379,6 +1388,13 @@ class PeriodicRegistration(Registration):
     def participants(self):
         if self.pk:
             return self.periodicparticipant_set.all()
+        else:
+            return []
+
+    @property
+    def unfinished_participants(self):
+        if self.pk:
+            return self.periodicparticipant_set.exclude(slot__status='finished')
         else:
             return []
 

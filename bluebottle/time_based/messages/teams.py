@@ -204,15 +204,20 @@ class UserTeamMemberWithdrewNotification(UserTeamMemberNotification):
     template = "messages/teams/user_teammember_withdrew"
 
 
-class UserTeamMemberScheduledNotification(UserTeamNotification):
+class UserTeamMemberScheduledNotification(UserTeamScheduledNotification):
     """
     Your team has been scheduled for activity
     """
 
-    subject = pgettext(
-        "platform-email", 'Your team has been scheduled for the activity "{title}"'
-    )
     template = "messages/teams/user_teammember_scheduled"
+
+    def get_recipients(self):
+        """team members"""
+        return [
+            team_member.user for team_member in
+            self.obj.team_members.filter(status='active').exclude(user=self.obj.user)
+            if team_member.user
+        ]
 
     context = {
         "title": "team.activity.title",

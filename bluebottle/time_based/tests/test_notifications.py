@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from bluebottle.activities.messages.activity_manager import (
     ActivityRejectedNotification, ActivityCancelledNotification,
     ActivitySucceededNotification, ActivityRestoredNotification,
@@ -7,10 +9,6 @@ from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory
 from bluebottle.test.utils import NotificationTestCase
-from django.contrib.gis.geos import Point
-from django.template import defaultfilters
-from datetime import date, timedelta
-from django.utils.timezone import now
 from bluebottle.time_based.messages import (
     ParticipantRemovedNotification, ParticipantFinishedNotification,
     ParticipantWithdrewNotification, NewParticipantNotification, ManagerParticipantAddedOwnerNotification,
@@ -23,6 +21,7 @@ from bluebottle.time_based.messages import (
     InterestRegisteredNotification,
 )
 from bluebottle.time_based.messages.activity_manager import PastActivityRegisteredNotification
+from bluebottle.time_based.messages.messages import TeamParticipantRemovedNotification
 from bluebottle.time_based.messages.participants import RegisteredActivityParticipantAddedNotification
 from bluebottle.time_based.messages.registrations import (
     ManagerRegistrationCreatedNotification,
@@ -44,10 +43,12 @@ from bluebottle.time_based.messages.teams import (
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
-    RegisteredDateParticipantFactory, InterestFactory,
-    ScheduleActivityFactory,
+    RegisteredDateParticipantFactory, InterestFactory, ScheduleActivityFactory,
     TeamScheduleRegistrationFactory, TeamFactory, TeamMemberFactory
 )
+from django.contrib.gis.geos import Point
+from django.template import defaultfilters
+from django.utils.timezone import now
 
 
 class DateActivityNotificationTestCase(NotificationTestCase):
@@ -996,3 +997,75 @@ class TeamSlotMessagesNotificationTestCase(TeamNotificationTestCase):
         )
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
+
+
+class TeamParticipantRemovedNotificationTestCase(NotificationTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity='teams',
+        )
+        self.team = TeamFactory.create(activity=self.activity, name="The A-Team")
+        self.obj = TeamMemberFactory.create(team=self.team)
+        self.message_class = TeamParticipantRemovedNotification
+        self.create()
+
+    def test_recipients(self):
+        self.assertRecipients([self.obj.user])
+
+    def test_subject(self):
+        self.assertSubject('Your team participation in ‘Save the world!’ has been cancelled')
+
+    def test_body(self):
+        self.assertBodyContains(f'Hi {self.obj.user.first_name},')
+        self.assertBodyContains(
+            "Your participation has been cancelled for The A-Team in the activity 'Save the world!'."
+        )
+
+    def test_action(self):
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View activity')
+
+
+class UserTeamMemberScheduledNotificationTestCase(NotificationTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity='teams',
+            is_online=True,
+            online_meeting_url='https://example.com/meeting',
+        )
+        self.obj = TeamFactory.create(activity=self.activity, name="The A-Team")
+        self.team_members = TeamMemberFactory.create_batch(2, team=self.obj)
+        self.slot = self.obj.slots.get()
+        self.slot.start = now() + timedelta(days=2)
+        self.slot.save()
+        self.obj.refresh_from_db()
+
+        self.message_class = UserTeamMemberScheduledNotification
+        self.create()
+
+    def test_recipients(self):
+        self.assertRecipients([member.user for member in self.team_members])
+
+    def test_recipients_exclude_inactive_members(self):
+        self.team_members[0].states.withdraw(save=True)
+        self.assertRecipients([self.team_members[1].user])
+
+    def test_subject(self):
+        self.assertSubject('Your team has been scheduled for the activity "Save the world!"')
+
+    def test_body(self):
+        recipient = self.message.get_recipients()[0]
+        self.assertBodyContains(f'Hi {recipient.first_name},')
+        self.assertBodyContains('Your team has been scheduled for the activity "Save the world!".')
+        self.assertBodyContains('Scheduled details:')
+        self.assertBodyNotContains('Invite your team members')
+
+    def test_action(self):
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View activity')
+
+    def test_attachment(self):
+        attachments = self.message.attachments()
+        self.assertEqual(len(attachments), 1)

@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('geo', '0045_alter_place_mapbox_id'),
+        ('geo', '0044_merge_20260713_1539'),
         ('members', '0115_migrate_exclude_online_to_show_online_activities'),
         ('offices', '0005_alter_officeregion_options_and_more'),
     ]

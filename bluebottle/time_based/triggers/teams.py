@@ -22,11 +22,13 @@ from bluebottle.time_based.messages.teams import (
     UserTeamWithdrewNotification,
     ManagerTeamWithdrewNotification,
     UserTeamScheduledNotification,
+    UserTeamMemberScheduledNotification,
     CaptainTeamMemberWithdrewNotification,
     UserTeamMemberWithdrewNotification,
     CaptainTeamMemberRemovedNotification,
     UserTeamMemberRemovedNotification,
 )
+from bluebottle.time_based.messages.messages import TeamParticipantRemovedNotification
 from bluebottle.time_based.messages.thank_you import TeamThankYouNotification
 from bluebottle.time_based.models import Team, TeamMember
 from bluebottle.time_based.states.participants import (
@@ -116,6 +118,7 @@ class TeamTriggers(TriggerManager):
             TeamStateMachine.schedule,
             effects=[
                 NotificationEffect(UserTeamScheduledNotification),
+                NotificationEffect(UserTeamMemberScheduledNotification),
             ],
         ),
         TransitionTrigger(
@@ -296,6 +299,10 @@ class TeamMemberTriggers(TriggerManager):
                 RelatedTransitionEffect(
                     "participants",
                     TeamScheduleParticipantStateMachine.auto_remove,
+                ),
+                NotificationEffect(
+                    TeamParticipantRemovedNotification,
+                    conditions=[is_not_captain],
                 ),
             ],
         ),

@@ -154,6 +154,13 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
 
         self.assertStatus(status.HTTP_400_BAD_REQUEST)
 
+    def test_update_open_activity_zero_team_participant_limit(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': 0}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
     def test_get_team_member(self):
         user = BlueBottleUserFactory.create()
         team = TeamFactory.create(activity=self.model)

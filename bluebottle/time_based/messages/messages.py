@@ -185,7 +185,7 @@ class ReminderTeamSlotNotification(TransitionMessage):
     def get_recipients(self):
         """participants that signed up"""
         return [
-            participant.user for participant in self.obj.team.accepted_participants
+            participant.user for participant in self.obj.accepted_participants
         ]
 
 
@@ -674,18 +674,18 @@ class ParticipantRemovedNotification(TransitionMessage):
 
 class TeamParticipantRemovedNotification(TransitionMessage):
     """
-    The participant was removed from the activity
+    The team of the participant was removed from the activity
     """
     subject = pgettext('platform-email', 'Your team participation in ‘{title}’ has been cancelled')
     template = 'messages/team_participant_removed'
     context = {
-        'title': 'activity.title',
+        'title': 'team.activity.title',
         'team_name': 'team.name',
     }
 
     @property
     def action_link(self):
-        return self.obj.activity.get_absolute_url()
+        return self.obj.team.activity.get_absolute_url()
 
     action_title = pgettext('platform-email', 'View activity')
 

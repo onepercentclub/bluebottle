@@ -5,10 +5,10 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from bluebottle.activities.periodic_tasks import UnpublishedActivitiesReminderTask
 
-from bluebottle.fsm.effects import TransitionEffect
+from bluebottle.fsm.effects import TransitionEffect, RelatedTransitionEffect
 from bluebottle.fsm.periodic_tasks import ModelPeriodicTask
 from bluebottle.notifications.effects import NotificationEffect
-from bluebottle.time_based.messages import ReminderSlotNotification
+from bluebottle.time_based.messages import ReminderSlotNotification, ReminderTeamSlotNotification
 from bluebottle.time_based.models import (
     DateActivity,
     DeadlineActivity,
@@ -21,12 +21,13 @@ from bluebottle.time_based.models import (
     DateActivitySlot,
     ScheduleSlot,
     TeamScheduleSlot,
-    RegisteredDateActivity
+    RegisteredDateActivity,
 )
 from bluebottle.time_based.states import (
     TimeBasedStateMachine,
     TimeContributionStateMachine,
     DateActivitySlotStateMachine,
+    DeadlineParticipantStateMachine,
     ScheduleSlotStateMachine,
 )
 from bluebottle.time_based.states.slots import PeriodicSlotStateMachine
@@ -52,6 +53,26 @@ class TimeBasedActivityRegistrationDeadlinePassedTask(ModelPeriodicTask):
 
     def __str__(self):
         return str(_("Close registration when the registration date has passed."))
+
+
+class DeadlineActivityStartedTask(ModelPeriodicTask):
+
+    def get_queryset(self):
+        return self.model.objects.filter(
+            start__lte=date.today(),
+            status__in=['open', 'full', 'registration_closed'],
+            contributors__status='accepted'
+        ).distinct()
+
+    effects = [
+        RelatedTransitionEffect(
+            'accepted_participants',
+            DeadlineParticipantStateMachine.succeed,
+        ),
+    ]
+
+    def __str__(self):
+        return str(_("Succeed the accepted participants when the start date has passed."))
 
 
 class DateActivityFinishedTask(ModelPeriodicTask):
@@ -246,6 +267,26 @@ class ScheduleSlotFinishedTask(ModelPeriodicTask):
         return str(_("Start a new slot when the current one is finished"))
 
 
+class TeamSlotReminderTask(ModelPeriodicTask):
+
+    def get_queryset(self):
+        return TeamScheduleSlot.objects.filter(
+            start__lte=timezone.now() + timedelta(days=3),
+            start__gt=timezone.now(),
+            status__in=['scheduled'],
+            activity__status__in=['open', 'full']
+        )
+
+    effects = [
+        NotificationEffect(
+            ReminderTeamSlotNotification,
+        ),
+    ]
+
+    def __str__(self):
+        return str(_("Send a reminder 3 days before the team activity slot."))
+
+
 DateActivity.periodic_tasks = [
     TimeBasedActivityRegistrationDeadlinePassedTask,
     DateActivityFinishedTask,
@@ -262,6 +303,7 @@ DateActivitySlot.periodic_tasks = [
 TimeContribution.periodic_tasks = [TimeContributionFinishedTask]
 
 DeadlineActivity.periodic_tasks = [
+    DeadlineActivityStartedTask,
     ActivityFinishedTask,
     TimeBasedActivityRegistrationDeadlinePassedTask,
 ]
@@ -280,4 +322,4 @@ RegisteredDateActivity.periodic_tasks = [
 
 PeriodicSlot.periodic_tasks = [PeriodicSlotStartedTask, PeriodicSlotFinishedTask]
 ScheduleSlot.periodic_tasks = [ScheduleSlotStartedTask, ScheduleSlotFinishedTask]
-TeamScheduleSlot.periodic_tasks = [ScheduleSlotStartedTask, ScheduleSlotFinishedTask]
+TeamScheduleSlot.periodic_tasks = [ScheduleSlotStartedTask, ScheduleSlotFinishedTask, TeamSlotReminderTask]

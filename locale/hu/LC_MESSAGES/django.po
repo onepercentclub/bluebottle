@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 11:49+0100\n"
-"PO-Revision-Date: 2026-12-08 11:06\n"
+"POT-Creation-Date: 2026-12-09 11:38+0100\n"
+"PO-Revision-Date: 2026-12-09 10:41\n"
 "Last-Translator: \n"
 "Language-Team: Hungarian\n"
 "Language: hu_HU\n"
@@ -8965,24 +8965,33 @@ msgstr "A \"{name}\" felhasználó e-mailt fog kapni a jelszó visszaállítás�
 msgid "User {name} will receive an welcome email."
 msgstr "A \"{name}\" felhasználó üdvözlő e-mailt fog kapni."
 
-#: bluebottle/members/admin.py:1057
+#: bluebottle/members/admin.py:1055
+msgid "Can't impersonate another superuser"
+msgstr "Nem lehet egy másik szuperfelhasználót megszemélyesíteni"
+
+#: bluebottle/members/admin.py:1059
 #: bluebottle/members/templates/admin/members/impersonate.html:6
 msgid "Impersonate"
 msgstr "Megszemélyesítés"
 
-#: bluebottle/members/admin.py:1071 bluebottle/members/admin.py:1098
-msgid "Can't impersonate another superuser"
-msgstr "Nem lehet egy másik szuperfelhasználót megszemélyesíteni"
-
-#: bluebottle/members/admin.py:1105
+#: bluebottle/members/admin.py:1103
 msgid "Back-office"
 msgstr "Háttérkezelő"
 
-#: bluebottle/members/admin.py:1111
+#: bluebottle/members/admin.py:1108
+msgid "Can't impersonate another superuser in the back-office"
+msgstr "Nem tudsz egy másik szuperfelhasználót megszemélyesíteni az adminisztrációs pulton"
+
+#: bluebottle/members/admin.py:1113
+msgid "You can't impersonate a superuser"
+msgstr "Nem tudsz megszemélyesíteni egy szuperfelhasználót"
+
+#: bluebottle/members/admin.py:1119 bluebottle/members/admin.py:1135
 msgid "Front-end"
 msgstr "Előtag"
 
-#: bluebottle/members/admin.py:1116 bluebottle/members/forms.py:6
+#: bluebottle/members/admin.py:1124 bluebottle/members/admin.py:1139
+#: bluebottle/members/forms.py:6
 #: bluebottle/members/templates/admin/members/login_as.html:9
 msgid "Login as"
 msgstr "Bejelentkezés"

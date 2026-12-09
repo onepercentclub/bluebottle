@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 11:49+0100\n"
-"PO-Revision-Date: 2026-12-08 11:06\n"
+"POT-Creation-Date: 2026-12-09 11:38+0100\n"
+"PO-Revision-Date: 2026-12-09 10:41\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese, Brazilian\n"
 "Language: pt_BR\n"
@@ -8971,24 +8971,33 @@ msgstr "Usuário {name} receberá um email para redefinir a senha."
 msgid "User {name} will receive an welcome email."
 msgstr "Usuário {name} receberá um e-mail de boas vindas."
 
-#: bluebottle/members/admin.py:1057
+#: bluebottle/members/admin.py:1055
+msgid "Can't impersonate another superuser"
+msgstr "Não é possível imitar outro superusuário"
+
+#: bluebottle/members/admin.py:1059
 #: bluebottle/members/templates/admin/members/impersonate.html:6
 msgid "Impersonate"
 msgstr "Imitar"
 
-#: bluebottle/members/admin.py:1071 bluebottle/members/admin.py:1098
-msgid "Can't impersonate another superuser"
-msgstr "Não é possível imitar outro superusuário"
-
-#: bluebottle/members/admin.py:1105
+#: bluebottle/members/admin.py:1103
 msgid "Back-office"
 msgstr "Administrativo"
 
-#: bluebottle/members/admin.py:1111
+#: bluebottle/members/admin.py:1108
+msgid "Can't impersonate another superuser in the back-office"
+msgstr "Não é possível se passar por outro superusuário no back-office"
+
+#: bluebottle/members/admin.py:1113
+msgid "You can't impersonate a superuser"
+msgstr "Você não pode se passar por um superusuário"
+
+#: bluebottle/members/admin.py:1119 bluebottle/members/admin.py:1135
 msgid "Front-end"
 msgstr "Frontend"
 
-#: bluebottle/members/admin.py:1116 bluebottle/members/forms.py:6
+#: bluebottle/members/admin.py:1124 bluebottle/members/admin.py:1139
+#: bluebottle/members/forms.py:6
 #: bluebottle/members/templates/admin/members/login_as.html:9
 msgid "Login as"
 msgstr "Acessar como"

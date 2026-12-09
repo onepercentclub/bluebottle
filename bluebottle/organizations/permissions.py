@@ -5,7 +5,7 @@ from bluebottle.utils.permissions import BasePermission
 
 
 class IsOrganizationMember(BasePermission):
-    """The user is a manager of the organization (or of the membership's organization)."""
+    """The user is a member of the organization (or of the membership's organization)."""
 
     def has_action_permission(self, action, user, model_cls):
         return True

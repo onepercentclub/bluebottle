@@ -15,6 +15,7 @@ from bluebottle.utils.fields import (
     RequiredErrorsField,
 )
 from bluebottle.utils.serializers import NoCommitMixin, ResourcePermissionField
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -180,7 +181,7 @@ class OrganizationMemberCreateSerializer(OrganizationMemberSerializer):
         if not member:
             try:
                 validate_email(email)
-            except Exception:
+            except DjangoValidationError:
                 raise serializers.ValidationError(_('Not a valid email address'), code='invalid')
 
             member_settings = MemberPlatformSettings.load()

@@ -9,7 +9,10 @@ from openpyxl import load_workbook
 from rest_framework import status
 
 from bluebottle.activities.tests.factories import TextQuestionFactory, \
-    TextAnswerFactory
+    TextAnswerFactory, RemoteMemberFactory
+from bluebottle.activity_pub.adapters import adapter
+from bluebottle.activity_pub.tests.factories import GoodDeedFactory, PersonFactory
+from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.deeds.serializers import (
     DeedSerializer, DeedTransitionSerializer,
     DeedParticipantSerializer, DeedParticipantTransitionSerializer
@@ -72,14 +75,14 @@ class DeedsListViewAPITestCase(APITestCase):
         self.assertEqual(self.model.organization, membership.organization)
         self.assertRelationship('partner-organization', [membership.organization])
 
-    def test_create_member_organization_cannot_be_changed(self):
-        membership = OrganizationMemberFactory.create(member=self.user)
+    def test_create_member_organization_can_be_changed(self):
+        OrganizationMemberFactory.create(member=self.user)
         other = OrganizationFactory.create()
         self.defaults['partner_organization'] = other
         self.fields.append('partner_organization')
         self.perform_create(user=self.user)
         self.assertStatus(status.HTTP_201_CREATED)
-        self.assertEqual(self.model.organization, membership.organization)
+        self.assertEqual(self.model.organization, other)
 
     def test_create_member_organization_precedes_initiative(self):
         membership = OrganizationMemberFactory.create(member=self.user)
@@ -198,6 +201,26 @@ class DeedsDetailViewAPITestCase(APITestCase):
 
         self.fields = ['initiative', 'start', 'end', 'title', 'description']
 
+    def test_get_owner_organization(self):
+        organization = OrganizationFactory.create(name='Owner org')
+        OrganizationMemberFactory.create(member=self.model.owner, organization=organization)
+
+        self.perform_get(user=self.model.owner)
+
+        included = self.response.json()['included']
+        owner = next(
+            item for item in included
+            if item['type'] == 'members' and item['id'] == str(self.model.owner.pk)
+        )
+        self.assertEqual(
+            owner['relationships']['organization']['data']['id'], str(organization.pk)
+        )
+        self.assertIn(
+            ('organizations', 'Owner org'),
+            [(item['type'], item['attributes']['name']) for item in included
+             if item['type'] == 'organizations']
+        )
+
     def test_get(self):
         self.perform_get(user=self.model.owner)
 
@@ -216,10 +239,11 @@ class DeedsDetailViewAPITestCase(APITestCase):
 
         self.assertTransition('publish')
         self.assertTransition('delete')
-        self.assertMeta(
-            'contributor-count',
+        self.assertEqual(
+            self.response.json()['data']['relationships']['contributors']['links']['active']['meta']['count'],
             len(self.accepted_participants)
         )
+
         contributors = self.loadLinkedRelated('contributors')
         self.assertObjectList(
             contributors,
@@ -358,8 +382,8 @@ class DeedsDetailViewAPITestCase(APITestCase):
         self.assertPermission('PUT', False)
         self.assertPermission('GET', True)
         self.assertPermission('PATCH', False)
-        self.assertMeta(
-            'contributor-count',
+        self.assertEqual(
+            self.response.json()['data']['relationships']['contributors']['links']['active']['meta']['count'],
             len(self.accepted_participants)
         )
         contributors = self.loadLinkedRelated('contributors')
@@ -393,8 +417,8 @@ class DeedsDetailViewAPITestCase(APITestCase):
         self.assertPermission('PUT', False)
         self.assertPermission('GET', True)
         self.assertPermission('PATCH', False)
-        self.assertMeta(
-            'contributor-count',
+        self.assertEqual(
+            self.response.json()['data']['relationships']['contributors']['links']['active']['meta']['count'],
             len(self.accepted_participants)
         )
         contributors = self.loadLinkedRelated('contributors')
@@ -417,19 +441,17 @@ class DeedsDetailViewAPITestCase(APITestCase):
 
         self.assertAttribute('description', new_description)
 
-    def test_put_member_organization_cannot_be_changed(self):
+    def test_put_member_organization_can_be_changed(self):
         membership = OrganizationMemberFactory.create(member=self.model.owner)
         self.model.organization = membership.organization
         self.model.save()
+        other = OrganizationFactory.create()
 
-        self.perform_update(
-            {'partner_organization': OrganizationFactory.create()},
-            user=self.model.owner
-        )
+        self.perform_update({'partner_organization': other}, user=self.model.owner)
 
         self.assertStatus(status.HTTP_200_OK)
         self.model.refresh_from_db()
-        self.assertEqual(self.model.organization, membership.organization)
+        self.assertEqual(self.model.organization, other)
 
     def test_put_member_other_organization_stays_editable(self):
         OrganizationMemberFactory.create(member=self.model.owner)
@@ -449,6 +471,23 @@ class DeedsDetailViewAPITestCase(APITestCase):
         self.assertStatus(status.HTTP_200_OK)
         self.model.refresh_from_db()
         self.assertEqual(self.model.organization, other)
+
+    def test_put_synced_readonly(self):
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+
+        GoodDeedFactory.create(
+            adopted=self.model
+        )
+        new_description = 'Test description'
+        old_description = self.model.description.html
+
+        self.perform_update({'description': new_description}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertAttribute('description', old_description)
 
     def test_put_start_after_end(self):
         self.model.status = 'open'
@@ -643,6 +682,27 @@ class DeedsDetailViewAPITestCase(APITestCase):
                              "WE'RE GOING TO CHANGE THE WORLD!")
             self.assertEqual(data['data']['meta']['translations']['description']['source_language'], 'bg')
 
+    def test_get_remote_contributor_count(self):
+        for _ in range(2):
+            DeedParticipantFactory.create(
+                activity=self.model, status='accepted', user=None,
+                remote_user=RemoteMemberFactory.create()
+            )
+        for contributor_status in ('new', 'failed'):
+            DeedParticipantFactory.create(
+                activity=self.model, status=contributor_status, user=None,
+                remote_user=RemoteMemberFactory.create()
+            )
+
+        self.perform_get(user=self.model.owner)
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertMeta('remote-contributor-count', 2)
+
+    def test_get_remote_contributor_count_no_remote_users(self):
+        self.perform_get(user=self.model.owner)
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertMeta('remote-contributor-count', 0)
+
 
 class DeedTransitionListViewAPITestCase(APITestCase):
     def setUp(self):
@@ -719,8 +779,41 @@ class RelatedDeedParticipantViewAPITestCase(APITestCase):
             )
         )
 
-        for member in self.get_included('user'):
+        included_users = self.get_included('user')
+        meta = self.response.json()['meta']
+        self.assertEqual(meta['pagination']['count'], 10)
+        self.assertEqual(len(included_users), 8)
+        for member in included_users:
             self.assertIsNotNone(member['attributes']['last-name'])
+
+    def test_get_remote_participant(self):
+        self.activity.contributors.all().delete()
+        for i in range(5):
+            actor = PersonFactory.create()
+            remote_user = adapter.adopt(actor)
+            adapter.adopt(actor.source)
+            DeedParticipantFactory.create(
+                activity=self.activity, status='accepted', user=None, remote_user=remote_user
+            )
+
+        self.perform_get(user=self.activity.owner)
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(5)
+
+        self.assertTrue(
+            all(
+                participant['attributes']['status'] in ('accepted', 'withdrawn')
+                for participant in self.response.json()['data']
+            )
+        )
+
+        for member in self.get_included('remote-user'):
+            self.assertIsNotNone(member['attributes']['last-name'])
+            self.assertIsNotNone(member['relationships']['source'])
+
+            organization = self.get_included('source', [member])[0]
+            self.assertTrue(organization['attributes']['name'])
 
     def test_get_staff(self):
         self.perform_get(user=BlueBottleUserFactory.create(is_staff=True))
@@ -820,6 +913,66 @@ class RelatedDeedParticipantViewAPITestCase(APITestCase):
         with self.closed_site():
             self.perform_get()
             self.assertStatus(status.HTTP_401_UNAUTHORIZED)
+
+    def create_remote_contributors(self):
+        return [
+            DeedParticipantFactory.create(
+                activity=self.activity,
+                status='accepted',
+                user=None,
+                remote_user=RemoteMemberFactory.create()
+            )
+            for _ in range(2)
+        ]
+
+    def assertRemoteContributors(self, remote_contributors, included):
+        ids = [item['id'] for item in self.response.json()['data']]
+        for contributor in remote_contributors:
+            self.assertEqual(str(contributor.pk) in ids, included)
+
+    def test_get_user_remote_user(self):
+        remote_contributors = self.create_remote_contributors()
+        self.perform_get(user=self.user, query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(5)
+        self.assertRemoteContributors(remote_contributors, False)
+
+    def test_get_anonymous_remote_user(self):
+        remote_contributors = self.create_remote_contributors()
+        self.perform_get(query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(5)
+        self.assertRemoteContributors(remote_contributors, False)
+
+    def test_get_owner_remote_user(self):
+        remote_contributors = self.create_remote_contributors()
+        self.perform_get(user=self.activity.owner, query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(12)
+        self.assertRemoteContributors(remote_contributors, True)
+
+    def test_get_activity_manager_remote_user(self):
+        remote_contributors = self.create_remote_contributors()
+        manager = BlueBottleUserFactory.create()
+        self.activity.initiative.activity_manager = manager
+        self.activity.initiative.save()
+
+        self.perform_get(user=manager, query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(12)
+        self.assertRemoteContributors(remote_contributors, True)
+
+    def test_get_staff_remote_user(self):
+        remote_contributors = self.create_remote_contributors()
+        self.perform_get(user=BlueBottleUserFactory.create(is_staff=True), query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(12)
+        self.assertRemoteContributors(remote_contributors, True)
 
 
 class DeedParticipantListViewAPITestCase(APITestCase):

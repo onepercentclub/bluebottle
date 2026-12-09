@@ -340,6 +340,48 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         data = json.loads(response.content)
         self.assertEqual(data['data']['attributes']['title'], 'Some title')
 
+    def get_included(self):
+        response = self.client.get(self.url, user=self.visitor)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        included = response.json()['included']
+        members = {
+            item['id']: item for item in included if item['type'] == 'members'
+        }
+        organizations = {
+            item['id']: item['attributes']['name']
+            for item in included if item['type'] == 'organizations'
+        }
+        return members, organizations
+
+    def organization_name(self, member, members, organizations):
+        data = members[str(member.pk)]['relationships']['organization']['data']
+        return organizations[data['id']] if data else None
+
+    def test_members_organization(self):
+        manager = BlueBottleUserFactory.create()
+        other_manager = BlueBottleUserFactory.create()
+        lonely_manager = BlueBottleUserFactory.create()
+        self.initiative.activity_managers.add(manager, other_manager, lonely_manager)
+        OrganizationMemberFactory.create(
+            member=self.owner, organization=OrganizationFactory.create(name='Owner org')
+        )
+        OrganizationMemberFactory.create(
+            member=manager, organization=OrganizationFactory.create(name='Manager org')
+        )
+        OrganizationMemberFactory.create(
+            member=other_manager, organization=OrganizationFactory.create(name='Other org')
+        )
+
+        members, organizations = self.get_included()
+        self.assertEqual(self.organization_name(self.owner, members, organizations), 'Owner org')
+        self.assertEqual(self.organization_name(manager, members, organizations), 'Manager org')
+        self.assertEqual(self.organization_name(other_manager, members, organizations), 'Other org')
+        self.assertIsNone(self.organization_name(lonely_manager, members, organizations))
+
+    def test_members_without_organization(self):
+        members, organizations = self.get_included()
+        self.assertIsNone(self.organization_name(self.owner, members, organizations))
+
     def test_put_image(self):
         file_path = './bluebottle/files/tests/files/test-image.png'
         with open(file_path, 'rb') as test_file:
@@ -918,6 +960,7 @@ class InitiativeListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             DeadlineActivityFactory.create(
                 status='open',
                 initiative=initiative,
+                location=None,
                 office_location=LocationFactory.create(country=matching_country)
             )
 
@@ -926,6 +969,7 @@ class InitiativeListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             DeadlineActivityFactory.create(
                 status='open',
                 initiative=initiative,
+                location=None,
                 office_location=LocationFactory.create(country=other_country)
             )
 

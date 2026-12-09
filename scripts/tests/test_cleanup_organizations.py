@@ -6,10 +6,8 @@ from bluebottle.activity_pub.tests.factories import OrganizationFactory as Actor
 from bluebottle.deeds.tests.factories import DeedFactory
 from bluebottle.initiatives.models import Initiative
 from bluebottle.initiatives.tests.factories import InitiativeFactory
-from bluebottle.members.models import Member
 from bluebottle.organizations.models import Organization
-from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
-from bluebottle.test.factory_models.organizations import OrganizationFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory, OrganizationMemberFactory
 from bluebottle.test.utils import BluebottleTestCase
 from scripts.cleanup_organizations import run
 
@@ -60,7 +58,7 @@ class CleanupOrganizationsScriptTestCase(BluebottleTestCase):
         with_connect = OrganizationFactory.create(name='With connect')
         ActorFactory.create(organization=with_connect)
         with_member = OrganizationFactory.create(name='With member')
-        BlueBottleUserFactory.create(partner_organization=with_member)
+        OrganizationMemberFactory.create(organization=with_member)
 
         self.run_script('fix')
 
@@ -68,7 +66,7 @@ class CleanupOrganizationsScriptTestCase(BluebottleTestCase):
             with_activity, with_initiative, with_link, with_hosted, with_connect, with_member
         ):
             self.assertTrue(self.exists(organization), organization.name)
-        self.assertEqual(Member.objects.filter(partner_organization=with_member).count(), 1)
+        self.assertEqual(with_member.members.count(), 1)
 
     def test_merges_same_name_case_insensitive(self):
         first = OrganizationFactory.create(name='Dharma Initiative')

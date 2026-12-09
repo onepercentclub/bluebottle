@@ -401,7 +401,11 @@ class OrganizationAdmin(
 
     @admin.action(description=_('Archive selected organizations'))
     def archive_organizations(self, request, queryset):
-        count = queryset.filter(archived=False).update(archived=True)
+        count = 0
+        for organization in queryset.filter(archived=False):
+            organization.archived = True
+            organization.save(update_fields=['archived'])
+            count += 1
         self.message_user(
             request,
             ngettext(

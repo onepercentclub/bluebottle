@@ -442,6 +442,8 @@ class APITestCase(BluebottleTestCase):
 
         for resource in data:
             relationship = resource['relationships'][parts[0]]['data']
+            if relationship is None:
+                continue
 
             try:
                 for part in parts[1:]:
@@ -450,8 +452,13 @@ class APITestCase(BluebottleTestCase):
                         if resource['id'] == relationship['id'] and resource['type'] == relationship['type']
                     ][0]
                     relationship = included['relationships'][part]['data']
+                    if relationship is None:
+                        break
             except IndexError:
                 return self.fail('Included relation not found')
+
+            if relationship is None:
+                continue
 
             if isinstance(relationship, (list, tuple)):
                 for rel in relationship:
@@ -480,7 +487,7 @@ class APITestCase(BluebottleTestCase):
             included not in included_types
         )
 
-    def get_included(self, relationship):
+    def get_included(self, relationship, resource=None):
         """
         Return the included resources for `relationship`. Works for both list
         and detail responses, and supports dotted paths (e.g. `replies.author`).
@@ -488,6 +495,7 @@ class APITestCase(BluebottleTestCase):
         response = self.response.json()
         included = response.get('included', [])
 
+        resources = resource or response['data']
         resources = response['data']
         if not isinstance(resources, (tuple, list)):
             resources = [resources]

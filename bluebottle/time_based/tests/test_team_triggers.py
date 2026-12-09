@@ -134,7 +134,7 @@ class TeamTriggerTestCase(BluebottleTestCase):
         self.team.states.withdraw(save=True)
         self.assertEqual(self.team.status, "withdrawn")
 
-        self.assertEqual(self.team.registration.status, "accepted")
+        self.assertEqual(self.team.registration.status, "withdrawn")
 
         self.assertEqual(self.team.team_members.get().status, "withdrawn")
 
@@ -245,6 +245,12 @@ class TeamMemberTriggerTestCase(BluebottleTestCase):
             mail.outbox[-2].subject,
             f"You are now part of {self.team.user.full_name}'s team on Test",
         )
+
+    def test_initiate_member_message_text(self):
+        body = mail.outbox[-2].body
+
+        self.assertIn(f"You have joined {self.team.user.full_name}", body)
+        self.assertNotIn("Your have joined", body)
 
     def test_withdraw(self):
         self.team_member.states.withdraw(save=True)

@@ -103,6 +103,16 @@ class OrganizationListTestCase(OrganizationsEndpointTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['meta']['pagination']['count'], 5)
 
+    def test_api_organizations_list_excludes_archived(self):
+        self.organization_1.archived = True
+        self.organization_1.save()
+
+        response = self.client.get(reverse('organization_list'), user=self.user_1)
+
+        self.assertEqual(response.data['meta']['pagination']['count'], 4)
+        ids = [item['id'] for item in response.json()['data']]
+        self.assertNotIn(str(self.organization_1.pk), ids)
+
     def test_api_organizations_search(self):
         """
         Tests that the organizations search is not intelligent.
@@ -847,6 +857,25 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         self.search()
         self.assertFound(organizations)
 
+    def test_list_excludes_archived(self):
+        organizations = OrganizationFactory.create_batch(2)
+        OrganizationFactory.create(archived=True)
+
+        self.search()
+        self.assertFound(organizations)
+
+    def test_archive_updates_index(self):
+        organization = OrganizationFactory.create()
+
+        self.search()
+        self.assertFound([organization])
+
+        organization.archived = True
+        organization.save()
+
+        self.search()
+        self.assertFound([])
+
     def test_list_empty(self):
         self.search()
         self.assertFound([])
@@ -1002,15 +1031,26 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         self.search('')
         self.assertFound(organizations)
 
-    def test_sort_default_created_descending(self):
-        newest = OrganizationFactory.create(created=now() - timedelta(days=1))
-        oldest = OrganizationFactory.create(created=now() - timedelta(days=10))
-        middle = OrganizationFactory.create(created=now() - timedelta(days=5))
+    def test_sort_default_name(self):
+        charlie = OrganizationFactory.create(name='charlie')
+        alpha = OrganizationFactory.create(name='Alpha')
+        bravo = OrganizationFactory.create(name='Bravo')
 
         self.search()
         self.assertEqual(
             [item['id'] for item in self.data['data']],
-            [str(newest.pk), str(middle.pk), str(oldest.pk)]
+            [str(alpha.pk), str(bravo.pk), str(charlie.pk)]
+        )
+
+    def test_sort_name_descending(self):
+        charlie = OrganizationFactory.create(name='charlie')
+        alpha = OrganizationFactory.create(name='Alpha')
+        bravo = OrganizationFactory.create(name='Bravo')
+
+        self.search(sort='-name')
+        self.assertEqual(
+            [item['id'] for item in self.data['data']],
+            [str(charlie.pk), str(bravo.pk), str(alpha.pk)]
         )
 
     def test_sort_created(self):
@@ -1036,13 +1076,13 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         )
 
     def test_sort_unknown_falls_back_to_default(self):
-        newest = OrganizationFactory.create(created=now() - timedelta(days=1))
-        oldest = OrganizationFactory.create(created=now() - timedelta(days=10))
+        beta = OrganizationFactory.create(name='Beta')
+        alpha = OrganizationFactory.create(name='Alpha')
 
         self.search(sort='foo')
         self.assertEqual(
             [item['id'] for item in self.data['data']],
-            [str(newest.pk), str(oldest.pk)]
+            [str(alpha.pk), str(beta.pk)]
         )
 
     # Pagination

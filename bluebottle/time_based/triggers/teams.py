@@ -13,12 +13,17 @@ from bluebottle.time_based.effects.teams import (
     CreateTeamMemberSlotParticipantsEffect,
     DeleteTeamMemberSlotParticipantsEffect,
 )
+from bluebottle.time_based.messages import (
+    TeamAddedNotification,
+    ManagerTeamAddedOwnerNotification,
+)
 from bluebottle.time_based.messages.registrations import TeamJoinedNotification
 from bluebottle.time_based.messages.teams import (
     CaptainTeamMemberJoinedNotification,
     ManagerTeamRemovedNotification,
     UserTeamMemberJoinedNotification,
     UserTeamRemovedNotification,
+    UserTeamReAddedNotification,
     UserTeamWithdrewNotification,
     ManagerTeamWithdrewNotification,
     UserTeamScheduledNotification,
@@ -39,16 +44,20 @@ from bluebottle.time_based.states.slots import TeamScheduleSlotStateMachine
 from bluebottle.time_based.states.teams import TeamStateMachine, TeamMemberStateMachine
 
 
+def added_by_admin(effect):
+    """ The team was added by a staff member on behalf of the captain """
+    user = effect.options.get('user')
+    return bool(
+        user and
+        (not hasattr(effect.instance, 'user') or effect.instance.user != user) and
+        (user.is_staff or user.is_superuser)
+    )
+
+
 @register(Team)
 class TeamTriggers(TriggerManager):
     def should_auto_accept(effect):
         """ Check if the team should be auto accepted """
-        user = effect.options.get('user')
-        is_admin = (
-            user and
-            (not hasattr(effect.instance, 'user') or effect.instance.user != user) and
-            (user.is_staff or user.is_superuser)
-        )
         return (
             not effect.instance.activity.review or
             (
@@ -56,7 +65,7 @@ class TeamTriggers(TriggerManager):
                 effect.instance.registration and
                 effect.instance.registration.status == 'accepted'
             ) or
-            is_admin
+            added_by_admin(effect)
         )
 
     def no_review_needed(effect):
@@ -90,6 +99,12 @@ class TeamTriggers(TriggerManager):
                 CreateTeamRegistrationEffect,
                 TransitionEffect(
                     TeamStateMachine.accept, conditions=[should_auto_accept]
+                ),
+                NotificationEffect(
+                    TeamAddedNotification, conditions=[added_by_admin]
+                ),
+                NotificationEffect(
+                    ManagerTeamAddedOwnerNotification, conditions=[added_by_admin]
                 ),
                 NotificationEffect(
                     TeamJoinedNotification,
@@ -148,6 +163,7 @@ class TeamTriggers(TriggerManager):
                     "slots",
                     TeamScheduleSlotStateMachine.restore,
                 ),
+                NotificationEffect(UserTeamReAddedNotification),
             ],
         ),
         TransitionTrigger(

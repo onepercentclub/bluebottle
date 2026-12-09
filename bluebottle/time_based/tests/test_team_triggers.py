@@ -51,6 +51,39 @@ class TeamTriggerTestCase(BluebottleTestCase):
             self.team.team_members.get().participants.get().user, self.captain
         )
 
+    def _added_subjects(self):
+        return [
+            f'Your team was added to the activity "{self.activity.title}" 🎉',
+            f'A team has been added to your activity "{self.activity.title}" 🎉',
+        ]
+
+    def test_initiate_added_by_admin(self):
+        staff = BlueBottleUserFactory.create(is_staff=True)
+        captain = BlueBottleUserFactory.create()
+        mail.outbox = []
+
+        team = TeamFactory.build(activity=self.activity, user=captain)
+        team.execute_triggers(user=staff, send_messages=True)
+        team.save()
+
+        self.assertEqual(team.status, "accepted")
+        captain_mail, manager_mail = [
+            next(m for m in mail.outbox if m.subject == subject)
+            for subject in self._added_subjects()
+        ]
+        self.assertEqual(captain_mail.to, [captain.email])
+        self.assertEqual(manager_mail.to, [self.activity.owner.email])
+
+    def test_initiate_by_captain(self):
+        mail.outbox = []
+        team = TeamFactory.build(activity=self.activity, user=self.captain)
+        team.execute_triggers(user=self.captain, send_messages=True)
+        team.save()
+
+        subjects = [m.subject for m in mail.outbox]
+        for subject in self._added_subjects():
+            self.assertNotIn(subject, subjects)
+
     def test_initiate_review(self):
         self.activity.review = True
         self.activity.save()
@@ -272,7 +305,15 @@ class TeamTriggerTestCase(BluebottleTestCase):
 
     def test_readd(self):
         self.team.states.remove(save=True)
+        mail.outbox = []
         self.team.states.readd(save=True)
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(
+            mail.outbox[0].subject,
+            f'Your team was re-added to the activity "{self.team.activity.title}"',
+        )
+        self.assertEqual(mail.outbox[0].to, [self.team.user.email])
 
         self.assertEqual(self.team.status, "accepted")
         self.assertEqual(self.team.registration.status, "accepted")

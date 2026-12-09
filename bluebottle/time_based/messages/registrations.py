@@ -65,6 +65,14 @@ class ManagerRegistrationRestartedNotification(ManagerRegistrationNotification):
     template = "messages/registrations/manager_registration_restarted"
 
 
+class TeamActionLinkMixin:
+    @property
+    def action_link(self):
+        return self.obj.activity.get_absolute_url() + f"?teamId={self.obj.teams.first().pk}"
+
+    action_title = pgettext("platform-email", "View team")
+
+
 class UserRegistrationNotification(BaseParticipantNotification):
     context = {
         'title': 'activity.title',
@@ -123,7 +131,7 @@ class UserRegistrationAcceptedNotification(UserRegistrationNotification):
         return context
 
 
-class UserTeamRegistrationAcceptedNotification(UserRegistrationNotification):
+class UserTeamRegistrationAcceptedNotification(TeamActionLinkMixin, UserRegistrationNotification):
     subject = pgettext(
         "platform-email", 'Your team has been accepted to the activity "{title}"'
     )
@@ -196,12 +204,12 @@ class ScheduleUserJoinedNotification(UserRegistrationNotification):
     template = 'messages/registrations/schedule/user_joined'
 
 
-class TeamScheduleUserAppliedNotification(UserRegistrationNotification):
+class TeamScheduleUserAppliedNotification(TeamActionLinkMixin, UserRegistrationNotification):
     subject = pgettext('platform-email', 'You have applied to the activity "{title}"')
     template = 'messages/registrations/schedule/team_applied'
 
 
-class TeamScheduleUserJoinedNotification(UserRegistrationNotification):
+class TeamScheduleUserJoinedNotification(TeamActionLinkMixin, UserRegistrationNotification):
     subject = pgettext('platform-email', 'You have joined the activity "{title}"')
     template = 'messages/registrations/schedule/team_joined'
 
@@ -237,22 +245,22 @@ class PeriodicUserJoinedNotification(UserRegistrationNotification):
     template = 'messages/registrations/periodic/user_joined'
 
 
-class ManagerTeamRegistrationCreatedReviewNotification(ManagerRegistrationNotification):
+class ManagerTeamRegistrationCreatedReviewNotification(TeamActionLinkMixin, ManagerRegistrationNotification):
     subject = pgettext("platform-email", 'A new team has applied to your activity "{title}" 🎉')
     template = "messages/registrations/manager_team_registration_created_review"
 
 
-class ManagerTeamRegistrationCreatedNotification(ManagerRegistrationNotification):
+class ManagerTeamRegistrationCreatedNotification(TeamActionLinkMixin, ManagerRegistrationNotification):
     subject = pgettext("platform-email", 'You have a new team for your activity "{title}" 🎉')
     template = "messages/registrations/manager_team_registration_created"
 
 
-class TeamAppliedNotification(UserRegistrationNotification):
+class TeamAppliedNotification(TeamActionLinkMixin, UserRegistrationNotification):
     subject = pgettext("platform-email", 'You have registered your team on "{site_name}"')
     template = "messages/registrations/schedule/team_applied"
 
 
-class TeamJoinedNotification(UserRegistrationNotification):
+class TeamJoinedNotification(TeamActionLinkMixin, UserRegistrationNotification):
     subject = pgettext(
         "platform-email", 'You have registered your team to the activity "{title}"'
     )

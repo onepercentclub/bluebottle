@@ -963,3 +963,68 @@ class DateParticipantTriggerCase(ParticipantTriggerTestCase, BluebottleTestCase)
 
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.status, "full")
+
+    def join_slot(self, slot):
+        user = BlueBottleUserFactory.create()
+        registration = DateRegistrationFactory.create(
+            activity=self.activity, user=user, as_user=user
+        )
+        return DateParticipantFactory.create(
+            activity=self.activity,
+            user=user,
+            slot=slot,
+            registration=registration,
+            as_user=user
+        )
+
+    def test_slot_starts_after_join(self):
+        slot = self.activity.slots.get()
+        participant = self.join_slot(slot)
+
+        slot.start = now() - timedelta(hours=1)
+        slot.duration = timedelta(hours=3)
+        slot.save()
+        self.assertStatus(slot, "running")
+
+        self.assertStatus(participant, "accepted")
+        self.assertStatus(participant.contributions.get(timecontribution__contribution_type="date"), "new")
+        self.assertStatus(self.activity, "full")
+
+    def test_join_running_slot(self):
+        slot = self.activity.slots.get()
+        slot.start = now() - timedelta(hours=1)
+        slot.duration = timedelta(hours=3)
+        slot.save()
+        self.assertStatus(slot, "running")
+
+        participant = self.join_slot(slot)
+
+        self.assertStatus(participant, "accepted")
+        self.assertStatus(participant.contributions.get(timecontribution__contribution_type="date"), "new")
+        self.assertStatus(self.activity, "full")
+
+    def test_join_finished_slot(self):
+        slot = self.activity.slots.get()
+        slot.start = now() - timedelta(days=2)
+        slot.save()
+        self.assertStatus(slot, "finished")
+
+        participant = self.join_slot(slot)
+
+        self.assertStatus(participant, "succeeded")
+        self.assertStatus(participant.contributions.get(timecontribution__contribution_type="date"), "succeeded")
+
+    def test_join_upcoming_slot_next_to_finished_slot(self):
+        past_slot = self.activity.slots.get()
+        past_slot.start = now() - timedelta(days=2)
+        past_slot.save()
+        upcoming_slot = DateActivitySlotFactory.create(
+            activity=self.activity,
+            start=now() + timedelta(days=2)
+        )
+
+        participant = self.join_slot(upcoming_slot)
+
+        self.assertStatus(participant, "accepted")
+        self.assertStatus(participant.contributions.get(timecontribution__contribution_type="date"), "new")
+        self.assertStatus(self.activity, "open")

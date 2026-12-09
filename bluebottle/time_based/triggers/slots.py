@@ -438,7 +438,8 @@ def activity_is_finished(effect):
     """
     activity is finished. All slots are either finished or full
     """
-    if effect.instance.start and effect.instance.start > now():
+    slot = effect.instance
+    if (slot.start and slot.start > now()) or (slot.end and slot.end > now()):
         return False
     result = (
         effect.instance.activity.slots.exclude(

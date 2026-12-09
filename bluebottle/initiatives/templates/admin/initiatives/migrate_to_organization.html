@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block breadcrumbs %}
+    <div class="breadcrumbs">
+        <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+        &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+        &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+        {% if obj %}&rsaquo; <a href="{% url opts|admin_urlname:'change' obj.pk %}">{{ obj }}</a>{% endif %}
+        &rsaquo; {% trans 'Migrate to organisation' %}
+    </div>
+{% endblock %}
+
+{% block content %}
+    <p>
+        {% trans "The initiative and all of its activities will be linked to the organisation. Contributions, status and content of the activities stay as they are." %}
+    </p>
+    <ul>
+        {% if obj %}
+            <li>{{ obj }} ({{ obj.activities.count }} {% trans 'activities' %})</li>
+        {% endif %}
+        {% for initiative in initiatives %}
+            <li>{{ initiative }} ({{ initiative.activities.count }} {% trans 'activities' %})</li>
+        {% endfor %}
+    </ul>
+
+    <form method="post">
+        {% csrf_token %}
+        {% for initiative in initiatives %}
+            <input type="hidden" name="{{ action_checkbox_name }}" value="{{ initiative.pk }}"/>
+        {% endfor %}
+        {% if initiatives %}
+            <input type="hidden" name="action" value="{{ action }}"/>
+            <input type="hidden" name="select_across" value="0"/>
+        {% endif %}
+
+        <div class="submit-row flex-row">
+            <input type="submit" name="confirm" value="{% trans 'Confirm' %}" class="default"/>
+            <a href="#" onclick="window.history.back(); return false;" class="button">{% trans 'Cancel' %}</a>
+        </div>
+    </form>
+{% endblock %}

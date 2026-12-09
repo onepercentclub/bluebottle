@@ -65,8 +65,10 @@ class HijackPermissionTest(BluebottleTestCase):
         self.assertTrue(can_login_as(impersonator=self.superuser, member=self.staff))
         self.assertTrue(can_login_as(impersonator=self.superuser, member=self.member))
 
-    def test_superuser_cannot_login_as_superuser_or_inactive(self):
-        self.assertFalse(can_login_as(impersonator=self.superuser, member=self.other_superuser))
+    def test_superuser_can_login_as_other_superuser(self):
+        self.assertTrue(can_login_as(impersonator=self.superuser, member=self.other_superuser))
+
+    def test_superuser_cannot_login_as_inactive(self):
         self.assertFalse(can_login_as(impersonator=self.superuser, member=self.inactive_staff))
 
     def test_staff_can_login_as_member_with_permission(self):
@@ -538,14 +540,28 @@ class MemberAdminImpersonateLinksTest(BluebottleAdminTestCase):
         self.assertNotContains(response, self.back_office_url(self.staff))
         self.assertNotContains(response, self.front_end_url(self.staff))
 
-    def test_superuser_detail_has_no_links_but_a_message(self):
+    def test_superuser_detail_has_front_end_link_and_back_office_message(self):
         other = BlueBottleUserFactory.create(is_staff=True, is_superuser=True)
         response = self.change_page(other)
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, self.back_office_url(other))
-        self.assertNotContains(response, self.front_end_url(other))
+        self.assertContains(response, self.front_end_url(other))
         self.assertContains(response, "Can&#x27;t impersonate another superuser")
+
+    def test_own_detail_has_no_links_or_message(self):
+        response = self.change_page(self.superuser)
+
+        self.assertNotContains(response, self.back_office_url(self.superuser))
+        self.assertNotContains(response, self.front_end_url(self.superuser))
+        self.assertNotContains(response, "Can&#x27;t impersonate another superuser")
+
+    def test_staff_viewer_gets_warning_for_superuser(self):
+        response = self.change_page(self.superuser, user=self.staff_member)
+
+        self.assertNotContains(response, self.back_office_url(self.superuser))
+        self.assertNotContains(response, self.front_end_url(self.superuser))
+        self.assertContains(response, "You can&#x27;t impersonate a superuser")
 
     def test_staff_viewer_gets_only_front_end_link_for_member(self):
         response = self.change_page(self.member, user=self.staff_member)
@@ -704,20 +720,15 @@ class LoginAsAdminTest(BluebottleAdminTestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 302)
 
-    def test_cannot_login_as_superuser(self):
+    def test_superuser_can_login_as_other_superuser(self):
         other = BlueBottleUserFactory.create(is_staff=True, is_superuser=True)
-        self.client.force_login(self.superuser)
-        response = self.client.get(
-            reverse('admin:members_member_login_as', args=(other.pk,))
-        )
-        self.assertEqual(response.status_code, 403)
-        self.assertContains(
-            response, "Can't impersonate another superuser", status_code=403
-        )
-
         response = self._confirm_login_as(self.superuser, member=other)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('originalJwtToken', response.content.decode())
+
+    def test_superuser_cannot_login_as_self(self):
+        response = self._confirm_login_as(self.superuser, member=self.superuser)
         self.assertEqual(response.status_code, 403)
-        self.assertNotIn('originalJwtToken', response.content.decode())
 
     def test_cannot_login_as_unknown_member(self):
         self.client.force_login(self.superuser)

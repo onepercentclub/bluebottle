@@ -4,7 +4,8 @@ from django.utils.timezone import now
 
 from bluebottle.test.utils import BluebottleTestCase
 from bluebottle.time_based.tests.factories import (
-    DateActivityFactory, DateActivitySlotFactory, PeriodicActivityFactory
+    DateActivityFactory, DateActivitySlotFactory, PeriodicActivityFactory,
+    ScheduleActivityFactory, TeamFactory
 )
 
 
@@ -88,3 +89,27 @@ class DateActivityModelTestCase(BluebottleTestCase):
         self.assertEqual(self.slotB.sequence, 1)
         self.assertEqual(self.slotC.sequence, 2)
         self.assertEqual(self.slotD.sequence, 3)
+
+
+class TeamModelTestCase(BluebottleTestCase):
+    def test_participant_limit_defaults_to_activity_limit(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams', team_participant_limit=5)
+        team = TeamFactory.create(activity=activity)
+
+        self.assertEqual(team.participant_limit, 5)
+
+    def test_participant_limit_without_activity_limit(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams')
+        team = TeamFactory.create(activity=activity)
+
+        self.assertIsNone(team.participant_limit)
+
+    def test_participant_limit_follows_changed_activity_limit(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams', team_participant_limit=5)
+        team = TeamFactory.create(activity=activity)
+
+        activity.team_participant_limit = 8
+        activity.save()
+        team.refresh_from_db()
+
+        self.assertEqual(team.participant_limit, 8)

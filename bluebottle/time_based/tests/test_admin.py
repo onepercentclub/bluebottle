@@ -166,6 +166,13 @@ class ScheduleActivityAdminRegistrationFieldsTest(BluebottleTestCase):
         self.assertEqual(fields[0], 'team_registration_warning')
         self.assertIn('team_activity', fields)
 
+    def test_registration_fields_include_team_participant_limit(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams')
+
+        fields = self.schedule_admin.get_registration_fields(self.request, activity)
+
+        self.assertIn('team_participant_limit', fields)
+
     def test_get_fieldsets_includes_warning_when_registrations_exist(self):
         activity = ScheduleActivityFactory.create()
         ScheduleRegistrationFactory.create(activity=activity)

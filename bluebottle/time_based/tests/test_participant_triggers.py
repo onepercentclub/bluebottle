@@ -935,6 +935,19 @@ class DateParticipantTriggerCase(ParticipantTriggerTestCase, BluebottleTestCase)
             activity=self.activity, user=user, slot=self.activity.slots.get(), registration=registration
         )
 
+    def test_reapply_after_remove(self):
+        self.test_remove()
+        self.participant.states.reapply(save=True)
+        self.assertEqual(self.participant.status, self.expected_status)
+
+        self.assertTrue(
+            self.activity.followers.filter(user=self.participant.user).exists()
+        )
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type=self.contribution_type
+        )
+        self.assertEqual(contribution.status, self.expected_contribution_status)
+
     def get_duration(self):
         return self.activity.slots.get().duration
 

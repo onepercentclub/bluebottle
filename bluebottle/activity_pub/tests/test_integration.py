@@ -2770,6 +2770,24 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.synced_participant.refresh_from_db()
         self.assertStatus(self.synced_team, self.expected_participant_status)
 
+    def test_withdraw_captain(self):
+        self.test_join()
+
+        with LocalTenant(self.consumer):
+            member = self.team.team_members.get()
+            member.states.withdraw(save=True)
+
+            self.assertEqual(member.status, 'withdrawn')
+            self.team.refresh_from_db()
+            self.adopted.refresh_from_db()
+            self.assertEqual(self.team.status, 'accepted')
+
+        self.synced_registration = TeamScheduleRegistration.objects.get()
+        self.synced_team = Team.objects.get()
+        self.assertEqual(self.team.status, 'accepted')
+        synced_member = self.synced_team.team_members.get()
+        self.assertEqual(synced_member.status, 'withdrawn')
+
     def test_join_after_registration(self):
         self.test_adopt()
 
@@ -2893,12 +2911,13 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.assert_activity_manager_not_notified()
 
     def test_readd_supplier(self):
+        self.remove_supplier()
         self.test_remove_supplier()
         mail.outbox = []
 
         self.synced_team.states.readd(save=True)
         self.assertStatus(self.synced_team, 'accepted')
-        self.assertEqual(len(Join.objects.filter(object=self.model.activity_pub_model)), 2)
+        self.assertEqual(len(Join.objects.all()), 2)
 
         with LocalTenant(self.consumer):
             self.assertEqual(len(Join.objects.filter(object=self.adopted.origin)), 2)

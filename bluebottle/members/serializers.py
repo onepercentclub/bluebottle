@@ -571,8 +571,8 @@ class UniqueEmailValidator(validators.UniqueValidator):
         try:
             return super().__call__(value, serializer_field)
         except serializers.ValidationError:
-            user = BB_USER_MODEL.objects.get(email__iexact=value)
-            if user.social_auth.count() > 0:
+            users = BB_USER_MODEL.objects.filter(email__iexact=value)
+            if users.filter(social_auth__isnull=False).exists():
                 code = 'social_account_unique'
             else:
                 code = 'email_unique'

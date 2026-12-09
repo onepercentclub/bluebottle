@@ -1,4 +1,5 @@
 import json
+import logging
 import time
 from builtins import range
 from calendar import timegm
@@ -8,6 +9,7 @@ import jwt
 import mock
 from django.core import mail
 from django.core.signing import TimestampSigner
+from django.test.client import RequestFactory
 from django.test.utils import override_settings
 from django.urls import reverse
 from django_recaptcha import client
@@ -115,6 +117,75 @@ class LoginTestCase(BluebottleTestCase):
         )
 
         self.assertEqual(current_user_response.status_code, status.HTTP_200_OK)
+
+    def test_login_with_a_duplicate_member(self):
+        duplicate = BlueBottleUserFactory.create(
+            email=self.email.replace('test', 'Test'), password=self.password
+        )
+        logging.disable(logging.NOTSET)
+        self.addCleanup(logging.disable, logging.CRITICAL)
+
+        with self.assertLogs('bluebottle.bb_accounts.models', level='ERROR') as logs:
+            response = self.client.post(
+                reverse('token-auth'), {'email': self.email, 'password': self.password}
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        decoded = jwt.decode(
+            response.json()['token'],
+            algorithms='HS256',
+            options=dict(verify_signature=False),
+        )
+        self.assertEqual(decoded['username'], self.user.pk)
+        self.assertIn(self.email, logs.output[0])
+        self.assertIn(str(self.user.pk), logs.output[0])
+        self.assertIn(str(duplicate.pk), logs.output[0])
+        self.assertIn('Using {}'.format(self.user.pk), logs.output[0])
+
+    def test_login_uses_the_duplicate_that_holds_the_password(self):
+        self.user.set_password('not-the-password')
+        self.user.save()
+        duplicate = BlueBottleUserFactory.create(
+            email=self.email.replace('test', 'Test'), password=self.password
+        )
+        logging.disable(logging.NOTSET)
+        self.addCleanup(logging.disable, logging.CRITICAL)
+
+        with self.assertLogs('bluebottle.bb_accounts.models', level='ERROR') as logs:
+            response = self.client.post(
+                reverse('token-auth'), {'email': self.email, 'password': self.password}
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        decoded = jwt.decode(
+            response.json()['token'],
+            algorithms='HS256',
+            options=dict(verify_signature=False),
+        )
+        self.assertEqual(decoded['username'], duplicate.pk)
+        self.assertIn('Using {}'.format(duplicate.pk), logs.output[0])
+
+    def test_admin_login_with_a_duplicate_member(self):
+        self.user.set_password('not-the-password')
+        self.user.save()
+        duplicate = BlueBottleUserFactory.create(
+            email=self.email.replace('test', 'Test'),
+            password=self.password,
+            is_staff=True,
+        )
+        logging.disable(logging.NOTSET)
+        self.addCleanup(logging.disable, logging.CRITICAL)
+
+        with self.assertLogs('bluebottle.bb_accounts.models', level='ERROR') as logs:
+            logged_in = self.client.login(
+                request=RequestFactory().post('/'),
+                email=self.email,
+                password=self.password,
+            )
+
+        self.assertTrue(logged_in)
+        self.assertEqual(int(self.client.session['_auth_user_id']), duplicate.pk)
+        self.assertIn('Using {}'.format(duplicate.pk), logs.output[0])
 
     def test_expired_token(self):
         response = self.client.post(
@@ -1032,6 +1103,192 @@ class RefreshTokenTest(BluebottleTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()['data']['id'], str(self.user.pk))
 
+    def test_refresh_preserves_impersonation_claims(self):
+        impersonator = BlueBottleUserFactory.create()
+        jwt_payload_handler = api_settings.JWT_PAYLOAD_HANDLER
+        jwt_encode_handler = api_settings.JWT_ENCODE_HANDLER
+
+        payload = jwt_payload_handler(self.user)
+        payload['exp'] = datetime.utcnow() + properties.JWT_EXPIRATION_DELTA - timedelta(minutes=35)
+        payload['orig_iat'] = timegm((datetime.now() - timedelta(minutes=35)).utctimetuple())
+        payload['impersonated'] = True
+        payload['impersonator'] = impersonator.pk
+        token = "JWT {0}".format(jwt_encode_handler(payload))
+
+        response = self.client.get(self.url, token=token)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        new_token = response['Refresh-Token'].split(' ', 1)[1]
+        decoded = jwt.decode(
+            new_token, algorithms='HS256', options=dict(verify_signature=False)
+        )
+        self.assertTrue(decoded['impersonated'])
+        self.assertEqual(decoded['impersonator'], impersonator.pk)
+
+
+class UserAPITestCase(BluebottleTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.user = BlueBottleUserFactory.create()
+        self.user_token = 'JWT {}'.format(self.user.get_jwt_token())
+        self.current_user_url = reverse('user-current')
+        self.segment_type = SegmentTypeFactory.create(required=False)
+        self.segments = SegmentFactory.create_batch(3, segment_type=self.segment_type)
+
+        self.user = BlueBottleUserFactory.create()
+        self.user_token = "JWT {0}".format(self.user.get_jwt_token())
+
+        self.current_user_url = reverse('user-current')
+        self.logout_url = reverse('user-logout')
+
+    def test_get_current_user_no_required_segments(self):
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['required'], [])
+
+    def test_get_current_user_required_location(self):
+        settings = MemberPlatformSettings.load()
+        settings.require_office = True
+        settings.save()
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['required'], ['location'])
+
+    def test_get_current_user_required_fields(self):
+        settings = MemberPlatformSettings.load()
+        settings.require_address = True
+        settings.require_phone_number = True
+        settings.require_birthdate = True
+        settings.save()
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertTrue('birthdate' in response.json()['required'])
+        self.assertTrue('phone_number' in response.json()['required'])
+        self.assertTrue('address' in response.json()['required'])
+
+        self.user.birthdate = date(1980, 1, 14)
+        self.user.phone_number = '+310612345678'
+        self.user.place = PlaceFactory.create(
+            street="test straat",
+            street_number=12,
+            postal_code='1024 BZ',
+            locality="Amsterdam",
+        )
+        self.user.save()
+
+        response = self.client.get(self.current_user_url, token=self.user_token)
+
+        self.assertEqual(response.json()['required'], [])
+
+    def test_get_current_user_required_location_set(self):
+        settings = MemberPlatformSettings.load()
+        settings.require_office = True
+        settings.save()
+        self.user.location = LocationFactory.create()
+        self.user.save()
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['required'], [])
+
+    def test_get_current_user_with_required_segments(self):
+        self.segment_type.required = True
+        self.segment_type.save()
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['required'], [f'segment_type.{self.segment_type.id}'])
+
+    def test_get_current_user_with_required_segments_defined(self):
+        self.segment_type.required = True
+        self.segment_type.save()
+        self.user.segments.add(self.segments[0], through_defaults={'verified': True})
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['required'], [])
+
+    def test_get_current_user_with_unverified_required_segments(self):
+        self.segment_type.required = True
+        self.segment_type.needs_verification = True
+        self.segment_type.save()
+        self.user.segments.add(self.segments[0], through_defaults={'verified': False})
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['required'], [f'segment_type.{self.segment_type.id}'])
+
+    def test_get_current_user_with_unverified_required_location(self):
+        MemberPlatformSettings.objects.update_or_create(
+            require_office=True,
+            verify_office=True,
+        )
+        self.user.location = LocationFactory.create()
+        self.user.location_verified = False
+        self.user.save()
+
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['required'], ['location'])
+
+        self.user.location_verified = True
+        self.user.save()
+
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['required'], [])
+
+    def test_get_current_user_with_initiatives(self):
+        InitiativeFactory.create(
+            owner=self.user
+        )
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['has_initiatives'], True)
+
+    def test_get_current_user_is_manager(self):
+        initiative = InitiativeFactory.create()
+        initiative.activity_managers.add(self.user)
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['has_initiatives'], True)
+
+    def test_get_current_user_with_activity(self):
+        DeedFactory.create(
+            owner=self.user
+        )
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['has_initiatives'], True)
+
+    def test_get_current_user_without_initiatives(self):
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['has_initiatives'], False)
+
+    def test_get_current_user_no_hours_spent(self):
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['hours_spent'], 0)
+        self.assertEqual(response.json()['hours_planned'], 0)
+
+    def test_get_current_user_hours_spent(self):
+        activity = DateActivityFactory.create(
+            initiative=InitiativeFactory.create(status="approved")
+        )
+        activity.states.publish(save=True)
+        slot1 = DateActivitySlotFactory.create(
+            activity=activity,
+            start=now() - timedelta(days=1),
+            duration=timedelta(hours=3)
+        )
+        slot2 = DateActivitySlotFactory.create(
+            activity=activity,
+            start=now() + timedelta(days=1),
+            duration=timedelta(hours=2)
+        )
+
+        registration = DateRegistrationFactory.create(
+            activity=activity,
+            user=self.user
+        )
+
+        DateParticipantFactory.create(
+            registration=registration,
+            slot=slot1
+        )
+
+        DateParticipantFactory.create(
+            registration=registration,
+            slot=slot2
+        )
+
+        response = self.client.get(self.current_user_url, token=self.user_token)
+        self.assertEqual(response.json()['hours_spent'], 3)
+        self.assertEqual(response.json()['hours_planned'], 2)
+
 
 class MemberSettingsAPITestCase(BluebottleTestCase):
     def setUp(self):
@@ -1100,6 +1357,21 @@ class CurrentMemberAPITestCase(APITestCase):
         self.assertAttribute('first-name')
         self.assertAttribute('last-name')
         self.assertMeta('permissions')
+
+    def test_get_impersonated(self):
+        impersonator = BlueBottleUserFactory.create()
+        token = self.user.get_jwt_token(impersonator=impersonator)
+        self.response = self.client.get(
+            self.url,
+            HTTP_AUTHORIZATION="JWT {0}".format(token)
+        )
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertTrue(self.response.json()['data']['meta']['impersonated'])
+
+    def test_get_not_impersonated(self):
+        self.perform_get(user=self.user)
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertFalse(self.response.json()['data']['meta']['impersonated'])
 
     def test_get_logged_out(self):
         self.perform_get()
@@ -1178,6 +1450,133 @@ class MemberProfileJSONAPITestCase(APITestCase):
         self.assertEqual(len(self.response.json()['data']['attributes']['required']), 0)
 
 
+class MemberSignUpAPITestCase(APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('member-signup')
+
+        self.serializer = MemberSignUpSerializer
+
+        self.defaults = {
+            'first_name': 'Test',
+            'last_name': 'Tester',
+            'email': 'test@example.com',
+            'password': '32940udsonde!0f09hf'
+        }
+        self.fields = self.defaults.keys()
+
+    def test_signup(self):
+        self.perform_create()
+
+        self.assertStatus(status.HTTP_201_CREATED)
+
+        self.assertAttribute('first-name', self.defaults['first_name'])
+        self.assertAttribute('last-name', self.defaults['last_name'])
+        self.assertAttribute('email', self.defaults['email'])
+
+        token = self.response.json()['data']['attributes']['token']
+        current_user_response = self.client.get(
+            reverse('current-member-detail'), HTTP_AUTHORIZATION=f'JWT {token}'
+        )
+        self.assertEqual(current_user_response.status_code, status.HTTP_200_OK)
+
+        user = Member.objects.get(email=self.defaults['email'])
+        self.assertTrue(
+            user.check_password(self.defaults['password'])
+        )
+
+    def test_create_short_password(self):
+        self.defaults['password'] = 'blabla'
+        self.perform_create()
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+        error = self.response.json()['errors'][0]
+        self.assertEqual(
+            error['detail'],
+            'Password should at least be 10 characters.'
+        )
+        self.assertEqual(
+            error['source']['pointer'],
+            '/data/attributes/password'
+        )
+
+    def test_create_common_password(self):
+        self.defaults['password'] = 'welcome123'
+        self.perform_create()
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+        error = self.response.json()['errors'][0]
+        self.assertEqual(
+            error['detail'],
+            'This password is too common, be adventurous!'
+        )
+        self.assertEqual(
+            error['source']['pointer'],
+            '/data/attributes/password'
+        )
+
+    def test_conflict(self):
+        BlueBottleUserFactory.create(email=self.defaults['email'])
+        self.perform_create()
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+        error = self.response.json()['errors'][0]
+        self.assertEqual(error['code'], 'email_unique')
+
+    def test_conflict_facebook(self):
+        user = BlueBottleUserFactory.create(email=self.defaults['email'])
+        user.social_auth.create(provider='facebook')
+        self.perform_create()
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+        error = self.response.json()['errors'][0]
+        self.assertEqual(error['code'], 'social_account_unique')
+
+    def test_conflict_case_insensitive(self):
+        BlueBottleUserFactory.create(email=self.defaults['email'].title())
+        self.perform_create()
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+        error = self.response.json()['errors'][0]
+        self.assertEqual(error['code'], 'email_unique')
+
+    def test_conflict_when_two_members_share_the_email(self):
+        BlueBottleUserFactory.create(email=self.defaults['email'])
+        BlueBottleUserFactory.create(email=self.defaults['email'].title())
+        self.perform_create()
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+        error = self.response.json()['errors'][0]
+        self.assertEqual(error['code'], 'email_unique')
+
+    def test_create_closed(self):
+        with self.closed_site():
+            self.perform_create()
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+        error = self.response.json()['errors'][0]
+        self.assertEqual(
+            error['detail'],
+            'The platform is closed.'
+        )
+
+    def test_create_confirmation_enabled(self):
+        MemberPlatformSettings.objects.create(confirm_signup=True)
+        with self.closed_site():
+            self.perform_create()
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+        error = self.response.json()['errors'][0]
+        self.assertEqual(error['detail'], 'Signup requires a confirmation token.')
+        self.assertEqual(error['source']['pointer'], '/data/attributes/email')
+
+
+@override_settings(SEND_WELCOME_MAIL=True)
 class AccountCreationRulesTestCase(BluebottleTestCase):
     """
     Test account creation with different account_creation_rules settings

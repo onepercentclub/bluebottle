@@ -220,11 +220,17 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
 
     @property
     def readonly_fields(self):
-        if self.is_adopted:
+        if hasattr(self, 'origin') and self.origin:
             return [
                 'title', 'description', 'image', 'video_url', 'slug',
                 'next_step_link', 'next_step_title', 'next_step_button_label', 'next_step_description',
             ]
+
+        if hasattr(self, 'activity_pub_model') and self.activity_pub_model:
+            return [
+                'next_step_link', 'next_step_title', 'next_step_button_label', 'next_step_description',
+            ]
+
         return []
 
     @property

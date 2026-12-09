@@ -58,3 +58,25 @@ class DeedModelTestCase(TestCase):
                 'target'
             ]
         )
+
+    def test_readonly_fields_local(self):
+        self.assertEqual(self.model.readonly_fields, [])
+
+    def test_readonly_fields_supplier(self):
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+
+        GoodDeedFactory.create(
+            origin=self.model
+        )
+
+        self.assertEqual(
+            self.model.readonly_fields,
+            [
+                'next_step_link',
+                'next_step_title',
+                'next_step_button_label',
+                'next_step_description',
+            ]
+        )

@@ -101,9 +101,14 @@ def get_matching_activities(user):
                 )
             )
 
-    if user.exclude_online:
+    if user.show_online_activities == 'online':
         search = search.filter(
             Term(is_online=True)
+        )
+
+    if user.show_online_activities == 'in-person':
+        search = search.filter(
+            Term(is_online=False)
         )
 
     if user.search_distance and user.search_distance != "0km" and user.place:

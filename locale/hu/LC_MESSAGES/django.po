@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 13:10+0100\n"
-"PO-Revision-Date: 2026-12-09 12:11\n"
+"POT-Creation-Date: 2026-12-09 14:45+0100\n"
+"PO-Revision-Date: 2026-12-09 13:48\n"
 "Last-Translator: \n"
 "Language-Team: Hungarian\n"
 "Language: hu_HU\n"
@@ -18,8 +18,8 @@ msgstr ""
 "X-Crowdin-File-ID: 1998\n"
 
 #: bluebottle/activities/admin.py:133 bluebottle/activities/admin.py:1124
-#: bluebottle/contact/models.py:24 bluebottle/fsm/admin.py:254
-#: bluebottle/fsm/admin.py:262 bluebottle/utils/models.py:202
+#: bluebottle/contact/models.py:24 bluebottle/fsm/admin.py:259
+#: bluebottle/fsm/admin.py:267 bluebottle/utils/models.py:202
 msgid "status"
 msgstr "állapot"
 
@@ -168,7 +168,7 @@ msgstr "GoodUp Connect"
 msgid "Participation"
 msgstr "Részvétel"
 
-#: bluebottle/activities/admin.py:905 bluebottle/bb_accounts/models.py:174
+#: bluebottle/activities/admin.py:905 bluebottle/bb_accounts/models.py:179
 #: bluebottle/funding/admin.py:235 bluebottle/grant_management/admin.py:555
 #: bluebottle/initiatives/models.py:141 bluebottle/initiatives/models.py:288
 #: bluebottle/members/models.py:294
@@ -313,17 +313,17 @@ msgstr "Csapatoddal"
 msgid "As an individual"
 msgstr "Egyénileg"
 
-#: bluebottle/activities/filters.py:410 bluebottle/activities/filters.py:417
-#: bluebottle/activities/filters.py:506 bluebottle/activities/filters.py:596
-#: bluebottle/activities/filters.py:625
+#: bluebottle/activities/filters.py:406 bluebottle/activities/filters.py:413
+#: bluebottle/activities/filters.py:502 bluebottle/activities/filters.py:592
+#: bluebottle/activities/filters.py:621
 msgid "Enter a date range as two ISO-8601 datetimes separated by a comma."
 msgstr "Adjon meg egy dátumtartományt két ISO-8601 időpont formátumban, amelyek között vessző van."
 
-#: bluebottle/activities/filters.py:478
+#: bluebottle/activities/filters.py:474
 msgid "In-person"
 msgstr "Személyesen"
 
-#: bluebottle/activities/filters.py:478
+#: bluebottle/activities/filters.py:474
 msgid "Online/remote"
 msgstr "Online/távoli"
 
@@ -600,7 +600,7 @@ msgstr "Visszaléptél a(z) „{title}” tevékenységből"
 #: bluebottle/time_based/messages/messages.py:901
 #: bluebottle/time_based/messages/messages.py:938
 #: bluebottle/time_based/messages/participants.py:19
-#: bluebottle/time_based/messages/registrations.py:37
+#: bluebottle/time_based/messages/registrations.py:36
 msgctxt "platform-email"
 msgid "View this activity"
 msgstr "Tekintsd meg ezt a tevékenységet"
@@ -634,7 +634,7 @@ msgstr "tevékenység vezető"
 msgid "Highlight this activity to show it on homepage"
 msgstr "Emeld ki ezt a tevékenységet, hogy megmutasd a kezdőoldalon"
 
-#: bluebottle/activities/models.py:73 bluebottle/bb_accounts/models.py:261
+#: bluebottle/activities/models.py:73 bluebottle/bb_accounts/models.py:270
 #: bluebottle/funding/models.py:707 bluebottle/notifications/admin.py:189
 msgid "Partner organisation"
 msgstr "Partner szervezet"
@@ -920,7 +920,7 @@ msgstr "Az aktivitásnak szüksége van változtatásokra a jóváhagyás előtt
 #: bluebottle/grant_management/states.py:341
 #: bluebottle/time_based/states/registrations.py:88
 #: bluebottle/time_based/states/teams.py:54
-#: bluebottle/time_based/states/teams.py:241
+#: bluebottle/time_based/states/teams.py:264
 msgid "rejected"
 msgstr "elutasítva"
 
@@ -928,7 +928,7 @@ msgstr "elutasítva"
 msgid "The activity does not fit the programme or does not comply with the rules. The activity does not appear on the platform, but counts in the report. The activity cannot be edited by an activity manager."
 msgstr "A tevékenység nem illik a programba vagy nem felel meg a szabályoknak. A tevékenység nem jelenik meg a platformon, de a jelentésben számít. A tevékenységet nem szerkesztheti egy tevékenység vezető."
 
-#: bluebottle/activities/states.py:46 bluebottle/bb_accounts/models.py:166
+#: bluebottle/activities/states.py:46 bluebottle/bb_accounts/models.py:171
 msgid "deleted"
 msgstr "törölve"
 
@@ -943,7 +943,7 @@ msgstr "A tevékenység törölve lett. A tevékenység nem jelenik meg a platfo
 #: bluebottle/time_based/states/slots.py:172
 #: bluebottle/time_based/states/states.py:138
 #: bluebottle/time_based/states/teams.py:129
-#: bluebottle/time_based/states/teams.py:258
+#: bluebottle/time_based/states/teams.py:281
 msgid "cancelled"
 msgstr "törölve"
 
@@ -1083,7 +1083,7 @@ msgstr "Az aktivitásnak szüksége van változtatásokra a jóváhagyás előtt
 #: bluebottle/time_based/states/slots.py:215
 #: bluebottle/time_based/states/states.py:129
 #: bluebottle/time_based/states/teams.py:128
-#: bluebottle/time_based/states/teams.py:257
+#: bluebottle/time_based/states/teams.py:280
 #: bluebottle/time_based/templates/admin/time_based/bulk_add.html:49
 #: bluebottle/time_based/templates/admin/time_based/duplicate_slot.html:48
 #: bluebottle/voting/states.py:62
@@ -1115,7 +1115,7 @@ msgstr "Az aktivitás automatikusan törlődik, mert az kezdeményezés törölv
 #: bluebottle/time_based/states/registrations.py:112
 #: bluebottle/time_based/states/slots.py:112
 #: bluebottle/time_based/states/teams.py:139
-#: bluebottle/time_based/states/teams.py:266
+#: bluebottle/time_based/states/teams.py:289
 msgid "Restore"
 msgstr "Visszaállít"
 
@@ -1232,7 +1232,7 @@ msgstr "A hozzájárulás meghiúsult."
 #: bluebottle/time_based/states/slots.py:49
 #: bluebottle/time_based/states/slots.py:188
 #: bluebottle/time_based/states/teams.py:35
-#: bluebottle/time_based/states/teams.py:178 bluebottle/voting/states.py:39
+#: bluebottle/time_based/states/teams.py:183 bluebottle/voting/states.py:39
 msgid "Initiate"
 msgstr "Kezdeményez"
 
@@ -1939,7 +1939,7 @@ msgstr "A sikeresen kapcsolt tevékenységeket a sikerült tevékenységek átte
 #: bluebottle/time_based/states/participants.py:42
 #: bluebottle/time_based/states/slots.py:33
 #: bluebottle/time_based/states/teams.py:17
-#: bluebottle/time_based/states/teams.py:161 bluebottle/voting/states.py:31
+#: bluebottle/time_based/states/teams.py:166 bluebottle/voting/states.py:31
 msgid "Cancelled"
 msgstr "Törölve"
 
@@ -2732,214 +2732,227 @@ msgstr "Nem bináris"
 msgid "I would rather not say"
 msgstr "Inkább nem mondanám el"
 
-#: bluebottle/bb_accounts/models.py:142
+#: bluebottle/bb_accounts/models.py:142 bluebottle/news/admin.py:82
+#: bluebottle/pages/admin.py:106
+msgid "Online"
+msgstr "Online"
+
+#: bluebottle/bb_accounts/models.py:143
+msgid "In person"
+msgstr "Személyesen"
+
+#: bluebottle/bb_accounts/models.py:144
+msgid "Both"
+msgstr "Mindkettő"
+
+#: bluebottle/bb_accounts/models.py:147
 msgid "Person"
 msgstr "Személy"
 
-#: bluebottle/bb_accounts/models.py:143
+#: bluebottle/bb_accounts/models.py:148
 msgid "Company"
 msgstr "Cég"
 
-#: bluebottle/bb_accounts/models.py:144
+#: bluebottle/bb_accounts/models.py:149
 msgid "Foundation"
 msgstr "Alapítvány"
 
-#: bluebottle/bb_accounts/models.py:145
+#: bluebottle/bb_accounts/models.py:150
 msgid "School"
 msgstr "Iskola"
 
-#: bluebottle/bb_accounts/models.py:146
+#: bluebottle/bb_accounts/models.py:151
 msgid "Club / association"
 msgstr "Klub / egyesület"
 
-#: bluebottle/bb_accounts/models.py:148 bluebottle/members/admin.py:412
+#: bluebottle/bb_accounts/models.py:153 bluebottle/members/admin.py:412
 #: bluebottle/members/models.py:271
 msgid "email address"
 msgstr "e-mail cím"
 
-#: bluebottle/bb_accounts/models.py:149
+#: bluebottle/bb_accounts/models.py:154
 msgid "username"
 msgstr "felhasználónév"
 
-#: bluebottle/bb_accounts/models.py:151
+#: bluebottle/bb_accounts/models.py:156
 msgid "Back office access"
 msgstr "Háttéri irodai hozzáférés"
 
-#: bluebottle/bb_accounts/models.py:153
+#: bluebottle/bb_accounts/models.py:158
 msgid "Allow this user to access the back office."
 msgstr "Engedélyezze ennek a felhasználónak a háttéri iroda elérését."
 
-#: bluebottle/bb_accounts/models.py:154 bluebottle/impact/models.py:42
+#: bluebottle/bb_accounts/models.py:159 bluebottle/impact/models.py:42
 msgid "active"
 msgstr "aktív"
 
-#: bluebottle/bb_accounts/models.py:156
+#: bluebottle/bb_accounts/models.py:161
 msgid "Designates whether this user should be treated as active. Unselect this instead of deleting accounts."
 msgstr "Megadja, hogy ezt a felhasználót aktívnak kell-e tekinteni. Húzd ki a pipát a törlés helyett."
 
-#: bluebottle/bb_accounts/models.py:161
+#: bluebottle/bb_accounts/models.py:166
 msgid "date joined"
 msgstr "belépés dátuma"
 
-#: bluebottle/bb_accounts/models.py:163 bluebottle/clients/models.py:15
+#: bluebottle/bb_accounts/models.py:168 bluebottle/clients/models.py:15
 #: bluebottle/funding/models.py:690 bluebottle/organizations/models.py:162
 #: bluebottle/terms/models.py:14 bluebottle/voting/models.py:165
 msgid "updated"
 msgstr "frissítve"
 
-#: bluebottle/bb_accounts/models.py:165
+#: bluebottle/bb_accounts/models.py:170
 msgid "Last Seen"
 msgstr "Utolsó észlelés"
 
-#: bluebottle/bb_accounts/models.py:168
+#: bluebottle/bb_accounts/models.py:173
 msgid "Member Type"
 msgstr "Tagság típusa"
 
-#: bluebottle/bb_accounts/models.py:170
+#: bluebottle/bb_accounts/models.py:175
 msgid "first name"
 msgstr "keresztnév"
 
-#: bluebottle/bb_accounts/models.py:171
+#: bluebottle/bb_accounts/models.py:176
 msgid "last name"
 msgstr "vezetéknév"
 
-#: bluebottle/bb_accounts/models.py:179
+#: bluebottle/bb_accounts/models.py:184
 msgid "Work location is verified by the user"
 msgstr "A munkavégzési helyet a felhasználó ellenőrizte"
 
-#: bluebottle/bb_accounts/models.py:185 bluebottle/initiatives/models.py:282
+#: bluebottle/bb_accounts/models.py:190 bluebottle/initiatives/models.py:282
 msgid "Distance"
 msgstr "Távolság"
 
-#: bluebottle/bb_accounts/models.py:186
+#: bluebottle/bb_accounts/models.py:191
 msgid "Any distance"
 msgstr "Bármilyen távolság"
 
-#: bluebottle/bb_accounts/models.py:187
-msgid "Don’t show online/remote activities"
-msgstr "Ne mutasd az online/távoli tevékenységeket"
+#: bluebottle/bb_accounts/models.py:193
+msgid "Show online activities"
+msgstr "Mutasd az online tevékenységeket"
 
-#: bluebottle/bb_accounts/models.py:189
+#: bluebottle/bb_accounts/models.py:198
 msgid "phone number"
 msgstr "telefonszám"
 
-#: bluebottle/bb_accounts/models.py:190
+#: bluebottle/bb_accounts/models.py:199
 msgid "gender"
 msgstr "nem"
 
-#: bluebottle/bb_accounts/models.py:191
+#: bluebottle/bb_accounts/models.py:200
 msgid "birthdate"
 msgstr "születési dátum"
 
-#: bluebottle/bb_accounts/models.py:192
+#: bluebottle/bb_accounts/models.py:201
 msgid "about me"
 msgstr "rólam"
 
-#: bluebottle/bb_accounts/models.py:195
+#: bluebottle/bb_accounts/models.py:204
 msgid "picture"
 msgstr "kép"
 
-#: bluebottle/bb_accounts/models.py:206
+#: bluebottle/bb_accounts/models.py:215
 msgid "Co-financer"
 msgstr "Társf finance"
 
-#: bluebottle/bb_accounts/models.py:208
+#: bluebottle/bb_accounts/models.py:217
 msgid "Donations by co-financers are shown in a separate list on the project page. These donation will always be visible."
 msgstr "A társfinanszírozók által tett adományokat külön listán mutatjuk a projekt oldalon. Ezek az adományok mindig láthatóak."
 
-#: bluebottle/bb_accounts/models.py:211
+#: bluebottle/bb_accounts/models.py:220
 msgid "Can pledge"
 msgstr "Képes ígéretet tenni"
 
-#: bluebottle/bb_accounts/models.py:213
+#: bluebottle/bb_accounts/models.py:222
 msgid "User can create a pledge donation."
 msgstr "A felhasználó ígéret adománnyal élhet."
 
-#: bluebottle/bb_accounts/models.py:215
+#: bluebottle/bb_accounts/models.py:224
 msgid "Can do bank transfer"
 msgstr "Képes banki átutalásra"
 
-#: bluebottle/bb_accounts/models.py:217
+#: bluebottle/bb_accounts/models.py:226
 msgid "Bank transfers are only available to selected regions."
 msgstr "A banki átutalások csak kiválasztott régiókban érhetőek el."
 
-#: bluebottle/bb_accounts/models.py:222
+#: bluebottle/bb_accounts/models.py:231
 msgid "primary language"
 msgstr "elsődleges nyelv"
 
-#: bluebottle/bb_accounts/models.py:225
+#: bluebottle/bb_accounts/models.py:234
 msgid "Language used for website and emails."
 msgstr "A weboldal és az e-mailek számára használt nyelv."
 
-#: bluebottle/bb_accounts/models.py:229
+#: bluebottle/bb_accounts/models.py:238
 msgid "Translate user content"
 msgstr "Felhasználói tartalom fordítása"
 
-#: bluebottle/bb_accounts/models.py:233
+#: bluebottle/bb_accounts/models.py:242
 msgid "share time and knowledge"
 msgstr "oszd meg az időt és a tudást"
 
-#: bluebottle/bb_accounts/models.py:234
+#: bluebottle/bb_accounts/models.py:243
 msgid "share money"
 msgstr "oszd meg a pénzt"
 
-#: bluebottle/bb_accounts/models.py:235
+#: bluebottle/bb_accounts/models.py:244
 msgid "newsletter"
 msgstr "hírlevél"
 
-#: bluebottle/bb_accounts/models.py:235
+#: bluebottle/bb_accounts/models.py:244
 msgid "Subscribe to newsletter."
 msgstr "Iratkozz fel a hírlevélre."
 
-#: bluebottle/bb_accounts/models.py:237
+#: bluebottle/bb_accounts/models.py:246
 msgid "Updates"
 msgstr "Frissítések"
 
-#: bluebottle/bb_accounts/models.py:238
+#: bluebottle/bb_accounts/models.py:247
 msgid "Updates from initiatives and activities that this person follows"
 msgstr "Frissítések azokról az kezdeményezésekről és tevékenységekről, amelyeket ez a személy követ"
 
-#: bluebottle/bb_accounts/models.py:242
+#: bluebottle/bb_accounts/models.py:251
 msgid "New activities/initiatives notification"
 msgstr "Új tevékenységek/kezdeményezések értesítése"
 
-#: bluebottle/bb_accounts/models.py:244
+#: bluebottle/bb_accounts/models.py:253
 msgid "Receive a notification via email when new activities and initiatives get submitted or published. This depends on the review setting of the platform."
 msgstr "Értesítést fog kapni e-mailen, amikor új tevékenységek és kezdeményezések kerülnek benyújtásra vagy közzétételre. Ez a platform ellenőrzési beállításaitól függ."
 
-#: bluebottle/bb_accounts/models.py:250 bluebottle/organizations/models.py:57
+#: bluebottle/bb_accounts/models.py:259 bluebottle/organizations/models.py:57
 msgid "website"
 msgstr "weboldal"
 
-#: bluebottle/bb_accounts/models.py:251
+#: bluebottle/bb_accounts/models.py:260
 msgid "facebook profile"
 msgstr "facebook profil"
 
-#: bluebottle/bb_accounts/models.py:252
+#: bluebottle/bb_accounts/models.py:261
 msgid "twitter profile"
 msgstr "twitter profil"
 
-#: bluebottle/bb_accounts/models.py:253
+#: bluebottle/bb_accounts/models.py:262
 msgid "skype profile"
 msgstr "skype profil"
 
-#: bluebottle/bb_accounts/models.py:258
+#: bluebottle/bb_accounts/models.py:267
 msgid "Users that are connected to a partner organisation will skip the organisation step in initiative create."
 msgstr "Azok a felhasználók, akik kapcsolatban állnak egy partner szervezettel, átugorják a szervezet lépést az iniciálásnál."
 
-#: bluebottle/bb_accounts/models.py:265
+#: bluebottle/bb_accounts/models.py:274
 msgid "Is anonymized"
 msgstr "Anonim"
 
-#: bluebottle/bb_accounts/models.py:266
+#: bluebottle/bb_accounts/models.py:275
 msgid "Welcome email is sent"
 msgstr "Üdvözlő e-mailt küldtünk"
 
-#: bluebottle/bb_accounts/models.py:276
+#: bluebottle/bb_accounts/models.py:285
 msgid "member"
 msgstr "tag"
 
-#: bluebottle/bb_accounts/models.py:277
+#: bluebottle/bb_accounts/models.py:286
 msgid "members"
 msgstr "tagok"
 
@@ -4098,7 +4111,7 @@ msgstr "Adjon hozzá egy másik %(verbose_name)s"
 #: bluebottle/time_based/states/participants.py:378
 #: bluebottle/time_based/states/registrations.py:184
 #: bluebottle/time_based/states/teams.py:80
-#: bluebottle/time_based/states/teams.py:188
+#: bluebottle/time_based/states/teams.py:193
 msgid "Remove"
 msgstr "Eltávolít"
 
@@ -4145,11 +4158,11 @@ msgstr "A(z) „{title}” tevékenységed holnap kezdődik!"
 
 #: bluebottle/collect/messages.py:68 bluebottle/deeds/messages.py:69
 #: bluebottle/time_based/messages/messages.py:461
-#: bluebottle/time_based/messages/registrations.py:186
-#: bluebottle/time_based/messages/registrations.py:196
-#: bluebottle/time_based/messages/registrations.py:206
-#: bluebottle/time_based/messages/registrations.py:227
-#: bluebottle/time_based/messages/registrations.py:237
+#: bluebottle/time_based/messages/registrations.py:197
+#: bluebottle/time_based/messages/registrations.py:207
+#: bluebottle/time_based/messages/registrations.py:217
+#: bluebottle/time_based/messages/registrations.py:238
+#: bluebottle/time_based/messages/registrations.py:248
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have joined the activity \"{title}\""
@@ -4341,7 +4354,7 @@ msgstr "Elfogadás"
 #: bluebottle/time_based/states/participants.py:496
 #: bluebottle/time_based/states/registrations.py:99
 #: bluebottle/time_based/states/teams.py:100
-#: bluebottle/time_based/states/teams.py:218
+#: bluebottle/time_based/states/teams.py:223
 msgid "Withdraw"
 msgstr "Visszavonás"
 
@@ -4541,7 +4554,8 @@ msgstr "A tevékenység véget ér, és az emberek már nem tudnak regisztrálni
 #: bluebottle/time_based/states/participants.py:501
 #: bluebottle/time_based/states/registrations.py:100
 #: bluebottle/time_based/states/teams.py:101
-#: bluebottle/time_based/states/teams.py:219
+#: bluebottle/time_based/states/teams.py:224
+#: bluebottle/time_based/states/teams.py:246
 msgid "withdrawn"
 msgstr "visszavont"
 
@@ -4646,11 +4660,11 @@ msgstr "\n"
 msgid "will start following the activity."
 msgstr "kezdik el követni az aktivitást."
 
-#: bluebottle/fsm/admin.py:86
+#: bluebottle/fsm/admin.py:91
 msgid "perform changes"
 msgstr "végrehajtani a változásokat"
 
-#: bluebottle/fsm/admin.py:90
+#: bluebottle/fsm/admin.py:95
 msgid "Are you sure"
 msgstr "Biztos vagy benne?"
 
@@ -7417,7 +7431,7 @@ msgstr "Támogatás"
 msgid "Grants"
 msgstr "Támogatások"
 
-#: bluebottle/grant_management/periodic_tasks.py:32
+#: bluebottle/grant_management/periodic_tasks.py:41
 msgid "Create payment for provider with approved payouts."
 msgstr "Készíts kifizetést a jóváhagyott kifizetésekkel rendelkező szolgáltató számára."
 
@@ -7575,8 +7589,8 @@ msgstr "A könyvelési tétel véglegessé vált"
 #: bluebottle/time_based/states/participants.py:379
 #: bluebottle/time_based/states/participants.py:394
 #: bluebottle/time_based/states/teams.py:81
-#: bluebottle/time_based/states/teams.py:189
-#: bluebottle/time_based/states/teams.py:198
+#: bluebottle/time_based/states/teams.py:194
+#: bluebottle/time_based/states/teams.py:203
 msgid "removed"
 msgstr "eltávolítva"
 
@@ -8531,8 +8545,8 @@ msgstr "A kezdeményezésnek változtatásokra van szüksége a jóváhagyás el
 #: bluebottle/time_based/states/participants.py:27
 #: bluebottle/time_based/states/registrations.py:23
 #: bluebottle/time_based/states/teams.py:11
-#: bluebottle/time_based/states/teams.py:162
-#: bluebottle/time_based/states/teams.py:240
+#: bluebottle/time_based/states/teams.py:167
+#: bluebottle/time_based/states/teams.py:263
 msgid "Rejected"
 msgstr "Elutasítva"
 
@@ -9721,10 +9735,6 @@ msgstr "Válassz egy JSON fájlt, amelyet egy másik platformról exportáltál"
 #: bluebottle/slides/admin.py:40
 msgid "Publication settings"
 msgstr "Közzétételi beállítások"
-
-#: bluebottle/news/admin.py:82 bluebottle/pages/admin.py:106
-msgid "Online"
-msgstr "Online"
 
 #: bluebottle/news/admin.py:83 bluebottle/pages/admin.py:107
 msgid "Offline"
@@ -11105,12 +11115,12 @@ msgid "Passed"
 msgstr "Történt"
 
 #: bluebottle/time_based/admin.py:1281
-#: bluebottle/time_based/messages/registrations.py:83
+#: bluebottle/time_based/messages/registrations.py:94
 msgid "day"
 msgstr "nap"
 
 #: bluebottle/time_based/admin.py:1282
-#: bluebottle/time_based/messages/registrations.py:85
+#: bluebottle/time_based/messages/registrations.py:96
 msgid "week"
 msgstr "hét"
 
@@ -11439,7 +11449,7 @@ msgid "You have been added to a team on \"{site_name}\" 🎉"
 msgstr "Felvettek egy csapatba a(z) „{site_name}” oldalon 🎉"
 
 #: bluebottle/time_based/messages/messages.py:389
-#: bluebottle/time_based/messages/registrations.py:53
+#: bluebottle/time_based/messages/registrations.py:52
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have a new participant for your activity \"{title}\" 🎉"
@@ -11465,11 +11475,10 @@ msgid "You have changed your application on the activity \"{title}\""
 msgstr "Megváltoztattad a(z) „{title}” tevékenységre való jelentkezésed"
 
 #: bluebottle/time_based/messages/messages.py:541
-#: bluebottle/time_based/messages/registrations.py:181
-#: bluebottle/time_based/messages/registrations.py:191
-#: bluebottle/time_based/messages/registrations.py:201
-#: bluebottle/time_based/messages/registrations.py:211
-#: bluebottle/time_based/messages/registrations.py:232
+#: bluebottle/time_based/messages/registrations.py:192
+#: bluebottle/time_based/messages/registrations.py:202
+#: bluebottle/time_based/messages/registrations.py:222
+#: bluebottle/time_based/messages/registrations.py:243
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have applied to the activity \"{title}\""
@@ -11591,104 +11600,119 @@ msgctxt "platform-email"
 msgid "You have been added to the activity \"{title}\""
 msgstr "Hozzáadtak a(z) „{title}” tevékenységhez"
 
-#: bluebottle/time_based/messages/registrations.py:48
+#: bluebottle/time_based/messages/registrations.py:47
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have a new application for your activity \"{title}\" 🎉"
 msgstr "Új jelentkezést kaptál a(z) „{title}” tevékenységedre 🎉"
 
-#: bluebottle/time_based/messages/registrations.py:58
+#: bluebottle/time_based/messages/registrations.py:57
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A participant for your activity \"{title}\" has stopped"
 msgstr "A(z) „{title}” tevékenységed egy résztvevője leállt"
 
-#: bluebottle/time_based/messages/registrations.py:64
+#: bluebottle/time_based/messages/registrations.py:63
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A participant for your activity \"{title}\" has restarted"
 msgstr "A(z) „{title}” tevékenységed egy résztvevője újrakezdett"
 
-#: bluebottle/time_based/messages/registrations.py:87
+#: bluebottle/time_based/messages/registrations.py:77
+#: bluebottle/time_based/messages/teams.py:90
+#: bluebottle/time_based/messages/teams.py:166
+#: bluebottle/time_based/messages/teams.py:265
+#: bluebottle/time_based/messages/teams.py:304
+msgctxt "platform-email"
+msgid "View team"
+msgstr "Csapat megtekintése"
+
+#: bluebottle/time_based/messages/registrations.py:98
 msgid "month"
 msgstr "hónap"
 
-#: bluebottle/time_based/messages/registrations.py:106
+#: bluebottle/time_based/messages/registrations.py:117
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been accepted to the activity \"{title}\""
 msgstr "Elfogadtak a(z) „{title}” tevékenységre"
 
-#: bluebottle/time_based/messages/registrations.py:129
+#: bluebottle/time_based/messages/registrations.py:140
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your team has been accepted to the activity \"{title}\""
 msgstr "A csapatodat elfogadták a(z) „{title}” tevékenységre"
 
-#: bluebottle/time_based/messages/registrations.py:136
+#: bluebottle/time_based/messages/registrations.py:147
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been rejected from the activity \"{title}\""
 msgstr "Elutasítottak a(z) „{title}” tevékenységről"
 
-#: bluebottle/time_based/messages/registrations.py:142
+#: bluebottle/time_based/messages/registrations.py:153
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been removed from the activity \"{title}\""
 msgstr "Eltávolítottak a(z) „{title}” tevékenységből"
 
-#: bluebottle/time_based/messages/registrations.py:149
+#: bluebottle/time_based/messages/registrations.py:160
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your team has been rejected from the activity \"{title}\""
 msgstr "A csapatodat elutasították a(z) „{title}” tevékenységről"
 
-#: bluebottle/time_based/messages/registrations.py:157
+#: bluebottle/time_based/messages/registrations.py:168
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your contribution to the activity \"{title}\" has been stopped"
 msgstr "A(z) „{title}” tevékenységhez való hozzájárulásodat leállították"
 
-#: bluebottle/time_based/messages/registrations.py:164
+#: bluebottle/time_based/messages/registrations.py:175
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your contribution to the activity \"{title}\" has been restarted"
 msgstr "A(z) „{title}” tevékenységhez való hozzájárulásodat újraindították"
 
-#: bluebottle/time_based/messages/registrations.py:172
+#: bluebottle/time_based/messages/registrations.py:183
 msgctxt "platform-email"
 msgid "day"
 msgstr "nap"
 
-#: bluebottle/time_based/messages/registrations.py:174
+#: bluebottle/time_based/messages/registrations.py:185
 msgctxt "platform-email"
 msgid "week"
 msgstr "hét"
 
-#: bluebottle/time_based/messages/registrations.py:176
+#: bluebottle/time_based/messages/registrations.py:187
 msgctxt "platform-email"
 msgid "months"
 msgstr "hónap"
 
-#: bluebottle/time_based/messages/registrations.py:242
+#: bluebottle/time_based/messages/registrations.py:212
+#, python-brace-format
+msgctxt "platform-email"
+msgid "Your team's application for \"{title}\" is being reviewed"
+msgstr "A csapatod jelentkezése a(z) „{title}” tevékenységre felülvizsgálat alatt áll."
+
+#: bluebottle/time_based/messages/registrations.py:253
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A new team has applied to your activity \"{title}\" 🎉"
 msgstr "Egy új csapat jelentkezett a(z) „{title}” tevékenységedre 🎉"
 
-#: bluebottle/time_based/messages/registrations.py:247
+#: bluebottle/time_based/messages/registrations.py:258
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have a new team for your activity \"{title}\" 🎉"
 msgstr "Új csapatod van a(z) „{title}” tevékenységedhez 🎉"
 
-#: bluebottle/time_based/messages/registrations.py:252
+#: bluebottle/time_based/messages/registrations.py:263
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have registered your team on \"{site_name}\""
 msgstr "Regisztráltad a csapatodat a(z) „{site_name}” oldalon"
 
-#: bluebottle/time_based/messages/registrations.py:258
+#: bluebottle/time_based/messages/registrations.py:269
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have registered your team to the activity \"{title}\""
@@ -11701,7 +11725,7 @@ msgid "A new activity has been registered on {site_name}"
 msgstr "Új tevékenységet regisztráltak a(z) {site_name} oldalon"
 
 #: bluebottle/time_based/messages/teams.py:19
-#: bluebottle/time_based/messages/teams.py:108
+#: bluebottle/time_based/messages/teams.py:114
 msgctxt "platform-email"
 msgid "Open your team"
 msgstr "Nyisd meg a csapatodat"
@@ -11731,57 +11755,55 @@ msgid "You withdrew your team from the activity \"{title}\""
 msgstr "Kivontad a csapatodat a(z) „{title}” tevékenységből"
 
 #: bluebottle/time_based/messages/teams.py:82
-#: bluebottle/time_based/messages/teams.py:207
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your team has been scheduled for the activity \"{title}\""
 msgstr "A csapatodat beütemezték a(z) „{title}” tevékenységre"
 
-#: bluebottle/time_based/messages/teams.py:123
+#: bluebottle/time_based/messages/teams.py:129
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Someone has joined your team on {site_name}"
 msgstr "Valaki csatlakozott a csapatodhoz a(z) „{site_name}” oldalon"
 
-#: bluebottle/time_based/messages/teams.py:134
+#: bluebottle/time_based/messages/teams.py:140
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A participant has been removed from your team for the activity \"{title}\""
 msgstr "Egy résztvevőt eltávolítottak a csapatodból a(z) „{title}” tevékenységben"
 
-#: bluebottle/time_based/messages/teams.py:145
+#: bluebottle/time_based/messages/teams.py:151
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A participant has withdrawn from your team for the activity \"{title}\""
 msgstr "Egy résztvevő kiszállt a csapatodból a(z) „{title}” tevékenységben"
 
-#: bluebottle/time_based/messages/teams.py:160
-#: bluebottle/time_based/messages/teams.py:247
-#: bluebottle/time_based/messages/teams.py:286
-msgctxt "platform-email"
-msgid "View team"
-msgstr "Csapat megtekintése"
-
-#: bluebottle/time_based/messages/teams.py:175
+#: bluebottle/time_based/messages/teams.py:181
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You are now part of {name}'s team on {site_name}"
 msgstr "Most már {name} csapatának tagja vagy a(z) {site_name} oldalon"
 
-#: bluebottle/time_based/messages/teams.py:185
+#: bluebottle/time_based/messages/teams.py:191
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been removed from {name}'s team for the activity \"{title}\""
 msgstr "Eltávolítottak {name} csapatából a(z) „{title}” tevékenységben"
 
-#: bluebottle/time_based/messages/teams.py:196
+#: bluebottle/time_based/messages/teams.py:202
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have withdrawn from {name}'s team for the activity \"{title}\""
 msgstr "Kiszálltál {name} csapatából a(z) „{title}” tevékenységben"
 
-#: bluebottle/time_based/messages/teams.py:223
-#: bluebottle/time_based/messages/teams.py:262
+#: bluebottle/time_based/messages/teams.py:213
+#, python-brace-format
+msgctxt "platform-email"
+msgid "Your team has withdrawn from the activity \"{title}\""
+msgstr "Csapatod visszalépett a(z) „{title}” tevékenységből."
+
+#: bluebottle/time_based/messages/teams.py:241
+#: bluebottle/time_based/messages/teams.py:280
 #, python-brace-format
 msgctxt "platform-email"
 msgid "The date or location for your team has been changed for the activity \"{title}\""
@@ -12289,7 +12311,11 @@ msgstr "Fejezd be a helyet, amikor a befejező dátum lejárt"
 msgid "Start a new slot when the current one is finished"
 msgstr "Indítsd el az új helyet, amikor a jelenlegi véget ért"
 
-#: bluebottle/time_based/serializers/interest_validators.py:87
+#: bluebottle/time_based/periodic_tasks.py:287
+msgid "Send a reminder 3 days before the team activity slot."
+msgstr "Küldj emlékeztetőt 3 nappal a csapattevékenység kezdete előtt."
+
+#: bluebottle/time_based/serializers/interest_validators.py:127
 msgid "You are already participating in or applied to this activity."
 msgstr "Már részt veszel ebben a tevékenységben, vagy jelentkeztél rá."
 
@@ -12369,7 +12395,7 @@ msgstr "Fogadd el ezt a személyt az aktivitás résztvevőjeként."
 #: bluebottle/time_based/states/registrations.py:60
 #: bluebottle/time_based/states/registrations.py:78
 #: bluebottle/time_based/states/teams.py:45
-#: bluebottle/time_based/states/teams.py:249
+#: bluebottle/time_based/states/teams.py:272
 msgid "accepted"
 msgstr "elfogadva"
 
@@ -12407,7 +12433,7 @@ msgstr "Távolítsd el ezt a személyt az aktivitás résztvevőjeként."
 #: bluebottle/time_based/states/participants.py:148
 #: bluebottle/time_based/states/participants.py:275
 #: bluebottle/time_based/states/participants.py:393
-#: bluebottle/time_based/states/teams.py:197
+#: bluebottle/time_based/states/teams.py:202
 msgid "Auto remove"
 msgstr "Automatikusan eltávolítva"
 
@@ -12441,7 +12467,7 @@ msgstr "Töröld a résztvevőt, mert a tevékenység törölve lett."
 #: bluebottle/time_based/states/participants.py:199
 #: bluebottle/time_based/states/registrations.py:113
 #: bluebottle/time_based/states/teams.py:141
-#: bluebottle/time_based/states/teams.py:267
+#: bluebottle/time_based/states/teams.py:290
 msgid "restored"
 msgstr "visszaállítva"
 
@@ -12466,13 +12492,13 @@ msgstr "Távolítsd el ezt a személyt résztvevőként, mert egy szülő objekt
 #: bluebottle/time_based/states/participants.py:287
 #: bluebottle/time_based/states/participants.py:327
 #: bluebottle/time_based/states/teams.py:90
-#: bluebottle/time_based/states/teams.py:210
+#: bluebottle/time_based/states/teams.py:215
 msgid "Re-add"
 msgstr "Újra hozzáadás"
 
 #: bluebottle/time_based/states/participants.py:288
 #: bluebottle/time_based/states/teams.py:91
-#: bluebottle/time_based/states/teams.py:211
+#: bluebottle/time_based/states/teams.py:216
 msgid "re-added"
 msgstr "újra hozzáadva"
 
@@ -12982,63 +13008,88 @@ msgstr "Ez a csapattag ki van távolítva."
 msgid "This team member is withdrawn."
 msgstr "Ez a csapattag visszavonult."
 
-#: bluebottle/time_based/states/teams.py:161
+#: bluebottle/time_based/states/teams.py:162
+msgid "Withdrawn with team"
+msgstr "Kilépés a csapatból."
+
+#: bluebottle/time_based/states/teams.py:164
+msgid "This team member is withdrawn, because the team has withdrawn."
+msgstr "Ez a csapattag visszalépett, mert a csapat visszalépett."
+
+#: bluebottle/time_based/states/teams.py:166
 msgid "This team member is cancelled."
 msgstr "Ez a csapattag törölt."
 
-#: bluebottle/time_based/states/teams.py:162
+#: bluebottle/time_based/states/teams.py:167
 msgid "This team member is rejected."
 msgstr "Ez a csapattag elutasítva lett."
 
-#: bluebottle/time_based/states/teams.py:179
+#: bluebottle/time_based/states/teams.py:184
 msgid "The team member joined."
 msgstr "A csapattag csatlakozott."
 
-#: bluebottle/time_based/states/teams.py:190
+#: bluebottle/time_based/states/teams.py:195
 msgid "Remove this member from the team."
 msgstr "Távolítsa el ezt a tagot a csapatból."
 
-#: bluebottle/time_based/states/teams.py:199
+#: bluebottle/time_based/states/teams.py:204
 msgid "Remove this member because the team has been removed."
 msgstr "Távolítsa el ezt a tagot, mert a csapat törölve lett."
 
-#: bluebottle/time_based/states/teams.py:212
+#: bluebottle/time_based/states/teams.py:217
 msgid "Re-add member to team."
 msgstr "Újra hozzáadja a tagot a csapathoz."
 
-#: bluebottle/time_based/states/teams.py:222
+#: bluebottle/time_based/states/teams.py:227
 msgid "Withdraw from this team."
 msgstr "Visszavonás ettől a csapattól."
 
-#: bluebottle/time_based/states/teams.py:229
+#: bluebottle/time_based/states/teams.py:234
 msgid "Re-apply"
 msgstr "Újra jelentkezés"
 
-#: bluebottle/time_based/states/teams.py:230
+#: bluebottle/time_based/states/teams.py:235
+#: bluebottle/time_based/states/teams.py:255
 msgid "re-applied"
 msgstr "újra jelentkezett"
 
-#: bluebottle/time_based/states/teams.py:233
+#: bluebottle/time_based/states/teams.py:238
 msgid "Re-apply to team."
 msgstr "Jelentkezzen újra a csapatba."
 
-#: bluebottle/time_based/states/teams.py:242
+#: bluebottle/time_based/states/teams.py:245
+msgid "Auto withdraw"
+msgstr "Automatikus visszalépés."
+
+#: bluebottle/time_based/states/teams.py:248
+msgid "Withdraw this team member, because the team has withdrawn."
+msgstr "Visszalépés ezen csapattag számára, mert a csapat visszalépett."
+
+#: bluebottle/time_based/states/teams.py:254
+msgid "Auto re-apply"
+msgstr "Automatikus újrajelentkezés."
+
+#: bluebottle/time_based/states/teams.py:257
+msgid "Re-apply this team member, because the team has rejoined."
+msgstr "Újrajelentkezés ezen csapattag számára, mert a csapat újból csatlakozott."
+
+#: bluebottle/time_based/states/teams.py:265
 msgid "Reject user from this team."
 msgstr "Utasson el egy felhasználót ezt a csapatot."
 
-#: bluebottle/time_based/states/teams.py:248
+#: bluebottle/time_based/states/teams.py:271
 msgid "accept"
 msgstr "elfogad"
 
-#: bluebottle/time_based/states/teams.py:250
+#: bluebottle/time_based/states/teams.py:273
 msgid "Accept user to team."
 msgstr "Fogadja el a felhasználót a csapatba."
 
-#: bluebottle/time_based/states/teams.py:260
+#: bluebottle/time_based/states/teams.py:283
 msgid "Cancel this team member, because the team is cancelled."
 msgstr "Törölje ezt a csapattagot, mert a csapat törlésre került."
 
-#: bluebottle/time_based/states/teams.py:269
+#: bluebottle/time_based/states/teams.py:292
 msgid "Restore this team member, because the team is restored."
 msgstr "Állítsa vissza ezt a csapattagot, mert a csapat helyreállt."
 
@@ -13056,6 +13107,7 @@ msgstr "\n"
 #: bluebottle/time_based/templates/admin/adjust_participant.html:10
 #: bluebottle/time_based/templates/admin/check_preparation_time_contribution.html:10
 #: bluebottle/time_based/templates/admin/create_captain_team_member.html:10
+#: bluebottle/time_based/templates/admin/create_date_registration.html:10
 #: bluebottle/time_based/templates/admin/create_deadline_participant.html:10
 #: bluebottle/time_based/templates/admin/create_deadline_registration.html:10
 #: bluebottle/time_based/templates/admin/create_deadline_time_contribution.html:10
@@ -13119,6 +13171,17 @@ msgid "\n"
 "    Add the team captain as a team member.\n"
 msgstr "\n"
 "    Adja hozzá a csapatkapitányt, mint csapattagot.\n"
+
+#: bluebottle/time_based/templates/admin/create_date_registration.html:2
+msgid "Create or assign a registration"
+msgstr "Regisztráció létrehozása vagy hozzárendelése."
+
+#: bluebottle/time_based/templates/admin/create_date_registration.html:5
+#, python-format
+msgid "\n"
+"    Create or assign a registration for %(instance.user)s for \"%(instance.activity)s\"\n"
+msgstr "\n"
+"    Regisztráció létrehozása vagy hozzárendelése %(instance.user)s számára a \"%(instance.activity)s\"-hez\n"
 
 #: bluebottle/time_based/templates/admin/create_deadline_participant.html:2
 msgid "Create a participant"
@@ -14642,6 +14705,16 @@ msgstr "\n"
 "<p>A csapatodat hozzáadták a(z) „%(title)s” tevékenységhez.</p>\n\n"
 "<p>A csapatodat a tevékenység részleteinek oldalán nézheted meg.</p>\n"
 
+#: bluebottle/time_based/templates/mails/messages/teams/user_team_readded.html:4
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"<p>Your team has been re-added to the activity \"%(title)s\".</p>\n\n"
+"<p>You can view your team on the activity detail page.</p>\n"
+msgstr "\n"
+"<p>A csapatodat újból hozzáadták a(z) „%(title)s” tevékenységhez.</p>\n\n"
+"<p>A csapatodat a tevékenység részleteinek oldalán nézheted meg.</p>\n"
+
 #: bluebottle/time_based/templates/mails/messages/teams/user_team_removed.html:4
 #, python-format
 msgctxt "platform-email"
@@ -14679,6 +14752,11 @@ msgid "\n"
 msgstr "\n"
 "    Hívd meg csapatod tagjait, ha még nem tetted meg!\n"
 "  "
+
+#: bluebottle/time_based/templates/mails/messages/teams/user_team_scheduled.html:23
+msgctxt "platform-email"
+msgid "You can invite people to your team and let them join your team."
+msgstr "Meghívhatsz embereket a csapatodba, és engedheted őket csatlakozni."
 
 #: bluebottle/time_based/templates/mails/messages/teams/user_team_withdrew.html:4
 #, python-format
@@ -14725,6 +14803,16 @@ msgid "\n"
 msgstr "\n"
 "    <b>Beütemezett részletek:</b>\n"
 "  "
+
+#: bluebottle/time_based/templates/mails/messages/teams/user_teammember_team_withdrew.html:4
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"<p>%(name)s has withdrawn your team from the activity \"%(title)s\".</p>\n\n"
+"<p>Don’t worry, there are more activities out there that need your help. Head over to the activity overview page to see if there is something for you.</p>\n"
+msgstr "\n"
+"<p>%(name)s visszalépte a csapatodat a(z) „%(title)s” tevékenységről.</p>\n\n"
+"<p>Ne aggódj, más tevékenységek is vannak, amelyekhez szükség van a segítségedre. Látogass el a tevékenységek áttekintő oldalára, és nézd meg, van-e valami számodra.</p>\n"
 
 #: bluebottle/time_based/templates/mails/messages/teams/user_teammember_withdrew.html:4
 #, python-format, python-brace-format

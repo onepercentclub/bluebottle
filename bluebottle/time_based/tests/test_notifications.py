@@ -26,14 +26,14 @@ from bluebottle.time_based.messages import (
 from bluebottle.time_based.messages.activity_manager import PastActivityRegisteredNotification
 from bluebottle.time_based.messages.participants import RegisteredActivityParticipantAddedNotification
 from bluebottle.time_based.messages.registrations import ManagerRegistrationCreatedNotification, \
-    ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification
-from bluebottle.time_based.messages.teams import UserTeamMemberScheduledNotification
+    ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification, \
+    ManagerTeamRegistrationCreatedNotification, ManagerTeamRegistrationCreatedReviewNotification
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
-    RegisteredDateParticipantFactory, InterestFactory,
-    ScheduleActivityFactory, TeamFactory, TeamMemberFactory,
+    RegisteredDateParticipantFactory, InterestFactory, ScheduleActivityFactory,
+    TeamScheduleRegistrationFactory, TeamFactory
 )
 
 
@@ -680,6 +680,67 @@ class InterestRegisteredNotificationTestCase(NotificationTestCase):
             "You'll need to apply and wait to be approved before you can participate."
         )
         self.assertBodyNotContains('first-come, first-served')
+
+
+class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
+
+    def setUp(self):
+        self.captain = BlueBottleUserFactory.create(
+            first_name='Frans',
+            last_name='Beckenbauer',
+            email='frans@example.com',
+        )
+
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity=True,
+            review=False,
+        )
+
+        self.obj = TeamScheduleRegistrationFactory.create(
+            activity=self.activity,
+            user=self.captain,
+        )
+        TeamFactory.create(
+            registration=self.obj,
+            activity=self.activity,
+            user=self.captain,
+        )
+
+    def test_manager_team_registration_created(self):
+        self.message_class = ManagerTeamRegistrationCreatedNotification
+        self.create()
+        self.assertRecipients([self.activity.owner])
+        self.assertSubject('You have a new team for your activity "Save the world!" 🎉')
+        self.assertBodyContains('Frans Beckenbauer has registered their team for your activity "Save the world!"!')
+        self.assertBodyContains(
+            'Contact the team captain Frans Beckenbauer to discuss a specific date, time and location'
+        )
+        self.assertBodyNotContains('review the application')
+        self.assertBodyContains('Team captain contact details:')
+        self.assertHtmlBodyContains('mailto:frans@example.com')
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View this activity')
+
+    def test_manager_team_registration_created_review(self):
+        self.activity.review = True
+        self.activity.save()
+
+        self.message_class = ManagerTeamRegistrationCreatedReviewNotification
+        self.create()
+        self.assertRecipients([self.activity.owner])
+        self.assertSubject('A new team has applied to your activity "Save the world!" 🎉')
+        self.assertBodyContains('Frans Beckenbauer has registered their team for your activity "Save the world!"!')
+        self.assertBodyContains(
+            'Go to your activity to review the application and accept or reject them.'
+        )
+        self.assertBodyContains(
+            'If accepted then contact the team captain Frans Beckenbauer to discuss a specific date'
+        )
+        self.assertBodyContains('Team captain contact details:')
+        self.assertHtmlBodyContains('mailto:frans@example.com')
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View this activity')
 
 
 class TeamParticipantRemovedNotificationTestCase(NotificationTestCase):

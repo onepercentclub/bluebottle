@@ -28,13 +28,17 @@ from bluebottle.time_based.effects import RelatedPreparationTimeContributionEffe
 from bluebottle.time_based.effects.contributions import (
     RescheduleActivityDurationsEffect, RescheduleRelatedTimeContributionsEffect,
 )
-from bluebottle.time_based.effects.slots import ReopenRegistrationClosedSlotsEffect
+from bluebottle.time_based.effects.slots import CancelUpcomingSlotsEffect, ReopenRegistrationClosedSlotsEffect
 from bluebottle.time_based.messages.activity_manager import (
     PastActivityRegisteredNotification,
     PastActivityApprovedNotification,
     PastActivitySubmittedNotification
 )
 from bluebottle.time_based.messages.messages import SpotOpenedNotification
+from bluebottle.time_based.messages.thank_you import (
+    PeriodicActivityThankYouNotification,
+    RegistrationActivityThankYouNotification,
+)
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
 from bluebottle.time_based.models import (
     DateActivity,
@@ -409,6 +413,11 @@ class DateActivityTriggers(TimeBasedTriggers):
                     'accepted_participants',
                     ParticipantStateMachine.cancel
                 ),
+                RelatedTransitionEffect(
+                    'pending_participants',
+                    ParticipantStateMachine.cancel
+                ),
+                CancelUpcomingSlotsEffect,
 
                 ActiveTimeContributionsTransitionEffect(TimeContributionStateMachine.fail),
                 CancelEffect
@@ -634,6 +643,18 @@ class DeadlineActivityTriggers(RegistrationActivityTriggers):
                 CreateEffect
             ]
         ),
+        TransitionTrigger(
+            RegistrationActivityStateMachine.succeed,
+            effects=[
+                NotificationEffect(RegistrationActivityThankYouNotification),
+            ]
+        ),
+        TransitionTrigger(
+            RegistrationActivityStateMachine.succeed_manually,
+            effects=[
+                NotificationEffect(RegistrationActivityThankYouNotification),
+            ]
+        ),
     ]
 
 
@@ -713,7 +734,19 @@ class PeriodicActivityTriggers(RegistrationActivityTriggers):
             effects=[
                 UpdateEventEffect,
             ]
-        )
+        ),
+        TransitionTrigger(
+            PeriodicActivityStateMachine.succeed,
+            effects=[
+                NotificationEffect(PeriodicActivityThankYouNotification),
+            ]
+        ),
+        TransitionTrigger(
+            PeriodicActivityStateMachine.succeed_manually,
+            effects=[
+                NotificationEffect(PeriodicActivityThankYouNotification),
+            ]
+        ),
     ]
 
 

@@ -80,6 +80,7 @@ class LookerSSOEmbed(object):
 
         subregions = list(self.user.subregion_manager.values_list('id', flat=True))
         subregions = ";".join(map(str, subregions))
+        display_user_names = self.user.is_superuser or not member_settings.hide_names_in_reporting
 
         params = OrderedDict([
             ('nonce', self.nonce.decode()),
@@ -99,6 +100,7 @@ class LookerSSOEmbed(object):
                 'user_base': analytics_settings.user_base,
                 'language': get_default_language(),
                 'region_manager': subregions,
+                'display_user_names': display_user_names,
             }),
             ('force_logout_login', True),
         ])

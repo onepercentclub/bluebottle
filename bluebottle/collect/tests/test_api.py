@@ -49,6 +49,10 @@ class CollectActivityListViewAPITestCase(APITestCase):
         settings.activity_types.append('collect')
         settings.save()
 
+    def test_get_not_allowed(self):
+        self.perform_get()
+        self.assertStatus(status.HTTP_405_METHOD_NOT_ALLOWED)
+
     def test_create_complete(self):
         self.perform_create(user=self.user)
         self.assertStatus(status.HTTP_201_CREATED)

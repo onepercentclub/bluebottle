@@ -854,6 +854,10 @@ class FundingTestCase(BluebottleTestCase):
             }
         }
 
+    def test_get_not_allowed(self):
+        response = self.client.get(self.create_url)
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
     def test_create(self):
         response = self.client.post(self.create_url, json.dumps(self.data), user=self.user)
         data = response.json()

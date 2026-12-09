@@ -737,6 +737,13 @@ class ScheduleActivity(RegistrationActivity):
         null=True, blank=True, on_delete=models.SET_NULL
     )
 
+    team_participant_limit = models.PositiveIntegerField(
+        _('participant limit per team'),
+        help_text=_('Number of participants that can join each team. Leave empty for no limit.'),
+        null=True,
+        blank=True,
+    )
+
     @property
     def accepted_participants(self):
         if self.pk:
@@ -1651,6 +1658,11 @@ class Team(TriggerMixin, models.Model):
     @property
     def owner(self):
         return self.user
+
+    @property
+    def participant_limit(self):
+        if self.activity:
+            return getattr(self.activity.get_real_instance(), 'team_participant_limit', None)
 
     class Meta:
         verbose_name = _("Team")

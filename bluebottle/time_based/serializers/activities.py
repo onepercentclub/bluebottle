@@ -453,6 +453,7 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
             "location",
             "location_hint",
             "team_activity",
+            "team_participant_limit",
             "teams",
             "my_interest",
             "interests",

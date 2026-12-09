@@ -2547,6 +2547,54 @@ class SyncDateActivityTestCase(SyncTestCase, BluebottleTestCase):
             [message for message in mail.outbox if message.subject == slot_subject]
         )
 
+    def test_rejoin_with_review(self):
+        self.test_adopt()
+        self.model.review = True
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.review = True
+            self.adopted.save()
+            self.join()
+
+        self.synced_participant = self.participant_factory._meta.model.objects.get()
+        self.assertEqual(self.synced_participant.status, 'new')
+
+        with LocalTenant(self.consumer):
+            self.participant.states.withdraw(save=True)
+
+        self.synced_participant.refresh_from_db()
+        self.assertEqual(self.synced_participant.status, 'withdrawn')
+
+        with LocalTenant(self.consumer):
+            self.participant.states.reapply(save=True)
+            self.assertStatus(self.participant, 'new')
+
+        self.synced_participant.refresh_from_db()
+        self.assertEqual(self.synced_participant.status, 'new')
+        self.assertEqual(self.synced_participant.registration.status, 'new')
+
+        self.synced_participant.registration.states.accept(save=True)
+        with LocalTenant(self.consumer):
+            self.participant.refresh_from_db()
+            self.participant.registration.refresh_from_db()
+            self.assertStatus(self.participant, 'accepted')
+            self.assertStatus(self.participant.registration, 'accepted')
+
+    def test_rejoin_after_remove_consumer(self):
+        self.test_remove_consumer()
+
+        with LocalTenant(self.consumer):
+            self.assertIn(
+                'reapply',
+                [t.field for t in self.participant.states.possible_transitions(user=self.participant.user)]
+            )
+            self.participant.states.reapply(save=True)
+            self.assertStatus(self.participant, 'accepted')
+
+        self.synced_participant.refresh_from_db()
+        self.assertStatus(self.synced_participant, 'accepted')
+
     def test_join_with_slot_location(self):
         location = GeolocationFactory.create(country=self.country)
 

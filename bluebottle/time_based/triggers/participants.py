@@ -1538,6 +1538,10 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
                     DateParticipantStateMachine.accept,
                     conditions=[registration_is_withdrawn, review_disabled]
                 ),
+                TransitionEffect(
+                    DateParticipantStateMachine.accept,
+                    conditions=[registration_is_accepted]
+                ),
                 RelatedTransitionEffect(
                     'registration',
                     RegistrationStateMachine.restore,

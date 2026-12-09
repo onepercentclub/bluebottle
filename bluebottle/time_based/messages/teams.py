@@ -204,6 +204,18 @@ class UserTeamMemberWithdrewNotification(UserTeamMemberNotification):
     template = "messages/teams/user_teammember_withdrew"
 
 
+class UserTeamMemberTeamWithdrewNotification(UserTeamMemberNotification):
+    """
+    The team of the participant withdrew from the activity
+    """
+
+    subject = pgettext(
+        "platform-email", 'Your team has withdrawn from the activity "{title}"'
+    )
+    template = "messages/teams/user_teammember_team_withdrew"
+    link_to_overview = True
+
+
 class UserTeamMemberScheduledNotification(UserTeamScheduledNotification):
     """
     Your team has been scheduled for activity

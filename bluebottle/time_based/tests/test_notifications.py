@@ -796,7 +796,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamScheduleUserAppliedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have applied to the activity "Save the world!"')
+        self.assertSubject('Your team\'s application for "Save the world!" is being reviewed')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )

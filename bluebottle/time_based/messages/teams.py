@@ -213,6 +213,18 @@ class UserTeamMemberWithdrewNotification(UserTeamMemberNotification):
     template = "messages/teams/user_teammember_withdrew"
 
 
+class UserTeamMemberTeamWithdrewNotification(UserTeamMemberNotification):
+    """
+    The team of the participant withdrew from the activity
+    """
+
+    subject = pgettext(
+        "platform-email", 'Your team has withdrawn from the activity "{title}"'
+    )
+    template = "messages/teams/user_teammember_team_withdrew"
+    link_to_overview = True
+
+
 class UserTeamMemberScheduledNotification(UserTeamScheduledNotification):
     """
     Your team has been scheduled for activity
@@ -227,22 +239,6 @@ class UserTeamMemberScheduledNotification(UserTeamScheduledNotification):
             self.obj.team_members.filter(status='active').exclude(user=self.obj.user)
             if team_member.user
         ]
-
-    context = {
-        "title": "team.activity.title",
-        "name": "team.user.full_name",
-    }
-
-    @property
-    def action_link(self):
-        return self.obj.team.activity.get_absolute_url() + f"?teamId={self.obj.team.pk}"
-
-    action_title = pgettext("platform-email", "View team")
-
-    def get_context(self, recipient):
-        context = super().get_context(recipient)
-        context["slot"] = get_slot_info(self.obj.team.slots.first())
-        return context
 
 
 class UserTeamDetailsChangedNotification(TransitionMessage):

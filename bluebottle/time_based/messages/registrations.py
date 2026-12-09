@@ -68,7 +68,11 @@ class ManagerRegistrationRestartedNotification(ManagerRegistrationNotification):
 class TeamActionLinkMixin:
     @property
     def action_link(self):
-        return self.obj.activity.get_absolute_url() + f"?teamId={self.obj.teams.first().pk}"
+        url = self.obj.activity.get_absolute_url()
+        team = self.obj.teams.first()
+        if team:
+            return url + f"?teamId={team.pk}"
+        return url
 
     action_title = pgettext("platform-email", "View team")
 
@@ -205,7 +209,7 @@ class ScheduleUserJoinedNotification(UserRegistrationNotification):
 
 
 class TeamScheduleUserAppliedNotification(TeamActionLinkMixin, UserRegistrationNotification):
-    subject = pgettext('platform-email', 'You have applied to the activity "{title}"')
+    subject = pgettext('platform-email', 'Your team\'s application for "{title}" is being reviewed')
     template = 'messages/registrations/schedule/team_applied'
 
 

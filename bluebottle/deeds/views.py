@@ -9,7 +9,6 @@ from bluebottle.deeds.serializers import (
     DeedParticipantTransitionSerializer
 )
 from bluebottle.transitions.views import TransitionList
-from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
     OneOf, ResourcePermission, ResourceOwnerPermission
 )
@@ -25,7 +24,7 @@ class DeedListView(JsonApiViewMixin, ListCreateAPIView):
 
     permission_classes = (
         ActivityTypePermission,
-        OneOf(ResourcePermission, ActivityOwnerPermission, IsStaffMember),
+        OneOf(ResourcePermission, ActivityOwnerPermission),
     )
 
 

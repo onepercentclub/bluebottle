@@ -39,7 +39,8 @@ from bluebottle.time_based.messages.teams import (
     CaptainTeamMemberWithdrewNotification, UserTeamMemberJoinedNotification,
     UserTeamMemberRemovedNotification, UserTeamMemberWithdrewNotification,
     UserTeamMemberScheduledNotification, UserTeamDetailsChangedNotification,
-    CaptainTeamDetailsChangedNotification, UserTeamReAddedNotification,
+    CaptainTeamDetailsChangedNotification, UserTeamMemberTeamWithdrewNotification,
+    UserTeamReAddedNotification,
 )
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
@@ -775,8 +776,8 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamJoinedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have registered your team on "Test"')
-        self.assertBodyContains('You have registered your team for')
+        self.assertSubject('You have registered your team to the activity "Save the world!"')
+        self.assertBodyContains('You registered your team to an activity on')
         self.assertBodyNotContains('The activity manager will review your application.')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
@@ -787,7 +788,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = UserTeamRegistrationAcceptedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('Your team has been selected for the activity "Save the world!"')
+        self.assertSubject('Your team has been accepted to the activity "Save the world!"')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
@@ -797,7 +798,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamScheduleUserAppliedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have applied to the activity "Save the world!"')
+        self.assertSubject('Your team\'s application for "Save the world!" is being reviewed')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
@@ -963,6 +964,7 @@ class TeamMemberMessagesNotificationTestCase(TeamNotificationTestCase):
         self.assertActionTitle('View team')
 
     def test_user_team_member_scheduled(self):
+        self.obj = self.team
         self.message_class = UserTeamMemberScheduledNotification
         self.create()
         self.assertRecipients([self.member])
@@ -1064,12 +1066,44 @@ class UserTeamMemberScheduledNotificationTestCase(NotificationTestCase):
         self.assertBodyNotContains('Invite your team members')
 
     def test_action(self):
-        self.assertActionLink(self.activity.get_absolute_url())
-        self.assertActionTitle('View activity')
+        self.assertActionLink(
+            self.activity.get_absolute_url() + '?teamId={}'.format(self.obj.pk)
+        )
+        self.assertActionTitle('View team')
 
     def test_attachment(self):
         attachments = self.message.attachments()
         self.assertEqual(len(attachments), 1)
+
+
+class TeamMemberNotificationTestCase(NotificationTestCase):
+
+    def setUp(self):
+        self.captain = BlueBottleUserFactory.create(
+            first_name='Frans',
+            last_name='Beckenbauer'
+        )
+        self.member = BlueBottleUserFactory.create()
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity='teams',
+        )
+        self.team = TeamFactory.create(activity=self.activity, user=self.captain)
+        self.obj = TeamMemberFactory.create(team=self.team, user=self.member)
+
+    def test_team_withdrew_notification(self):
+        self.message_class = UserTeamMemberTeamWithdrewNotification
+        self.create()
+        self.assertRecipients([self.member])
+        self.assertSubject('Your team has withdrawn from the activity "Save the world!"')
+        self.assertBodyContains(
+            'Frans Beckenbauer has withdrawn your team from the activity "Save the world!".'
+        )
+        self.assertBodyContains('there are more activities out there that need your help')
+        self.assertActionLink(
+            self.activity.get_absolute_url() + f'?teamId={self.team.pk}'
+        )
+        self.assertActionTitle('View team')
 
 
 class TeamInviteNotificationTestCase(NotificationTestCase):
@@ -1107,7 +1141,7 @@ class TeamInviteNotificationTestCase(NotificationTestCase):
         self.message_class = UserTeamRegistrationAcceptedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('Your team has been selected for the activity "Save the world!"')
+        self.assertSubject('Your team has been accepted to the activity "Save the world!"')
         self.assertBodyContains(self.invite_text)
 
     def test_team_scheduled(self):

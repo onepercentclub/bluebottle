@@ -774,8 +774,8 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamJoinedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have registered your team on "Test"')
-        self.assertBodyContains('You have registered your team for')
+        self.assertSubject('You have registered your team to the activity "Save the world!"')
+        self.assertBodyContains('You registered your team to an activity on')
         self.assertBodyNotContains('The activity manager will review your application.')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
@@ -786,7 +786,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = UserTeamRegistrationAcceptedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('Your team has been selected for the activity "Save the world!"')
+        self.assertSubject('Your team has been accepted to the activity "Save the world!"')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
@@ -962,6 +962,7 @@ class TeamMemberMessagesNotificationTestCase(TeamNotificationTestCase):
         self.assertActionTitle('View team')
 
     def test_user_team_member_scheduled(self):
+        self.obj = self.team
         self.message_class = UserTeamMemberScheduledNotification
         self.create()
         self.assertRecipients([self.member])
@@ -1063,8 +1064,10 @@ class UserTeamMemberScheduledNotificationTestCase(NotificationTestCase):
         self.assertBodyNotContains('Invite your team members')
 
     def test_action(self):
-        self.assertActionLink(self.activity.get_absolute_url())
-        self.assertActionTitle('View activity')
+        self.assertActionLink(
+            self.activity.get_absolute_url() + '?teamId={}'.format(self.obj.pk)
+        )
+        self.assertActionTitle('View team')
 
     def test_attachment(self):
         attachments = self.message.attachments()
@@ -1136,7 +1139,7 @@ class TeamInviteNotificationTestCase(NotificationTestCase):
         self.message_class = UserTeamRegistrationAcceptedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('Your team has been selected for the activity "Save the world!"')
+        self.assertSubject('Your team has been accepted to the activity "Save the world!"')
         self.assertBodyContains(self.invite_text)
 
     def test_team_scheduled(self):

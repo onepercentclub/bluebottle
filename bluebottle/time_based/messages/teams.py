@@ -231,22 +231,6 @@ class UserTeamMemberScheduledNotification(UserTeamScheduledNotification):
             if team_member.user
         ]
 
-    context = {
-        "title": "team.activity.title",
-        "name": "team.user.full_name",
-    }
-
-    @property
-    def action_link(self):
-        return self.obj.team.activity.get_absolute_url() + f"?teamId={self.obj.team.pk}"
-
-    action_title = pgettext("platform-email", "View team")
-
-    def get_context(self, recipient):
-        context = super().get_context(recipient)
-        context["slot"] = get_slot_info(self.obj.team.slots.first())
-        return context
-
 
 class UserTeamDetailsChangedNotification(TransitionMessage):
     """

@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils.functional import lazy
 from django.utils.translation import gettext_lazy as _
 from django_quill.fields import QuillField
+from djchoices import ChoiceItem, DjangoChoices
 from future.utils import python_2_unicode_compatible
 from multiselectfield import MultiSelectField
 from parler.models import TranslatedFields
@@ -333,6 +334,17 @@ class ActivityCardLocationChoices(models.TextChoices):
     CITY_COUNTRY = 'city_country', _('City + country')
 
 
+class AllowedOrganizationChoices(DjangoChoices):
+    any = ChoiceItem(
+        'any',
+        label=_("Any organization")
+    )
+    verified_only = ChoiceItem(
+        'verified_only',
+        label=_("Verified organizations only")
+    )
+
+
 class InitiativePlatformSettings(BasePlatformSettings):
     ACTIVITY_TYPES = (
         ("funding", _("Funding")),
@@ -367,7 +379,6 @@ class InitiativePlatformSettings(BasePlatformSettings):
             "Require initiators to specify a partner organisation when creating an initiative."
         ),
     )
-
     vet_organizations = models.BooleanField(
         _('Enable due diligence'),
         default=False,
@@ -375,6 +386,14 @@ class InitiativePlatformSettings(BasePlatformSettings):
             "Allow admins to indicate if due diligence has been completed "
             "when approving a grant application."
         )),
+    )
+    allowed_organizations = models.CharField(
+        _('Allowed organizations'),
+        choices=AllowedOrganizationChoices.choices,
+        default=AllowedOrganizationChoices.any,
+        help_text=_(
+            "What type of organizations can activity managers pick?"
+        ),
     )
 
     contact_activity_manager = models.BooleanField(

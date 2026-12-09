@@ -391,6 +391,7 @@ class InitiativePlatformSettingsAdmin(
                     "enable_reviewing",
                     "contact_method",
                     "vet_organizations",
+                    "allowed_organizations",
                     "enable_impact",
                     "enable_open_initiatives",
                     "enable_participant_exports",

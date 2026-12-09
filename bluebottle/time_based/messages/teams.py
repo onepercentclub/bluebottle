@@ -92,6 +92,12 @@ class UserTeamScheduledNotification(UserTeamNotification):
     )
     template = "messages/teams/user_team_scheduled"
 
+    @property
+    def action_link(self):
+        return self.obj.activity.get_absolute_url() + f"?teamId={self.obj.pk}"
+
+    action_title = pgettext("platform-email", "View team")
+
     def get_slot(self):
         return self.obj.slots.first()
 
@@ -207,15 +213,31 @@ class UserTeamMemberWithdrewNotification(UserTeamMemberNotification):
     template = "messages/teams/user_teammember_withdrew"
 
 
-class UserTeamMemberScheduledNotification(UserTeamNotification):
+class UserTeamMemberScheduledNotification(UserTeamScheduledNotification):
     """
     Your team has been scheduled for activity
     """
 
-    subject = pgettext(
-        "platform-email", 'Your team has been scheduled for the activity "{title}"'
-    )
     template = "messages/teams/user_teammember_scheduled"
+
+    def get_recipients(self):
+        """team members"""
+        return [
+            team_member.user for team_member in
+            self.obj.team_members.filter(status='active').exclude(user=self.obj.user)
+            if team_member.user
+        ]
+
+    context = {
+        "title": "team.activity.title",
+        "name": "team.user.full_name",
+    }
+
+    @property
+    def action_link(self):
+        return self.obj.team.activity.get_absolute_url() + f"?teamId={self.obj.team.pk}"
+
+    action_title = pgettext("platform-email", "View team")
 
     def get_context(self, recipient):
         context = super().get_context(recipient)

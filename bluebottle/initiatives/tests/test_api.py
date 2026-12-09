@@ -227,6 +227,31 @@ class InitiativeListAPITestCase(InitiativeAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.json()['data']), 2)
 
+    def test_list_closed_anonymous(self):
+        InitiativeFactory.create(owner=self.owner, is_open=True)
+        MemberPlatformSettings.objects.update(closed=True)
+        anonymous = Group.objects.get(name='Anonymous')
+        anonymous.permissions.remove(
+            Permission.objects.get(codename='api_read_initiative')
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_closed_user(self):
+        InitiativeFactory.create(owner=self.owner, is_open=True)
+        MemberPlatformSettings.objects.update(closed=True)
+        anonymous = Group.objects.get(name='Anonymous')
+        anonymous.permissions.remove(
+            Permission.objects.get(codename='api_read_initiative')
+        )
+
+        response = self.client.get(self.url, user=self.visitor)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.json()['data']), 1)
+
 
 class InitiativeDetailAPITestCase(InitiativeAPITestCase):
     def setUp(self):

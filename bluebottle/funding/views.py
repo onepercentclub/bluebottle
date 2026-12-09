@@ -32,7 +32,7 @@ from bluebottle.utils.admin import prep_field
 from bluebottle.utils.filters import SearchFilterBackend
 from bluebottle.utils.permissions import IsOwner, OneOf, ResourcePermission, IsActivityManager
 from bluebottle.utils.views import (
-    ListAPIView, ListCreateAPIView, RetrieveUpdateAPIView, JsonApiViewMixin,
+    ListAPIView, RetrieveUpdateAPIView, JsonApiViewMixin,
     CreateAPIView, RetrieveUpdateDestroyAPIView, PrivateFileView
 )
 from bluebottle.utils.xlsx import generate_xlsx_response
@@ -98,7 +98,7 @@ class BudgetLineDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateDestro
     permission_classes = [IsAuthenticatedOrReadOnly]
 
 
-class FundingList(JsonApiViewMixin, AutoPrefetchMixin, ListCreateAPIView):
+class FundingList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     queryset = Funding.objects.all()
     serializer_class = FundingSerializer
 

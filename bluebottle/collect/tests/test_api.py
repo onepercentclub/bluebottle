@@ -469,6 +469,20 @@ class CollectActivityContributorListViewAPITestCase(APITestCase):
         self.perform_create()
         self.assertStatus(status.HTTP_401_UNAUTHORIZED)
 
+    def test_list_closed_anonymous(self):
+        self.factory.create(**self.defaults)
+        MemberPlatformSettings.objects.update(closed=True)
+
+        self.perform_get()
+        self.assertStatus(status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_closed_user(self):
+        self.factory.create(**self.defaults)
+        MemberPlatformSettings.objects.update(closed=True)
+
+        self.perform_get(user=self.user)
+        self.assertStatus(status.HTTP_200_OK)
+
 
 class CollectActivityContributorTranistionListViewAPITestCase(APITestCase):
     def setUp(self):

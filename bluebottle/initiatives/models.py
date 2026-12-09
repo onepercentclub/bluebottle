@@ -239,9 +239,9 @@ class Initiative(TriggerMixin, ValidatedModelMixin, models.Model):
     def save(self, **kwargs):
         if self.slug in ["", "new"]:
             if self.title and slugify(self.title):
-                self.slug = slugify(self.title)
+                max_length = self._meta.get_field("slug").max_length
+                self.slug = slugify(self.title)[:max_length].rstrip("-")
                 if not self.slug:
-                    # If someone uses only special chars as title then construct a slug
                     self.slug = "in-{}".format(
                         self.__class__.objects.all().aggregate(Max("id"))["id__max"]
                         or 0 + 1
@@ -280,9 +280,9 @@ SEARCH_FILTERS = {
     "country": (_("Country"), _("Select country")),
     "date": (_("Date"), _('Select a date')),
     "distance": (_("Distance"), _("Select distance")),
-    "is_online": (_("Online / In-person"), _("Make a choice")),
+    "is_online": (_("Where"), _("Make a choice")),
     "skill": (_("Skill"), _("Select a skill")),
-    "team_activity": (_("Individual / Team"), _("Make a choice")),
+    "team_activity": (_("Sign up"), _("Make a choice")),
     "theme": (_("Theme"), _("Select a theme")),
     "category": (_("Category"), _("Select a category")),
     "office": (_("Work location"), _("Select work location")),

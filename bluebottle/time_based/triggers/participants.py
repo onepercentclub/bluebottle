@@ -1,4 +1,4 @@
-from django.utils.timezone import now
+from datetime import date
 
 from bluebottle.activities.messages.participant import InactiveParticipantAddedNotification
 from bluebottle.activities.states import ContributionStateMachine
@@ -41,6 +41,10 @@ from bluebottle.time_based.messages.participants import (
     UserDateParticipantWithdrewNotification,
 )
 from bluebottle.time_based.messages.registrations import UserReminderNotification
+from bluebottle.time_based.messages.thank_you import (
+    DateParticipantThankYouNotification,
+    ScheduleParticipantThankYouNotification,
+)
 from bluebottle.time_based.models import (
     DeadlineParticipant,
     PeriodicParticipant, ScheduleParticipant, TeamScheduleParticipant, DateParticipant, RegisteredDateParticipant,
@@ -58,7 +62,9 @@ from bluebottle.time_based.states import (
     RegisteredDateParticipantStateMachine, RegisteredDateActivityStateMachine, DateStateMachine,
     RegistrationStateMachine
 )
+from bluebottle.time_based.triggers.registrations import is_manager
 from bluebottle.time_based.triggers.triggers import spots_taken_after_release
+from django.utils.timezone import now
 
 
 def activity_is_expired(effect):
@@ -248,7 +254,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
     def activity_has_started(effect):
         """ Activity has started """
         if effect.instance.activity.start:
-            return effect.instance.activity.start < now().date()
+            return effect.instance.activity.start <= date.today()
         return True
 
     def is_not_self(self):
@@ -279,10 +285,14 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
             DeadlineParticipantStateMachine.accept,
             effects=[
                 FollowActivityEffect,
-                TransitionEffect(DeadlineParticipantStateMachine.succeed),
+                TransitionEffect(
+                    DeadlineParticipantStateMachine.succeed,
+                    conditions=[activity_has_started],
+                ),
                 RelatedTransitionEffect(
                     "contributions",
                     ContributionStateMachine.succeed,
+                    conditions=[activity_has_started],
                 ),
                 RelatedTransitionEffect(
                     'activity',
@@ -723,6 +733,7 @@ class ScheduleParticipantTriggers(RegistrationParticipantTriggers):
         TransitionTrigger(
             ScheduleParticipantStateMachine.succeed,
             effects=[
+                NotificationEffect(ScheduleParticipantThankYouNotification),
                 RelatedTransitionEffect(
                     "activity",
                     ScheduleActivityStateMachine.lock,
@@ -970,6 +981,10 @@ class TeamScheduleParticipantTriggers(ContributorTriggers):
         """Team is accepted"""
         return effect.instance.team_member and effect.instance.team_member.team.status != "new"
 
+    def slot_is_finished(effect):
+        """Slot is finished"""
+        return effect.instance.slot and effect.instance.slot.status == "finished"
+
     triggers = ContributorTriggers.triggers + [
         TransitionTrigger(
             TeamScheduleParticipantStateMachine.initiate,
@@ -1013,6 +1028,21 @@ class TeamScheduleParticipantTriggers(ContributorTriggers):
             ],
         ),
         TransitionTrigger(
+            TeamScheduleParticipantStateMachine.accept,
+            effects=[
+                RelatedTransitionEffect(
+                    "contributions",
+                    ContributionStateMachine.reset,
+                ),
+                TransitionEffect(
+                    TeamScheduleParticipantStateMachine.schedule, conditions=[has_slot]
+                ),
+                TransitionEffect(
+                    TeamScheduleParticipantStateMachine.succeed, conditions=[slot_is_finished]
+                ),
+            ],
+        ),
+        TransitionTrigger(
             TeamScheduleParticipantStateMachine.succeed,
             effects=[
                 RelatedTransitionEffect(
@@ -1028,6 +1058,15 @@ class TeamScheduleParticipantTriggers(ContributorTriggers):
         ),
         TransitionTrigger(
             TeamScheduleParticipantStateMachine.reset,
+            effects=[
+                RelatedTransitionEffect(
+                    "contributions",
+                    ContributionStateMachine.reset,
+                ),
+            ],
+        ),
+        TransitionTrigger(
+            TeamScheduleParticipantStateMachine.schedule,
             effects=[
                 RelatedTransitionEffect(
                     "contributions",
@@ -1147,6 +1186,12 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         if effect.instance.slot:
             return effect.instance.slot.status == 'finished'
 
+    def participant_slot_is_not_finished(effect):
+        """
+        Slot has not ended yet
+        """
+        return effect.instance.slot and effect.instance.slot.status != 'finished'
+
     def applicant_is_accepted(effect):
         return effect.instance.registration and effect.instance.registration.status == 'accepted'
 
@@ -1216,6 +1261,16 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         """Review not needed"""
         return not effect.instance.activity.review
 
+    def joins_without_review(effect):
+        """Review not needed or registration already accepted"""
+        return (
+            not effect.instance.activity.review
+            or (
+                effect.instance.registration is not None
+                and effect.instance.registration.status == "accepted"
+            )
+        )
+
     def slot_is_in_future(effect):
         """Check if the slot is in the future."""
         return effect.instance.slot.start > now()
@@ -1242,6 +1297,16 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
             effects=[
                 DeleteInterestEffect,
                 CreateDateRegistrationEffect,
+                RelatedTransitionEffect(
+                    'registration',
+                    RegistrationStateMachine.restore,
+                    conditions=[is_participant],
+                ),
+                RelatedTransitionEffect(
+                    'registration',
+                    RegistrationStateMachine.add,
+                    conditions=[is_manager],
+                ),
                 CreateSlotTimeContributionEffect,
                 TransitionEffect(
                     DateParticipantStateMachine.add,
@@ -1273,7 +1338,7 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
                 NotificationEffect(
                     ParticipantSlotParticipantRegisteredNotification,
                     conditions=[
-                        review_disabled,
+                        joins_without_review,
                         is_participant
                     ]
                 ),
@@ -1301,6 +1366,10 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         TransitionTrigger(
             DateParticipantStateMachine.accept,
             effects=[
+                RelatedTransitionEffect(
+                    'slot_contributions',
+                    TimeContributionStateMachine.reset,
+                ),
                 TransitionEffect(
                     RegistrationParticipantStateMachine.succeed,
                     conditions=[participant_slot_is_finished]
@@ -1310,6 +1379,11 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
                     'registration',
                     RegistrationStateMachine.restore,
                     conditions=[registration_is_withdrawn]
+                ),
+                RelatedTransitionEffect(
+                    'contributions',
+                    TimeContributionStateMachine.reset,
+                    conditions=[participant_slot_is_not_finished]
                 ),
                 CheckPreparationTimeContributionEffect,
                 RelatedTransitionEffect(
@@ -1338,6 +1412,7 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         TransitionTrigger(
             DateParticipantStateMachine.succeed,
             effects=[
+                NotificationEffect(DateParticipantThankYouNotification),
                 RelatedTransitionEffect(
                     'activity',
                     DateStateMachine.succeed,

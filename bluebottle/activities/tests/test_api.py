@@ -1,5 +1,6 @@
 import datetime
 import json
+import logging
 import re
 from builtins import str
 from datetime import timedelta
@@ -13,12 +14,18 @@ from django.test import tag
 from django.test.utils import override_settings
 from django.urls import reverse
 from django.utils.timezone import now
+from django_elasticsearch_dsl.registries import registry
 from django_elasticsearch_dsl.test import ESTestCase
 from pytz import UTC
 from rest_framework import status
 
 from bluebottle.activities.models import Activity, ActivityMessage
-from bluebottle.activity_links.tests.factories import LinkedDeedFactory, LinkedFundingFactory
+from bluebottle.activities.models import Contributor
+from bluebottle.activity_links.tests.factories import (
+    LinkedDateActivityFactory, LinkedDateSlotFactory, LinkedDeadlineActivityFactory,
+    LinkedDeedFactory, LinkedFundingFactory,
+    LinkedCollectCampaignFactory, LinkedScheduleActivityFactory, LinkedPeriodicActivityFactory
+)
 from bluebottle.collect.tests.factories import (
     CollectActivityFactory,
     CollectContributorFactory,
@@ -43,8 +50,10 @@ from bluebottle.test.factory_models.geo import (
     LocationFactory,
     PlaceFactory,
 )
+from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
+from bluebottle.time_based.models import Registration
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateActivitySlotFactory,
@@ -53,6 +62,13 @@ from bluebottle.time_based.tests.factories import (
     DeadlineParticipantFactory,
     SkillFactory,
     DateRegistrationFactory,
+    DeadlineRegistrationFactory,
+    InterestFactory,
+    PeriodicActivityFactory,
+    PeriodicRegistrationFactory,
+    ScheduleActivityFactory,
+    ScheduleRegistrationFactory,
+    TeamFactory,
 )
 
 
@@ -147,10 +163,93 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertEqual(attributes['team-activity'], activity.team_activity)
         self.assertEqual(attributes['is-online'], True)
         self.assertEqual(attributes['is-full'], None)
+        self.assertEqual(attributes['review'], None)
+        self.assertEqual(attributes['slots'], None)
         self.assertEqual(
             attributes['theme'],
             activity.theme.name
         )
+
+    def test_preview_contributor_and_registration_stats(self):
+        activity = DeadlineActivityFactory.create(status='open', review=True)
+        participants = DeadlineParticipantFactory.create_batch(3, activity=activity)
+        Contributor.objects.filter(pk__in=[p.pk for p in participants[:2]]).update(status='succeeded')
+        Contributor.objects.filter(pk=participants[2].pk).update(status='withdrawn')
+        registrations = Registration.objects.filter(activity=activity)
+        registrations.update(status='rejected')
+        Registration.objects.filter(pk=registrations.first().pk).update(status='new')
+        registry.update(Activity.objects.get(pk=activity.pk))
+
+        response = self.client.get(self.url, user=self.owner, HTTP_ACCEPT_LANGUAGE='en')
+        attributes = response.json()['data'][0]['attributes']
+
+        self.assertEqual(attributes['contributor-count'], 2)
+        self.assertEqual(
+            attributes['contributor-stats'],
+            {'accepted': 0, 'scheduled': 0, 'succeeded': 2, 'interested': 0}
+        )
+        self.assertEqual(attributes['registration-stats'], {'pending': 1, 'accepted': 0})
+        self.assertEqual(attributes['review'], True)
+
+    def preview_attributes(self, activity):
+        response = self.client.get(self.url, user=self.owner, HTTP_ACCEPT_LANGUAGE='en')
+        for data in response.json()['data']:
+            if data['id'] == str(activity.pk):
+                return data['attributes']
+
+    def assert_registration_updates_index(self, activity, registration_factory):
+        registration = registration_factory.create(activity=activity)
+        attributes = self.preview_attributes(activity)
+        self.assertEqual(attributes['registration-stats'], {'pending': 1, 'accepted': 0})
+
+        registration.states.accept(save=True)
+        attributes = self.preview_attributes(activity)
+        self.assertEqual(attributes['registration-stats'], {'pending': 0, 'accepted': 1})
+        self.assertEqual(attributes['contributor-count'], 1)
+
+    def test_deadline_registration_updates_index(self):
+        activity = DeadlineActivityFactory.create(status='open', review=True)
+        self.assert_registration_updates_index(activity, DeadlineRegistrationFactory)
+
+    def test_periodic_registration_updates_index(self):
+        activity = PeriodicActivityFactory.create(status='open', review=True)
+        self.assert_registration_updates_index(activity, PeriodicRegistrationFactory)
+
+    def test_schedule_registration_updates_index(self):
+        activity = ScheduleActivityFactory.create(status='open', review=True)
+        self.assert_registration_updates_index(activity, ScheduleRegistrationFactory)
+
+    def test_participant_status_change_updates_index(self):
+        activity = DeedFactory.create(status='open')
+        participant = DeedParticipantFactory.create(activity=activity)
+        self.assertEqual(self.preview_attributes(activity)['contributor-stats']['accepted'], 1)
+
+        participant.states.withdraw(save=True)
+        self.assertEqual(self.preview_attributes(activity)['contributor-stats']['accepted'], 0)
+
+    def test_interest_updates_index(self):
+        activity = DeadlineActivityFactory.create(status='full')
+        interest = InterestFactory.create(activity=activity)
+        self.assertEqual(self.preview_attributes(activity)['contributor-stats']['interested'], 1)
+
+        interest.delete()
+        self.assertEqual(self.preview_attributes(activity)['contributor-stats']['interested'], 0)
+
+    def test_team_updates_index(self):
+        activity = ScheduleActivityFactory.create(status='open', team_activity='teams')
+        TeamFactory.create(activity=activity)
+        self.assertEqual(
+            self.preview_attributes(activity)['team-stats'],
+            {'accepted': 1, 'scheduled': 0, 'succeeded': 0}
+        )
+
+    def test_slot_interest_updates_index(self):
+        activity = DateActivityFactory.create(status='open')
+        interest = InterestFactory.create(activity=activity, slot=activity.slots.first())
+        self.assertEqual(self.preview_attributes(activity)['contributor-stats']['interested'], 1)
+
+        interest.delete()
+        self.assertEqual(self.preview_attributes(activity)['contributor-stats']['interested'], 0)
 
     def test_date_preview(self):
         activity = DateActivityFactory.create(status='open')
@@ -173,6 +272,9 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             activity.expertise.name
         )
         self.assertEqual(attributes['slot-count'], 1)
+        self.assertEqual(
+            attributes['slots'], {'upcoming': 1, 'succeeded': 0}
+        )
         self.assertEqual(dateutil.parser.parse(attributes['start']), activity.slots.first().start)
         self.assertEqual(dateutil.parser.parse(attributes['end']), activity.slots.first().end)
         self.assertEqual(attributes['has-multiple-locations'], False)
@@ -321,9 +423,12 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
 
     def test_date_preview_multiple_slots_succeeded(self):
         activity = DateActivityFactory.create(slots=[])
-        first = DateActivitySlotFactory.create(activity=activity, start=now() - timedelta(days=21))
-        DateActivitySlotFactory.create(activity=activity, start=now() - timedelta(days=14))
-        last = DateActivitySlotFactory.create(activity=activity, start=now() - timedelta(days=7))
+        nl = GeolocationFactory.create(country=CountryFactory.create(alpha2_code='NL', name='Netherlands'))
+        bg = GeolocationFactory.create(country=CountryFactory.create(alpha2_code='BG', name='Bulgaria'))
+        de = GeolocationFactory.create(country=CountryFactory.create(alpha2_code='DE', name='Germany'))
+        first = DateActivitySlotFactory.create(activity=activity, start=now() - timedelta(days=21), location=nl)
+        DateActivitySlotFactory.create(activity=activity, start=now() - timedelta(days=14), location=bg)
+        last = DateActivitySlotFactory.create(activity=activity, start=now() - timedelta(days=7), location=de)
 
         activity.status = 'succeeded'
         activity.save()
@@ -857,6 +962,84 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertEqual(data[3]['id'], str(activity_lyutidol.id))
         self.assertEqual(len(data), 4)
 
+    def distance_sort_response(self, place_id=None):
+        url = '{}?sort=distance'.format(self.url)
+        if place_id is not None:
+            url = '{}&place={}'.format(url, place_id)
+        return self.client.get(url, HTTP_ACCEPT_LANGUAGE='en')
+
+    def enable_distance_sort_logging(self):
+        logging.disable(logging.NOTSET)
+        self.addCleanup(logging.disable, logging.CRITICAL)
+
+    def activities_in_date_order(self):
+        older = DeadlineActivityFactory(
+            status='open',
+            deadline=now().date() - timedelta(days=10),
+        )
+        newer = DeadlineActivityFactory(
+            status='open',
+            deadline=now().date() - timedelta(days=2),
+        )
+        online = DeadlineActivityFactory(
+            status='open',
+            is_online=True,
+            deadline=now().date() - timedelta(days=30),
+        )
+        return [str(online.pk), str(newer.pk), str(older.pk)]
+
+    def assert_unresolved_distance_sort(self, response, place_label):
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item['id'] for item in json.loads(response.content)['data']],
+            self.expected_distance_fallback_order,
+        )
+        self.assertIn(
+            "place {} is missing or has no position".format(place_label),
+            self.distance_sort_logs.output[0],
+        )
+
+    def test_sort_distance_with_unknown_place(self):
+        self.expected_distance_fallback_order = self.activities_in_date_order()
+        self.enable_distance_sort_logging()
+
+        with self.assertLogs('bluebottle.activities.filters', level='WARNING') as logs:
+            response = self.distance_sort_response(999999)
+
+        self.distance_sort_logs = logs
+        self.assert_unresolved_distance_sort(response, "'999999'")
+
+    def test_sort_distance_with_a_non_numeric_place(self):
+        self.expected_distance_fallback_order = self.activities_in_date_order()
+        self.enable_distance_sort_logging()
+
+        with self.assertLogs('bluebottle.activities.filters', level='WARNING') as logs:
+            response = self.distance_sort_response('abc')
+
+        self.distance_sort_logs = logs
+        self.assert_unresolved_distance_sort(response, "'abc'")
+
+    def test_sort_distance_without_a_place(self):
+        self.expected_distance_fallback_order = self.activities_in_date_order()
+        self.enable_distance_sort_logging()
+
+        with self.assertLogs('bluebottle.activities.filters', level='WARNING') as logs:
+            response = self.distance_sort_response()
+
+        self.distance_sort_logs = logs
+        self.assert_unresolved_distance_sort(response, 'None')
+
+    def test_sort_distance_with_a_place_without_a_position(self):
+        self.expected_distance_fallback_order = self.activities_in_date_order()
+        place = PlaceFactory.create(position=None)
+        self.enable_distance_sort_logging()
+
+        with self.assertLogs('bluebottle.activities.filters', level='WARNING') as logs:
+            response = self.distance_sort_response(place.pk)
+
+        self.distance_sort_logs = logs
+        self.assert_unresolved_distance_sort(response, "'{}'".format(place.pk))
+
     def test_sort_date(self):
         today = now().date()
         activities = [
@@ -922,28 +1105,57 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertFound(open + [closed[0]])
 
     def test_filter_type(self):
+        # Keep each type within the search page size (8)
         matching = (
-            DateActivityFactory.create_batch(3, status='open') +
-            DeadlineActivityFactory.create_batch(2, status='open')
+            DateActivityFactory.create_batch(2, status='open') +
+            DeadlineActivityFactory.create_batch(1, status='open')
         )
+        linked_matching = [
+            LinkedDateActivityFactory.create(),
+            LinkedDeadlineActivityFactory.create(),
+            LinkedScheduleActivityFactory.create(),
+            LinkedPeriodicActivityFactory.create(),
+        ]
         funding = FundingFactory.create_batch(1, status='open')
         deed = DeedFactory.create_batch(3, status='open')
         collect = CollectActivityFactory.create_batch(4, status='open')
+        linked_funding = [LinkedFundingFactory.create()]
+        linked_deed = LinkedDeedFactory.create_batch(2)
+        linked_collect = [LinkedCollectCampaignFactory.create()]
+
+        def assert_found(local, linked):
+            # Linked activities use ES document id "linked_{pk}" in the API response
+            self.assertEqual(
+                self.data['meta']['pagination']['count'], len(local) + len(linked)
+            )
+            self.assertEqual(
+                {item['id'] for item in self.data['data']},
+                {str(activity.pk) for activity in local} |
+                {f'linked_{activity.pk}' for activity in linked}
+            )
 
         self.search({'activity-type': 'time'})
 
         self.assertFacets(
             'activity-type',
             {
-                'time': (None, len(matching)),
-                'funding': (None, len(funding)),
-                'collect': (None, len(collect)),
-                'deed': (None, len(deed)),
-
+                'time': (None, len(matching) + len(linked_matching)),
+                'funding': (None, len(funding) + len(linked_funding)),
+                'collect': (None, len(collect) + len(linked_collect)),
+                'deed': (None, len(deed) + len(linked_deed)),
             }
         )
 
-        self.assertFound(matching)
+        assert_found(matching, linked_matching)
+
+        self.search({'activity-type': 'funding'})
+        assert_found(funding, linked_funding)
+
+        self.search({'activity-type': 'deed'})
+        assert_found(deed, linked_deed)
+
+        self.search({'activity-type': 'collect'})
+        assert_found(collect, linked_collect)
 
     def test_filter_local(self):
         remote = (
@@ -1033,6 +1245,39 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             }
         )
         self.assertFound(matching)
+
+    def test_filter_organization(self):
+        matching_organization, other_organization = OrganizationFactory.create_batch(2)
+
+        matching = DeedFactory.create_batch(
+            3, status="open", organization=matching_organization
+        )
+        other = DeedFactory.create_batch(
+            2, status="open", organization=other_organization
+        )
+        DeedFactory.create_batch(2, status="open", organization=None)
+
+        self.search({
+            'organization': matching_organization.pk,
+        })
+
+        self.assertFacets(
+            'organization',
+            {
+                f'{matching_organization.pk}': (matching_organization.name, len(matching)),
+                f'{other_organization.pk}': (other_organization.name, len(other)),
+            }
+        )
+        self.assertFound(matching)
+
+    def test_filter_organization_unknown(self):
+        DeedFactory.create_batch(2, status="open")
+
+        self.search({
+            'organization': 999999,
+        })
+
+        self.assertFound([])
 
     def test_filter_theme(self):
         settings = InitiativePlatformSettings.objects.create()
@@ -1557,12 +1802,9 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         settings = InitiativePlatformSettings.objects.create()
         ActivitySearchFilter.objects.create(settings=settings, type="country")
 
-        matching_country = CountryFactory.create()
-        other_country = CountryFactory.create()
+        matching_country = CountryFactory.create(alpha2_code='nl', name='Netherlands')
+        other_country = CountryFactory.create(alpha2_code='de', name='Germany')
 
-        # CountryFactory get-or-creates on alpha2_code, and both InitiativeFactory
-        # and DeadlineActivityFactory create extra locations by default. Those
-        # random countries can collide with matching_country and inflate facets.
         matching = [
             DeadlineActivityFactory.create(
                 initiative=None,
@@ -1662,6 +1904,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             2,
             status='open',
             initiative=None,
+            slots=[],
         )
         for activity in matching:
             DateActivitySlotFactory.create_batch(
@@ -1674,6 +1917,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             3,
             status='open',
             initiative=None,
+            slots=[],
         )
         for activity in other:
             DateActivitySlotFactory.create_batch(
@@ -2241,19 +2485,39 @@ class ActivityLocationAPITestCase(APITestCase):
             location_id=slot.location_id
         ))
 
+        for factory in [
+            LinkedDeadlineActivityFactory, LinkedCollectCampaignFactory, LinkedFundingFactory,
+            LinkedScheduleActivityFactory, LinkedPeriodicActivityFactory
+        ]:
+            factory.create(
+                status='succeeded',
+                location=GeolocationFactory.create()
+            )
+
+        linkded_date_activity = LinkedDateActivityFactory.create()
+        linkded_date_activity.slots.set([LinkedDateSlotFactory.create(location=GeolocationFactory.create())])
+
         self.url = reverse('activity-location-list')
 
     def test_get(self):
         self.perform_get(user=self.user)
         self.assertStatus(status.HTTP_200_OK)
-        self.assertTotal(7)
+        self.assertTotal(13)
         self.assertAttribute('position')
         self.assertRelationship('activity')
+
+        for location in self.response.json()['data']:
+            if location['id'].startswith('Linked'):
+                self.assertTrue(location['relationships']['link']['data'])
+                self.assertIsNone(location['relationships']['activity']['data'])
+            else:
+                self.assertIsNone(location['relationships']['link']['data'])
+                self.assertTrue(location['relationships']['activity']['data'])
 
     def test_get_anon(self):
         self.perform_get()
         self.assertStatus(status.HTTP_200_OK)
-        self.assertTotal(7)
+        self.assertTotal(13)
         self.assertAttribute('position')
         self.assertRelationship('activity')
 
@@ -2282,6 +2546,33 @@ class ActivityLocationAPITestCase(APITestCase):
         with self.closed_site():
             self.perform_get(user=BlueBottleUserFactory.create())
         self.assertStatus(status.HTTP_200_OK)
+
+
+class ActivityListAPITestCase(APITestCase):
+    model = Activity
+
+    def setUp(self):
+        super().setUp()
+        self.user = BlueBottleUserFactory.create()
+        DeedFactory.create(owner=self.user)
+        DeedFactory.create(initiative=InitiativeFactory.create(owner=self.user))
+        DeedFactory.create()
+
+        self.url = reverse('activity-list')
+
+    def test_get(self):
+        self.perform_get(user=self.user)
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertTotal(2)
+
+    def test_get_anon(self):
+        self.perform_get()
+        self.assertStatus(status.HTTP_401_UNAUTHORIZED)
+
+    def test_get_closed_platform_anon(self):
+        with self.closed_site():
+            self.perform_get()
+        self.assertStatus(status.HTTP_401_UNAUTHORIZED)
 
 
 class ActivityMessageAPITestCase(BluebottleTestCase):

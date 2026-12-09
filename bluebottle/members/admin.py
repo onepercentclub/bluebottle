@@ -3,29 +3,7 @@ from builtins import object
 
 from adminfilters.multiselect import UnionFieldListFilter
 from adminsortable.admin import NonSortableParentAdmin
-from django import forms
-from django.contrib import admin
-from django.contrib.auth.admin import GroupAdmin, UserAdmin
-from django.contrib.auth.models import Group
-from django.contrib.auth.tokens import default_token_generator
-from django.db import connection, models
-from django.db.models import Count, Q
-from django.forms import BaseInlineFormSet
-from django.forms.widgets import Select
-from django.http import HttpResponse
-from django.http.response import HttpResponseForbidden, HttpResponseRedirect
-from django.template import loader
-from django.template.response import TemplateResponse
-from django.urls import NoReverseMatch, reverse
-from django.urls import path
-from django.utils.html import format_html
-from django.utils.http import int_to_base36
-from django.utils.translation import gettext_lazy as _
-from django_admin_inline_paginator.admin import TabularInlinePaginated
-from django_better_admin_arrayfield.admin.mixins import DynamicArrayMixin
-from parler.admin import TranslatableAdmin
-from rest_framework.authtoken.models import Token
-
+from bluebottle.auth.permissions import can_hijack, can_login_as
 from bluebottle.bb_accounts.utils import send_welcome_mail
 from bluebottle.bb_follow.models import Follow
 from bluebottle.bluebottle_dashboard.decorators import confirmation_form
@@ -42,6 +20,7 @@ from bluebottle.members.forms import (
     SendPasswordResetMailConfirmationForm,
     SendWelcomeMailConfirmationForm,
 )
+from bluebottle.members.messages import PasswordResetMessage
 from bluebottle.members.models import MemberPlatformSettings, UserActivity
 from bluebottle.notifications.models import Message
 from bluebottle.segments.admin import SegmentAdminFormMetaClass
@@ -60,8 +39,31 @@ from bluebottle.utils.admin import (
     admin_info_box,
     export_as_csv_action,
 )
-from bluebottle.utils.email_backend import send_mail
 from bluebottle.utils.widgets import SecureAdminURLFieldWidget
+from django import forms
+from django.contrib import admin
+from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.models import Group
+from django.db import connection, models
+from django.db.models import Count, Q
+from django.forms import BaseInlineFormSet
+from django.forms.widgets import Select
+from django.http import HttpResponse
+from django.http.response import HttpResponseForbidden, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
+from django.template import loader
+from django.template.response import TemplateResponse
+from django.urls import NoReverseMatch, reverse
+from django.urls import path
+from django.utils.html import format_html, format_html_join
+from django.utils.translation import gettext_lazy as _
+from django_admin_inline_paginator.admin import TabularInlinePaginated
+from django_better_admin_arrayfield.admin.mixins import DynamicArrayMixin
+from django_tools.middlewares.ThreadLocal import get_current_request
+from hijack.contrib.admin import HijackUserAdminMixin
+from parler.admin import TranslatableAdmin
+from rest_framework.authtoken.models import Token
+
 from .models import Member, SocialLoginSettings, UserSegment
 from ..grant_management.models import GrantApplication
 from ..offices.admin import RegionManagerAdminMixin
@@ -186,7 +188,7 @@ class MemberPlatformSettingsAdmin(
             }
         ),
         (
-            _('Translations'),
+            _('Automatic translations'),
             {
                 'fields': (
                     'translate_user_content',
@@ -201,6 +203,7 @@ class MemberPlatformSettingsAdmin(
                     'consent_link',
                     'disable_cookie_consent',
                     'display_member_names',
+                    'hide_names_in_reporting',
                     'gtm_code',
                 )
             }
@@ -513,7 +516,7 @@ class MemberMessagesInline(TabularInlinePaginated):
 
 
 @admin.register(Member)
-class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
+class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
     raw_id_fields = ('partner_organization', 'place', 'location', 'avatar')
     date_hierarchy = 'date_joined'
 
@@ -812,7 +815,7 @@ class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
         ('groups', UnionFieldListFilter)
     )
     list_display = ('email', 'first_name', 'last_name', 'is_staff',
-                    'date_joined', 'is_active', 'login_as_link')
+                    'date_joined', 'is_active', 'login_as_frontend_link')
     ordering = ('-date_joined', 'email',)
 
     inlines = (UserActivityInline, MemberMessagesInline)
@@ -916,7 +919,7 @@ class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
     def grant_applications(self, obj):
         grants_url = reverse('admin:grant_management_grantapplication_changelist')
         grant_lines = []
-        grants = GrantApplication.objects.filter(owner=obj, status__in=['granted', 'succeeded'])
+        grants = GrantApplication.objects.filter(owner=obj, status__in=['granted', 'processing_payout', 'succeeded'])
         if grants.count():
             link = grants_url + '?owner_id={}'.format(obj.id)
             grant_lines.append(format_html(
@@ -980,14 +983,26 @@ class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
             return []
         return super(MemberAdmin, self).get_inline_instances(request, obj)
 
+    def get_hijack_success_url(self, request, obj):
+        return reverse('admin:index')
+
+    def get_changelist_instance(self, request):
+        # Skip the impersonate column HijackUserAdminMixin adds to the list view
+        return super(HijackUserAdminMixin, self).get_changelist_instance(request)
+
     def get_urls(self):
         urls = super(MemberAdmin, self).get_urls()
 
         extra_urls = [
             path(
                 'login-as/<int:pk>/',
-                self.admin_site.admin_view(self.login_as),
+                self.admin_site.admin_view(self.login_as_view),
                 name='members_member_login_as'
+            ),
+            path(
+                'impersonate/<int:pk>/',
+                self.admin_site.admin_view(self.impersonate_view),
+                name='members_member_impersonate'
             ),
             path(
                 'password-reset/<int:pk>/',
@@ -1011,22 +1026,8 @@ class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
         if not request.user.has_perm('members.change_member'):
             return HttpResponseForbidden('Not allowed to change user')
 
-        context = {
-            'email': user.email,
-            'site': tenant_url(),
-            'site_name': tenant_url(),
-            'uid': int_to_base36(user.pk),
-            'user': user,
-            'token': default_token_generator.make_token(user),
-        }
-        subject = loader.render_to_string('bb_accounts/password_reset_subject.txt', context)
-        subject = ''.join(subject.splitlines())
-        send_mail(
-            template_name='bb_accounts/password_reset_email',
-            to=user,
-            subject=subject,
-            **context
-        )
+        PasswordResetMessage(user).compose_and_send()
+
         message = _('User {name} will receive an email to reset password.').format(name=user.full_name)
         self.message_user(request, message)
         return HttpResponseRedirect(reverse('admin:members_member_change', args=(user.id,)))
@@ -1047,26 +1048,95 @@ class MemberAdmin(RegionManagerAdminMixin, MemberSegmentAdminMixin, UserAdmin):
 
         return HttpResponseRedirect(reverse('admin:members_member_change', args=(user.id,)))
 
+    def impersonate_view(self, request, pk):
+        member = get_object_or_404(Member, pk=pk)
+        if not can_hijack(hijacker=request.user, hijacked=member):
+            if request.user.is_superuser and member.is_superuser:
+                return HttpResponseForbidden(_("Can't impersonate another superuser"))
+            return HttpResponseForbidden('Not allowed to impersonate user')
+        context = dict(
+            self.admin_site.each_context(request),
+            title=_('Impersonate'),
+            opts=self.model._meta,
+            obj=member,
+            hijack_url=reverse('hijack:acquire'),
+            next_url=self.get_hijack_success_url(request, member),
+        )
+        response = TemplateResponse(request, 'admin/members/impersonate.html', context)
+        response['cache-control'] = "no-store, no-cache, private"
+        return response
+
+    def login_as_view(self, request, pk):
+        member = get_object_or_404(self.get_queryset(request), pk=pk)
+        if not can_login_as(impersonator=request.user, member=member):
+            return HttpResponseForbidden('Not allowed to login as user')
+        return self.login_as(request, pk)
+
     @confirmation_form(
         LoginAsConfirmationForm,
         Member,
         'admin/members/login_as.html'
     )
     def login_as(self, request, user):
+        if not user.is_active:
+            return HttpResponseForbidden('Cannot login as inactive user')
         template = loader.get_template('utils/login_with.html')
-        context = {'token': user.get_jwt_token(), 'link': '/'}
+        context = {
+            'token': user.get_jwt_token(impersonator=request.user),
+            'original_token': request.user.get_jwt_token(),
+            'link': '/',
+        }
         response = HttpResponse(template.render(context, request), content_type='text/html')
         response['cache-control'] = "no-store, no-cache, private"
         return response
 
     def login_as_link(self, obj):
-        url = reverse('admin:members_member_login_as', args=(obj.pk,))
-        return format_html(
-            u"<a target='_blank' href='{}'>{}</a>",
-            url, _('Login as user')
-        )
+        request = get_current_request()
+        if not request or not obj:
+            return '-'
+
+        links = []
+        if can_hijack(hijacker=request.user, hijacked=obj):
+            links.append(format_html(
+                '<a style="margin-right:16px" class="button" href="{}">{}</a>',
+                reverse('admin:members_member_impersonate', args=(obj.pk,)),
+                _('Back-office'),
+            ))
+        elif request.user.is_superuser and obj.is_superuser and request.user.pk != obj.pk:
+            links.append(format_html(
+                '<span style="margin-right:16px">{}</span>',
+                _("Can't impersonate another superuser in the back-office"),
+            ))
+        elif obj.is_superuser and not request.user.is_superuser:
+            links.append(format_html(
+                '<span style="margin-right:16px">{}</span>',
+                _("You can't impersonate a superuser"),
+            ))
+        if can_login_as(impersonator=request.user, member=obj):
+            links.append(format_html(
+                '<a class="button" target="_blank" href="{}">{}</a>',
+                reverse('admin:members_member_login_as', args=(obj.pk,)),
+                _('Front-end'),
+            ))
+
+        return format_html_join(' ', '{}', ((link, ) for link in links)) or '-'
 
     login_as_link.short_description = _('Login as')
+
+    def login_as_frontend_link(self, obj):
+        request = get_current_request()
+        if not request or not obj:
+            return '-'
+
+        if can_login_as(impersonator=request.user, member=obj):
+            return format_html(
+                '<a target="_blank" href="{}">{}</a>',
+                reverse('admin:members_member_login_as', args=(obj.pk,)),
+                _('Front-end'),
+            )
+        return '-'
+
+    login_as_frontend_link.short_description = _('Login as')
 
     def has_delete_permission(self, request, obj=None):
         if obj and obj.contributor_set.exclude(status__in=['deleted', 'failed']).count() == 0:

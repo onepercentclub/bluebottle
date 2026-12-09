@@ -162,6 +162,8 @@ MIDDLEWARE = (
     'django.middleware.cache.FetchFromCacheMiddleware',
     'bluebottle.auth.middleware.LogAuthFailureMiddleWare',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'hijack.middleware.HijackUserMiddleware',
+    'bluebottle.auth.middleware.HijackOTPSessionMiddleware',
     'bluebottle.auth.middleware.OTPMiddleware',
     'axes.middleware.AxesMiddleware',
 )
@@ -210,6 +212,9 @@ LOCALE_REDIRECT_IGNORE = ('/docs', '/go', '/api',
                           '/media', '/downloads', '/login-with',
                           '/surveys', '/token', '/jet', '/.well-known')
 
+HIJACK_PERMISSION_CHECK = 'bluebottle.auth.permissions.can_hijack'
+HIJACK_INSERT_BEFORE = None
+
 SOCIAL_AUTH_STORAGE = 'social_django.models.DjangoStorage'
 
 PASSWORD_HASHERS = (
@@ -223,6 +228,7 @@ AUTHENTICATION_BACKENDS = (
     'axes.backends.AxesBackend',
     'bluebottle.social.backends.NoStateFacebookOAuth2',
     'bluebottle.social.backends.NoStateGoogleOAuth2',
+    'bluebottle.utils.backends.BlueBottleModelBackend',
     'django.contrib.auth.backends.ModelBackend',
     'bluebottle.utils.backends.AnonymousAuthenticationBackend'
 )
@@ -325,6 +331,7 @@ TENANT_APPS = (
 
     'bluebottle.fsm',
     'django.contrib.admin',
+    'hijack',
     'django.contrib.sites',
     'django.contrib.admindocs',
     'django.contrib.auth',
@@ -335,6 +342,7 @@ TENANT_APPS = (
     'bluebottle.looker',
 
     'bluebottle.members',
+    'hijack.contrib.admin',
     'bluebottle.projects',
     'bluebottle.organizations',
     'bluebottle.impact',
@@ -753,6 +761,15 @@ QUILL_CONFIGS = {
         'modules': {
             'toolbar': [
                 ['bold', 'italic'],
+                [{'list': 'ordered'}, {'list': 'bullet'}],
+            ],
+        },
+    },
+    'activity_message': {
+        'theme': 'snow',
+        'modules': {
+            'toolbar': [
+                ['bold', 'italic', 'link'],
                 [{'list': 'ordered'}, {'list': 'bullet'}],
             ],
         },

@@ -1,5 +1,12 @@
 from adminsortable.fields import SortableForeignKey
 from adminsortable.models import SortableMixin
+from bluebottle.activity_pub.models import Following
+from bluebottle.categories.models import Category
+from bluebottle.geo.models import Location
+from bluebottle.organizations.models import Organization
+from bluebottle.utils.fields import ImageField
+from bluebottle.utils.models import BasePlatformSettings
+from bluebottle.utils.validators import FileExtensionValidator, FileMimetypeValidator, validate_file_infection
 from colorfield.fields import ColorField
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -13,14 +20,6 @@ from fluent_contents.models import PlaceholderField, ContentItem, ContentItemMan
 from multiselectfield import MultiSelectField
 from parler.models import TranslatableModel, TranslatedFields
 from solo.models import SingletonModel
-
-from bluebottle.activity_pub.models import Following
-from bluebottle.categories.models import Category
-from bluebottle.geo.models import Location
-from bluebottle.organizations.models import Organization
-from bluebottle.utils.fields import ImageField
-from bluebottle.utils.models import BasePlatformSettings
-from bluebottle.utils.validators import FileExtensionValidator, FileMimetypeValidator, validate_file_infection
 
 
 class ResultPage(TranslatableModel):
@@ -119,11 +118,11 @@ class SiteLinks(models.Model):
 
 class LinkGroup(SortableMixin):
     GROUP_CHOICES = (
-        ('main', _('Main')),
-        ('about', _('About')),
-        ('info', _('Info')),
-        ('discover', _('Discover')),
-        ('social', _('Social')),
+        ('main', _('Header')),
+        ('about', _('Footer - Column 1')),
+        ('info', _('Footer - Column 2')),
+        ('discover', _('Footer - Column 3')),
+        ('social', _('Footer - Column 4')),
     )
 
     site_links = models.ForeignKey(SiteLinks, related_name='link_groups', on_delete=models.CASCADE)
@@ -775,14 +774,15 @@ class SitePlatformSettings(TranslatableModel, BasePlatformSettings):
     action_text_color = ColorField(
         _('Action text colour'), null=True, blank=True,
         help_text=_(
-            'Automatically set to white or dark grey so text stays readable on the action colour'
+            'Text colour on the action colour. Use white or dark grey, whichever is readable.'
         )
     )
     alternative_link_color = ColorField(
         _('Action text on white'), null=True, blank=True,
         default=None,
         help_text=_(
-            'Automatically darkened so the action colour stays readable as text on white or grey'
+            'The action colour as text on a white or grey background. '
+            'Use a darker shade if the action colour is too light to read.'
         )
     )
     action_on_tint_color = ColorField(
@@ -818,7 +818,7 @@ class SitePlatformSettings(TranslatableModel, BasePlatformSettings):
     description_text_color = ColorField(
         _('Description text colour'), null=True, blank=True,
         help_text=_(
-            'Automatically set to white or dark grey so text stays readable on the description colour'
+            'Text colour on the descriptive colour. Use white or dark grey, whichever is readable.'
         )
     )
     description_on_background_color = ColorField(
@@ -945,6 +945,7 @@ class SitePlatformSettings(TranslatableModel, BasePlatformSettings):
             self.organization = Organization.objects.create(
                 name=tenant.name,
                 logo=self.logo,
+                slogan='',
             )
 
         if self.organization_id and not hasattr(self.organization, 'activity_pub_organization'):

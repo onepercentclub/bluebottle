@@ -3,9 +3,7 @@ from urllib.parse import urlencode
 
 from django.contrib.admin.options import get_content_type_for_model
 from django.template import defaultfilters
-from django.utils.timezone import get_current_timezone
 from django.utils.translation import pgettext_lazy as pgettext
-from pytz import timezone
 
 from bluebottle.activities.ical import ActivityIcal
 from bluebottle.clients.utils import tenant_url
@@ -15,13 +13,11 @@ from bluebottle.notifications.models import Message
 from bluebottle.time_based.models import (
     DateParticipant, PeriodParticipant, DateActivitySlot
 )
+from bluebottle.utils.utils import get_current_timezone_for_location
 
 
 def get_slot_info(slot):
-    if slot.location and not slot.is_online:
-        tz = timezone(slot.location.timezone)
-    else:
-        tz = get_current_timezone()
+    tz = get_current_timezone_for_location(slot.location, slot.is_online)
 
     if not slot.end:
         return
@@ -678,18 +674,18 @@ class ParticipantRemovedNotification(TransitionMessage):
 
 class TeamParticipantRemovedNotification(TransitionMessage):
     """
-    The participant was removed from the activity
+    The team of the participant was removed from the activity
     """
     subject = pgettext('platform-email', 'Your team participation in ‘{title}’ has been cancelled')
     template = 'messages/team_participant_removed'
     context = {
-        'title': 'activity.title',
+        'title': 'team.activity.title',
         'team_name': 'team.name',
     }
 
     @property
     def action_link(self):
-        return self.obj.activity.get_absolute_url()
+        return self.obj.team.activity.get_absolute_url()
 
     action_title = pgettext('platform-email', 'View activity')
 

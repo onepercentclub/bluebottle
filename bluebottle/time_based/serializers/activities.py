@@ -14,7 +14,9 @@ from rest_framework_json_api.relations import (
 from rest_framework_json_api.serializers import ModelSerializer
 
 from bluebottle.activities.models import Activity, Organizer
-from bluebottle.activities.utils import BaseActivitySerializer
+from bluebottle.activities.utils import (
+    BaseActivitySerializer
+)
 from bluebottle.bluebottle_drf2.serializers import PrivateFileSerializer
 from bluebottle.fsm.serializers import TransitionSerializer
 from bluebottle.geo.serializers import activity_geolocation_display
@@ -29,7 +31,6 @@ from bluebottle.time_based.models import (
     Interest
 )
 from bluebottle.time_based.permissions import CanExportParticipantsPermission
-from bluebottle.utils.fields import RichTextField
 from bluebottle.time_based.serializers.interest_link_field import (
     InterestLinkField,
     remove_interests_field_for_non_managers,
@@ -42,6 +43,7 @@ from bluebottle.time_based.serializers.interest_validators import (
     PARTICIPATING_REGISTERED_DATE_PARTICIPANT_STATUSES,
     PARTICIPATING_SCHEDULE_PARTICIPANT_STATUSES,
 )
+from bluebottle.utils.fields import RichTextField
 from bluebottle.utils.serializers import ResourcePermissionField
 
 
@@ -72,13 +74,6 @@ class TimeBasedBaseSerializer(BaseActivitySerializer):
 
     def __init__(self, instance=None, *args, **kwargs):
         super().__init__(instance, *args, **kwargs)
-
-        if not instance or instance.status in ('draft', 'needs_work'):
-            for key in self.fields:
-                self.fields[key].allow_blank = True
-                self.fields[key].validators = []
-                self.fields[key].allow_null = True
-                self.fields[key].required = False
 
         self.fields['permissions'] = ResourcePermissionField(self.detail_view_name, view_args=('pk',))
 
@@ -263,7 +258,7 @@ class DeadlineActivitySerializer(TimeBasedBaseSerializer):
         related_link_view_name="deadline-participants",
         related_link_url_kwarg="activity_id",
         statuses={
-            "active": ["succeeded"],
+            "active": ["accepted", "succeeded"],
             "failed": ["rejected", "withdrawn", "removed"],
         },
         participating_statuses=PARTICIPATING_DEADLINE_PARTICIPANT_STATUSES,
@@ -558,6 +553,7 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
 
     date_info = serializers.SerializerMethodField()
     location_info = serializers.SerializerMethodField()
+    slot_count = serializers.SerializerMethodField()
 
     contributors = RelatedLinkFieldByStatus(
         read_only=True,
@@ -611,6 +607,12 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
             .filter(status__in=["accepted", "participating"])
             .count()
         )
+
+    def get_slot_count(self, obj):
+        slots = obj.slots.exclude(status__in=['draft', 'cancelled'])
+        # Date filters are ignored on purpose, unlike date_info.total.
+        # Past activities fall back to all slots, like the preview serializer.
+        return slots.filter(start__gte=now()).count() or slots.count()
 
     def get_filtered_slots(self, obj, only_upcoming=False):
 
@@ -706,6 +708,8 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
         )
 
         is_online = len(slots) > 0 and len(slots.filter(is_online=True)) == len(slots)
+        hints = {slot.location_hint or None for slot in slots}
+        location_hint = hints.pop() if len(hints) == 1 else None
 
         if not len(slots):
             return {
@@ -742,7 +746,7 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
                 'is_online': is_online,
                 'online_meeting_url': meeting_url,
                 'location': None,
-                'location_hint': slot.location_hint if slot else None,
+                'location_hint': location_hint,
             }
 
         has_multiple = len(unique_locations) > 1 and not is_online
@@ -776,7 +780,7 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
             'is_online': is_online,
             'online_meeting_url': meeting_url,
             'location': location,
-            'location_hint': slot.location_hint,
+            'location_hint': location_hint,
         }
 
     class Meta(TimeBasedBaseSerializer.Meta):
@@ -788,6 +792,7 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
             'preparation',
             'interests',
         )
+        meta_fields = TimeBasedBaseSerializer.Meta.meta_fields + ('slot_count',)
 
     class JSONAPIMeta(TimeBasedBaseSerializer.JSONAPIMeta):
         resource_name = 'activities/time-based/dates'

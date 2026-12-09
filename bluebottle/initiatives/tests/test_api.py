@@ -2,16 +2,6 @@ import datetime
 import json
 from builtins import str
 
-from django.contrib.auth.models import Group, Permission
-from django.contrib.gis.geos import Point
-from django.test import TestCase, tag
-from django.test.utils import override_settings
-from django.urls import reverse
-from django.utils.timezone import get_current_timezone, now
-from django_elasticsearch_dsl.test import ESTestCase
-from moneyed import Money
-from rest_framework import status
-
 from bluebottle.collect.tests.factories import CollectActivityFactory, CollectContributorFactory
 from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
 from bluebottle.files.tests.factories import ImageFactory
@@ -26,6 +16,7 @@ from bluebottle.segments.tests.factories import SegmentFactory, SegmentTypeFacto
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.categories import CategoryFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory, LocationFactory, CountryFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import JSONAPITestClient, BluebottleTestCase, APITestCase
 from bluebottle.time_based.tests.factories import (
@@ -35,6 +26,15 @@ from bluebottle.time_based.tests.factories import (
     DateParticipantFactory,
     DateActivitySlotFactory,
     DateRegistrationFactory, )
+from django.contrib.auth.models import Group, Permission
+from django.contrib.gis.geos import Point
+from django.test import TestCase, tag
+from django.test.utils import override_settings
+from django.urls import reverse
+from django.utils.timezone import get_current_timezone, now
+from django_elasticsearch_dsl.test import ESTestCase
+from moneyed import Money
+from rest_framework import status
 
 
 def get_include(response, name):
@@ -205,6 +205,26 @@ class InitiativeListAPITestCase(InitiativeAPITestCase):
             json.dumps({})
         )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_anonymous(self):
+        open_initiative = InitiativeFactory.create(owner=self.owner, is_open=True)
+        InitiativeFactory.create(owner=self.owner, is_open=False)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        ids = [item['id'] for item in response.json()['data']]
+        self.assertEqual(ids, [str(open_initiative.pk)])
+
+    def test_list_owner(self):
+        InitiativeFactory.create(owner=self.owner, is_open=True)
+        InitiativeFactory.create(owner=self.owner, is_open=False)
+        InitiativeFactory.create(owner=self.visitor, is_open=False)
+
+        response = self.client.get(self.url, user=self.owner)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.json()['data']), 2)
 
 
 class InitiativeDetailAPITestCase(InitiativeAPITestCase):
@@ -883,6 +903,39 @@ class InitiativeListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         )
         self.assertFound(matching)
 
+    def test_filter_organization(self):
+        matching_organization, other_organization = OrganizationFactory.create_batch(2)
+
+        matching = InitiativeFactory.create_batch(
+            2,
+            status='approved',
+            has_organization=True,
+            organization=matching_organization,
+        )
+        other = InitiativeFactory.create_batch(
+            3,
+            status='approved',
+            has_organization=True,
+            organization=other_organization,
+        )
+        InitiativeFactory.create_batch(2, status='approved', has_organization=False)
+
+        self.search({'organization': matching_organization.pk})
+        self.assertFacets(
+            'organization',
+            {
+                str(matching_organization.pk): len(matching),
+                str(other_organization.pk): len(other),
+            }
+        )
+        self.assertFound(matching)
+
+    def test_filter_organization_unknown(self):
+        InitiativeFactory.create_batch(2, status='approved')
+
+        self.search({'organization': 999999})
+        self.assertFound([])
+
     def test_filter_theme(self):
         matching_theme, other_theme = ThemeFactory.create_batch(2)
 
@@ -1442,7 +1495,7 @@ class InitiativePlatformSettingsApiTestCase(APITestCase):
             [
                 {'type': 'date', 'name': 'Date', 'highlight': False, 'placeholder': 'Select a date'},
                 {'type': 'distance', 'name': 'Distance', 'highlight': False, 'placeholder': 'Select distance'},
-                {'type': 'is_online', 'name': 'Online / In-person', 'highlight': False, 'placeholder': 'Make a choice'}
+                {'type': 'is_online', 'name': 'Where', 'highlight': False, 'placeholder': 'Make a choice'}
             ]
 
         )

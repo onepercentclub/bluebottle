@@ -145,6 +145,12 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
         ),
     )
 
+    send_thank_you_message = models.BooleanField(
+        _("Send thank you email"),
+        default=True,
+        help_text=_("Send participants a thank you email when their contribution succeeds."),
+    )
+
     next_step_link = models.URLField(
         _("Redirect step link"),
         max_length=2048,
@@ -295,8 +301,10 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
         if not self.theme_id and self.initiative_id:
             self.theme = self.initiative.theme
         if self.slug in ["", "new"]:
-            if self.title and slugify(self.title):
-                self.slug = slugify(self.title)
+            slug = slugify(self.title) if self.title else ""
+            if slug:
+                max_length = self._meta.get_field("slug").max_length
+                self.slug = slug[:max_length].rstrip("-")
             else:
                 self.slug = "new"
 

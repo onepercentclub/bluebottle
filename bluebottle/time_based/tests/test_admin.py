@@ -173,6 +173,25 @@ class ScheduleActivityAdminRegistrationFieldsTest(BluebottleTestCase):
 
         self.assertIn('team_participant_limit', fields)
 
+    def test_registration_fields_team_participant_limit_follows_capacity(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams')
+
+        fields = list(self.schedule_admin.get_registration_fields(self.request, activity))
+
+        self.assertEqual(fields.index('team_participant_limit'), fields.index('capacity') + 1)
+
+    def test_registration_fields_exclude_team_participant_limit_for_individuals(self):
+        activity = ScheduleActivityFactory.create(team_activity='individuals')
+
+        fields = self.schedule_admin.get_registration_fields(self.request, activity)
+
+        self.assertNotIn('team_participant_limit', fields)
+
+    def test_registration_fields_include_team_participant_limit_when_adding(self):
+        fields = self.schedule_admin.get_registration_fields(self.request, None)
+
+        self.assertIn('team_participant_limit', fields)
+
     def test_get_fieldsets_includes_warning_when_registrations_exist(self):
         activity = ScheduleActivityFactory.create()
         ScheduleRegistrationFactory.create(activity=activity)

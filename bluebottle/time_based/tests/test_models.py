@@ -113,3 +113,8 @@ class TeamModelTestCase(BluebottleTestCase):
         team.refresh_from_db()
 
         self.assertEqual(team.participant_limit, 8)
+
+    def test_participant_limit_without_activity(self):
+        team = TeamFactory.build()
+
+        self.assertIsNone(team.participant_limit)

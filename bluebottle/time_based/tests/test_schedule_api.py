@@ -11,6 +11,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase
+from bluebottle.time_based.models import ScheduleActivity
 from bluebottle.time_based.serializers import (
     ScheduleActivitySerializer,
     ScheduleParticipantSerializer,
@@ -145,6 +146,13 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
 
         self.assertStatus(status.HTTP_200_OK)
         self.assertAttribute('team_participant_limit', None)
+
+    def test_update_open_activity_negative_team_participant_limit(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': -1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
 
     def test_get_team_member(self):
         user = BlueBottleUserFactory.create()

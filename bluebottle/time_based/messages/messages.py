@@ -185,7 +185,7 @@ class ReminderTeamSlotNotification(TransitionMessage):
     def get_recipients(self):
         """participants that signed up"""
         return [
-            participant.user for participant in self.obj.team.accepted_participants
+            participant.user for participant in self.obj.accepted_participants
         ]
 
 

@@ -16,6 +16,7 @@ from parler.models import TranslatableModel, TranslatedFields
 from bluebottle.cms.utils.color_contrast import choose_on_color
 from bluebottle.cms.utils.color_contrast import ensure_readable_fill
 from bluebottle.files.fields import ImageField
+from bluebottle.fsm.triggers import TriggerMixin
 from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
 

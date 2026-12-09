@@ -39,12 +39,12 @@ class OrganizationsDocument(Document):
 
     image = fields.NestedField(properties={
         'id': fields.KeywordField(),
-        'name': fields.KeywordField(),
+        'file': fields.KeywordField(),
     })
 
     logo = fields.NestedField(properties={
         'id': fields.KeywordField(),
-        'name': fields.KeywordField(),
+        'file': fields.KeywordField(),
     })
 
     open_activities_count = fields.IntegerField()
@@ -71,17 +71,22 @@ class OrganizationsDocument(Document):
         if isinstance(related_instance, (Initiative, Activity)) and related_instance.organization:
             yield related_instance.organization
 
+    def get_queryset(self):
+        return super().get_queryset().select_related('image', 'logo')
+
+    def _prepare_image_field(self, instance, field_name):
+        image = getattr(instance, field_name)
+        if image and image.file:
+            return {
+                'id': instance.pk,
+                'file': image.file.name,
+            }
+
     def prepare_image(self, instance):
-        return {
-            'id': instance.pk,
-            'file': instance.image.name,
-        }
+        return self._prepare_image_field(instance, 'image')
 
     def prepare_logo(self, instance):
-        return {
-            'id': instance.pk,
-            'file': instance.logo.name,
-        }
+        return self._prepare_image_field(instance, 'logo')
 
     def prepare_open_activities_count(self, instance):
         return instance.activities.filter(

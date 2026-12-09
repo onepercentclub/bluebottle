@@ -16,6 +16,7 @@ from solo.models import SingletonModel
 
 from bluebottle.activity_pub.adapters import adapter
 from bluebottle.categories.models import Category
+from bluebottle.files.models import Image
 from bluebottle.geo.models import Location
 from bluebottle.organizations.models import Organization
 from bluebottle.utils.fields import ImageField
@@ -946,7 +947,7 @@ class SitePlatformSettings(TranslatableModel, BasePlatformSettings):
             tenant = connection.tenant
             self.organization = Organization.objects.create(
                 name=tenant.name,
-                logo=self.logo,
+                logo=Image.objects.create(file=self.logo, used=True) if self.logo else None,
                 slogan='',
             )
 

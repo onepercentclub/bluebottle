@@ -197,6 +197,15 @@ class SignUpToken(JsonApiViewMixin, CreateAPIView):
     queryset = USER_MODEL.objects.all()
     serializer_class = SignUpTokenSerializer
 
+    def create(self, request, *args, **kwargs):
+        password_authentication = PasswordAuthentication.load()
+        if password_authentication and password_authentication.account_creation_rules == 'nobody':
+            raise ValidationError(
+                _('Creating an account with email and password is not allowed.'),
+                code='account_creation_disabled'
+            )
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         instance = serializer.save()
         password_authentication = PasswordAuthentication.load()

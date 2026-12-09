@@ -1203,6 +1203,19 @@ class AccountCreationRulesTestCase(BluebottleTestCase):
         self.assertTrue(member.accepted)
         self.assertFalse(member.is_active)
 
+    def test_nobody_can_signup(self):
+        """Test that signup is rejected when account_creation_rules is 'nobody'"""
+        self.password_authentication.account_creation_rules = 'nobody'
+        self.password_authentication.save()
+
+        response = self.client.post(
+            self.url,
+            {'data': {'attributes': {'email': 'test@example.com'}, 'type': 'signup-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()['errors'][0]['code'], 'account_creation_disabled')
+        self.assertFalse(Member.objects.filter(email='test@example.com').exists())
+
     def test_whitelist_allowed_domain(self):
         """Test signup with whitelisted domain"""
         self.password_authentication.account_creation_rules = 'whitelist'

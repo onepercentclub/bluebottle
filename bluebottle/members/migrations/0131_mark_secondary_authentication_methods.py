@@ -17,7 +17,7 @@ def mark_secondary_authentication_methods(apps, schema_editor):
 
     PasswordAuthentication.objects.filter(
         Q(email_domains__isnull=True) | Q(email_domains=[])
-    ).update(secondary=True)
+    ).update(secondary=True, account_creation_rules='nobody')
 
 
 class Migration(migrations.Migration):

@@ -548,6 +548,7 @@ class PasswordAuthentication(SingletonAuthenticationMixin, TranslatableModel, Au
             'whitelist_and_request',
             _('People with a whitelisted domain can create an account; all others can request access')
         ),
+        ('nobody', _('Nobody can create an account')),
     )
 
     confirm_signup = CheckboxField(

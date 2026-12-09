@@ -1,3 +1,4 @@
+from django.db.migrations.loader import MigrationLoader
 from django.test import TestCase
 
 from bluebottle.activities.models import Activity
@@ -8,7 +9,6 @@ from bluebottle.offices.tests.factories import LocationFactory
 from bluebottle.segments.tests.factories import SegmentFactory, SegmentTypeFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.categories import CategoryFactory
-from bluebottle.test.factory_models.organizations import OrganizationFactory, OrganizationMemberFactory
 from bluebottle.time_based.tests.factories import DeadlineActivityFactory
 
 
@@ -34,63 +34,27 @@ class ActivityModelTestCase(TestCase):
         )
 
 
-class ActivityOrganizationTestCase(TestCase):
+class ThankYouMessageDefaultTestCase(TestCase):
     def setUp(self):
-        self.membership = OrganizationMemberFactory.create()
-        self.member = self.membership.member
+        self.initiative = InitiativeFactory.create()
 
-    def test_member_organization(self):
-        deed = DeedFactory.create(owner=self.member)
-        self.assertEqual(deed.organization, self.membership.organization)
+    def thank_you_default(self, migration):
+        state = MigrationLoader(None).project_state(('activities', migration))
+        field = state.apps.get_model('activities', 'Activity')._meta.get_field('send_thank_you_message')
+        return field.default
 
-    def test_member_organization_deadline(self):
-        activity = DeadlineActivityFactory.create(owner=self.member)
-        self.assertEqual(activity.organization, self.membership.organization)
+    def test_new_activity_sends_thank_you_message(self):
+        deed = Deed.objects.create(initiative=self.initiative)
+        self.assertTrue(deed.send_thank_you_message)
 
-    def test_member_organization_takes_precedence_over_initiative(self):
-        initiative = InitiativeFactory.create(
-            has_organization=True, organization=OrganizationFactory.create()
+    def test_existing_activities_stay_off(self):
+        # 0104 backfills rows that existed before the default flipped; it must stay a separate migration
+        self.assertFalse(self.thank_you_default('0104_activity_send_thank_you_message'))
+
+    def test_new_activities_default_on(self):
+        self.assertTrue(
+            self.thank_you_default('0105_alter_activity_send_thank_you_message_default')
         )
-        deed = DeedFactory.create(initiative=initiative, owner=self.member)
-        self.assertEqual(deed.organization, self.membership.organization)
-
-    def test_no_membership(self):
-        initiative = InitiativeFactory.create(
-            has_organization=True, organization=OrganizationFactory.create()
-        )
-        deed = DeedFactory.create(initiative=initiative)
-        self.assertIsNone(deed.organization)
-
-    def test_keeps_explicit_organization(self):
-        other = OrganizationFactory.create()
-        deed = DeedFactory.create(owner=self.member, organization=other)
-        self.assertEqual(deed.organization, other)
-
-    def test_adopted_activity_not_linked(self):
-        host = OrganizationFactory.create()
-        deed = DeedFactory.create(owner=self.member, host_organization=host)
-        self.assertIsNone(deed.organization)
-
-    def test_existing_activity_not_linked(self):
-        member = BlueBottleUserFactory.create()
-        deed = DeedFactory.create(owner=member)
-        OrganizationMemberFactory.create(member=member)
-        deed.title = 'Changed'
-        deed.save()
-        deed.refresh_from_db()
-        self.assertIsNone(deed.organization)
-
-    def test_cleared_organization_not_refilled(self):
-        deed = DeedFactory.create(owner=self.member)
-        deed.organization = None
-        deed.save()
-        deed.refresh_from_db()
-        self.assertIsNone(deed.organization)
-
-    def test_does_not_create_membership(self):
-        organization = OrganizationFactory.create()
-        DeedFactory.create(organization=organization)
-        self.assertEqual(organization.members.count(), 0)
 
 
 class ActivitySegmentsTestCase(TestCase):

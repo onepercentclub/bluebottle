@@ -60,7 +60,7 @@ from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.collect.models import CollectActivity, CollectContributor
 from bluebottle.deeds.models import Deed, DeedParticipant
 from bluebottle.follow.models import Follow
-from bluebottle.fsm.admin import StateMachineAdmin, StateMachineFilter
+from bluebottle.fsm.admin import SendMessagesOnAddInlineMixin, StateMachineAdmin, StateMachineFilter
 from bluebottle.fsm.forms import StateMachineModelForm, StateMachineModelFormMetaClass
 from bluebottle.funding.models import Donor, Funding, MoneyContribution
 from bluebottle.geo.models import Location
@@ -68,6 +68,7 @@ from bluebottle.grant_management.models import GrantApplication, GrantDonor
 from bluebottle.impact.admin import ImpactGoalInline
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import MemberPlatformSettings
+from bluebottle.notifications.activity_messages import get_activity_messages
 from bluebottle.notifications.admin import MessageAdminInline
 from bluebottle.notifications.models import Message
 from bluebottle.offices.admin import RegionManagerAdminMixin
@@ -266,68 +267,8 @@ class ContributionInlineChild(StackedPolymorphicInline.Child):
     contributor_link.short_description = _('Edit')
 
 
-class RemoteUserInlineMixin:
-    remote_user_select_related = (
-        'user',
-        'remote_user',
-        'remote_user__origin',
-        'remote_user__origin__source',
-    )
-
-    def get_activity(self, obj):
-        return getattr(obj, 'activity', None)
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).select_related(
-            *self.remote_user_select_related
-        )
-
-    def participant(self, obj):
-        if not obj.pk:
-            return '-'
-        if obj.user_id:
-            url = reverse('admin:members_member_change', args=(obj.user_id,))
-            return format_html('<a href="{}">{}</a>', url, obj.user.full_name)
-        if obj.remote_user_id:
-            url = reverse('admin:activities_remotemember_change', args=(obj.remote_user_id,))
-            name = format_html('<a href="{}">{}</a>', url, obj.remote_user)
-            try:
-                platform = obj.remote_user.origin.source.name
-            except AttributeError:
-                platform = None
-            if platform:
-                return format_html(
-                    '{}<br><span style="color:#999;font-size:14px;">{}</span>',
-                    name,
-                    platform,
-                )
-            return name
-        activity = self.get_activity(obj)
-        if activity and activity.has_deleted_data:
-            return format_html('<i>{}</i>', _('Anonymous'))
-        return '-'
-
-    participant.short_description = _('User')
-
-    def edit(self, obj):
-        if not obj.pk:
-            return '-'
-        activity = self.get_activity(obj)
-        if not obj.user_id and activity and activity.has_deleted_data:
-            return format_html('<i>{}</i>', _('Anonymous'))
-        url = reverse(
-            'admin:{}_{}_change'.format(
-                obj._meta.app_label,
-                obj._meta.model_name,
-            ),
-            args=(obj.id,),
-        )
-        return format_html('<a href="{}">{}</a>', url, _('Edit'))
-
-    edit.short_description = _('Edit')
-
-
-class BaseParticipantUserInline(RemoteUserInlineMixin, TabularInlinePaginated):
+class BaseContributorInline(SendMessagesOnAddInlineMixin, TabularInlinePaginated):
+    model = Contributor
     raw_id_fields = ['user']
     template = 'admin/participant_list.html'
     extra = 0
@@ -976,7 +917,10 @@ class ActivityChildAdmin(
     display_image.short_description = _("Image")
 
     def get_registration_fields(self, request, obj):
-        return self.registration_fields
+        fields = self.registration_fields
+        if fields and 'succeed' in get_activity_messages().get(self.model, {}):
+            fields = tuple(fields) + ('send_thank_you_message',)
+        return fields
 
     def get_inline_instances(self, request, obj=None):
         inlines = super(ActivityChildAdmin, self).get_inline_instances(request, obj)

@@ -27,6 +27,7 @@ from bluebottle.time_based.states import (
     TimeBasedStateMachine,
     TimeContributionStateMachine,
     DateActivitySlotStateMachine,
+    DeadlineParticipantStateMachine,
     ScheduleSlotStateMachine,
     DeadlineParticipantStateMachine
 )
@@ -53,6 +54,26 @@ class TimeBasedActivityRegistrationDeadlinePassedTask(ModelPeriodicTask):
 
     def __str__(self):
         return str(_("Close registration when the registration date has passed."))
+
+
+class DeadlineActivityStartedTask(ModelPeriodicTask):
+
+    def get_queryset(self):
+        return self.model.objects.filter(
+            start__lte=date.today(),
+            status__in=['open', 'full', 'registration_closed'],
+            contributors__status='accepted'
+        ).distinct()
+
+    effects = [
+        RelatedTransitionEffect(
+            'accepted_participants',
+            DeadlineParticipantStateMachine.succeed,
+        ),
+    ]
+
+    def __str__(self):
+        return str(_("Succeed the accepted participants when the start date has passed."))
 
 
 class DateActivityFinishedTask(ModelPeriodicTask):
@@ -280,6 +301,7 @@ DateActivitySlot.periodic_tasks = [
 TimeContribution.periodic_tasks = [TimeContributionFinishedTask]
 
 DeadlineActivity.periodic_tasks = [
+    DeadlineActivityStartedTask,
     ActivityFinishedTask,
     DeadlineActivityStartedTask,
     TimeBasedActivityRegistrationDeadlinePassedTask,

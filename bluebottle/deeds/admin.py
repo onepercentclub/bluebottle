@@ -48,7 +48,7 @@ class DeedAdmin(ActivityChildAdmin):
         'participant_count',
     ]
     readonly_fields = ActivityChildAdmin.readonly_fields + [
-        'team_activity', 'next_step_info',
+        'team_activity', 'next_step_info', 'review_info_box'
     ]
     save_as = True
 
@@ -87,5 +87,24 @@ class DeedAdmin(ActivityChildAdmin):
         ('start', 'Start'),
         ('end', 'End'),
     )
+
+    def get_registration_fields(self, request, obj):
+        fields = super().get_registration_fields(request, obj)
+
+        if obj and (obj.is_adopted or getattr(obj, 'activity_pub_model', None)):
+            fields = tuple(
+                field for field in fields
+                if field not in [
+                    'next_step_link', 'next_step_title', 'next_step_button_label', 'next_step_description',
+                    'next_step_info'
+                ]
+            ) + ('review_info_box', )
+
+        return fields
+
+    def review_info_box(self, obj):
+        return admin_info_box(
+            _("Review actions are disabled for synced activities")
+        )
 
     actions = [export_as_csv_action(fields=export_as_csv_fields)]

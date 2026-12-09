@@ -27,7 +27,7 @@ from hijack.contrib.admin import HijackUserAdminMixin
 from parler.admin import TranslatableAdmin
 from rest_framework.authtoken.models import Token
 
-from bluebottle.auth.permissions import can_hijack
+from bluebottle.auth.permissions import can_hijack, can_login_as
 from bluebottle.bb_accounts.utils import send_welcome_mail
 from bluebottle.bb_follow.models import Follow
 from bluebottle.bluebottle_dashboard.decorators import confirmation_form
@@ -815,7 +815,7 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
         ('groups', UnionFieldListFilter)
     )
     list_display = ('email', 'first_name', 'last_name', 'is_staff',
-                    'date_joined', 'is_active')
+                    'date_joined', 'is_active', 'login_as_frontend_link')
     ordering = ('-date_joined', 'email',)
 
     inlines = (UserActivityInline, MemberMessagesInline)
@@ -1065,10 +1065,11 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
         return response
 
     def login_as_view(self, request, pk):
-        if not request.user.is_superuser:
-            return HttpResponseForbidden('Not allowed to login as user')
-        if get_object_or_404(Member, pk=pk).is_superuser:
+        member = get_object_or_404(self.get_queryset(request), pk=pk)
+        if request.user.is_superuser and member.is_superuser:
             return HttpResponseForbidden(_("Can't impersonate another superuser"))
+        if not can_login_as(impersonator=request.user, member=member):
+            return HttpResponseForbidden('Not allowed to login as user')
         return self.login_as(request, pk)
 
     @confirmation_form(
@@ -1104,7 +1105,7 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
                 reverse('admin:members_member_impersonate', args=(obj.pk,)),
                 _('Back-office'),
             ))
-        if request.user.is_superuser and obj.is_active:
+        if can_login_as(impersonator=request.user, member=obj):
             links.append(format_html(
                 '<a class="button" target="_blank" href="{}">{}</a>',
                 reverse('admin:members_member_login_as', args=(obj.pk,)),
@@ -1114,6 +1115,21 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
         return format_html_join(' ', '{}', ((link, ) for link in links)) or '-'
 
     login_as_link.short_description = _('Login as')
+
+    def login_as_frontend_link(self, obj):
+        request = get_current_request()
+        if not request or not obj:
+            return '-'
+
+        if can_login_as(impersonator=request.user, member=obj):
+            return format_html(
+                '<a target="_blank" href="{}">{}</a>',
+                reverse('admin:members_member_login_as', args=(obj.pk,)),
+                _('Front-end'),
+            )
+        return '-'
+
+    login_as_frontend_link.short_description = _('Login as')
 
     def has_delete_permission(self, request, obj=None):
         if obj and obj.contributor_set.exclude(status__in=['deleted', 'failed']).count() == 0:

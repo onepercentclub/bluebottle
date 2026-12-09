@@ -154,6 +154,7 @@ class Initiative(TriggerMixin, ValidatedModelMixin, models.Model):
     )
 
     has_organization = models.BooleanField(null=True, default=False)
+    migrated_to_organization = models.BooleanField(default=False)
 
     organization = models.ForeignKey(
         Organization,

@@ -183,7 +183,7 @@ class InitiativeAdmin(
 
     readonly_fields = [
         "link", "created", "updated", "published", "has_deleted_data", "valid",
-        "migrate_to_organization_link",
+        "migrate_to_organization_link", "migrated_to_organization_info",
     ]
 
     ordering = ("-created",)
@@ -241,6 +241,16 @@ class InitiativeAdmin(
         )
 
     migrate_to_organization_link.short_description = _("Migrate to organisation")
+
+    def migrated_to_organization_info(self, obj):
+        return admin_info_box(
+            _(
+                "This initiative was migrated to the organisation %(name)s. "
+                "Visitors of the initiative page are sent to the organisation page."
+            ) % {'name': obj.organization.name if obj.organization else '-'}
+        )
+
+    migrated_to_organization_info.short_description = ""
 
     def migrate_to_organization(self, request, queryset):
         if not self.has_change_permission(request):
@@ -310,23 +320,27 @@ class InitiativeAdmin(
         if InitiativePlatformSettings.load().enable_open_initiatives:
             detail_fields.append("is_open")
 
+        management_fields = [
+            "owner",
+            "reviewer",
+            "activity_managers",
+            "promoter",
+            "valid",
+            "status",
+            "states",
+            "created",
+            "updated",
+            "published",
+            "has_deleted_data",
+        ]
+        if obj and obj.migrated_to_organization:
+            management_fields.insert(0, "migrated_to_organization_info")
+
         fieldsets = (
             (
                 _("Management"),
                 {
-                    "fields": (
-                        "owner",
-                        "reviewer",
-                        "activity_managers",
-                        "promoter",
-                        "valid",
-                        "status",
-                        "states",
-                        "created",
-                        "updated",
-                        "published",
-                        "has_deleted_data",
-                    )
+                    "fields": tuple(management_fields)
                 },
             ),
             (_("Information"), {"fields": detail_fields}),
@@ -337,6 +351,7 @@ class InitiativeAdmin(
                         "has_organization",
                         "organization",
                         "organization_contact",
+                        "migrated_to_organization",
                     ) + (("migrate_to_organization_link",) if obj else ())
                 },
             ),

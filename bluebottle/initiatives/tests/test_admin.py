@@ -444,6 +444,32 @@ class TestMigrateToOrganization(BluebottleAdminTestCase):
         self.assertIn('Migrate to organisation', page.text)
         self.assertIn(self.url, page.text)
 
+    def test_info_box_when_migrated(self):
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        page = self.app.get(
+            reverse('admin:initiatives_initiative_change', args=(self.initiative.pk,))
+        )
+        self.assertIn('This initiative was migrated to the organisation Dharma Initiative', page.text)
+
+    def test_migrated_flag_can_be_reset(self):
+        self.app.get(self.url).forms[1].submit('confirm')
+        url = reverse('admin:initiatives_initiative_change', args=(self.initiative.pk,))
+
+        form = self.app.get(url).forms['initiative_form']
+        form['migrated_to_organization'] = False
+        form.submit()
+
+        self.initiative.refresh_from_db()
+        self.assertFalse(self.initiative.migrated_to_organization)
+        self.assertIsNotNone(self.initiative.organization)
+
+    def test_no_info_box_when_not_migrated(self):
+        page = self.app.get(
+            reverse('admin:initiatives_initiative_change', args=(self.initiative.pk,))
+        )
+        self.assertNotIn('This initiative was migrated', page.text)
+
     def test_no_link_when_adding(self):
         page = self.app.get(reverse('admin:initiatives_initiative_add'))
         self.assertNotIn('Migrate to organisation', page.text)
@@ -464,6 +490,14 @@ class TestMigrateToOrganization(BluebottleAdminTestCase):
         self.assertEqual(
             messages, ['The initiative was migrated to the organisation Dharma Initiative.']
         )
+
+    def test_migrate_marks_initiative_as_migrated(self):
+        self.assertFalse(self.initiative.migrated_to_organization)
+
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.initiative.refresh_from_db()
+        self.assertTrue(self.initiative.migrated_to_organization)
 
     def test_migrate_copies_pitch_and_story_in_base_language(self):
         self.app.get(self.url).forms[1].submit('confirm')

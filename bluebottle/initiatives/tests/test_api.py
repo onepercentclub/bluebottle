@@ -474,6 +474,21 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(data['attributes']['title'], self.initiative.title)
 
+    def test_get_migrated_to_organization(self):
+        self.initiative.migrated_to_organization = True
+        self.initiative.save()
+
+        response = self.client.get(self.url, user=self.owner)
+        data = json.loads(response.content)
+        self.assertTrue(data['data']['attributes']['migrated-to-organization'])
+
+    def test_patch_migrated_to_organization_is_read_only(self):
+        self.data['data']['attributes']['migrated_to_organization'] = True
+        self.client.patch(self.url, json.dumps(self.data), user=self.owner)
+
+        self.initiative.refresh_from_db()
+        self.assertFalse(self.initiative.migrated_to_organization)
+
     def test_get_no_image(self):
         self.initiative.image = None
         self.initiative.save()

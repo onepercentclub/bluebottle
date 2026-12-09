@@ -22,6 +22,7 @@ def migrate_initiative_to_organization(initiative):
         organization.save()
 
     initiative.has_organization = True
+    initiative.migrated_to_organization = True
     initiative.organization = organization
     initiative.save()
 

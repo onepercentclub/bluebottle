@@ -1,5 +1,12 @@
 from adminsortable.fields import SortableForeignKey
 from adminsortable.models import SortableMixin
+from bluebottle.activity_pub.models import Following
+from bluebottle.categories.models import Category
+from bluebottle.geo.models import Location
+from bluebottle.organizations.models import Organization
+from bluebottle.utils.fields import ImageField
+from bluebottle.utils.models import BasePlatformSettings
+from bluebottle.utils.validators import FileExtensionValidator, FileMimetypeValidator, validate_file_infection
 from colorfield.fields import ColorField
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -13,14 +20,6 @@ from fluent_contents.models import PlaceholderField, ContentItem, ContentItemMan
 from multiselectfield import MultiSelectField
 from parler.models import TranslatableModel, TranslatedFields
 from solo.models import SingletonModel
-
-from bluebottle.activity_pub.models import Following
-from bluebottle.categories.models import Category
-from bluebottle.geo.models import Location
-from bluebottle.organizations.models import Organization
-from bluebottle.utils.fields import ImageField
-from bluebottle.utils.models import BasePlatformSettings
-from bluebottle.utils.validators import FileExtensionValidator, FileMimetypeValidator, validate_file_infection
 
 
 class ResultPage(TranslatableModel):
@@ -782,7 +781,8 @@ class SitePlatformSettings(TranslatableModel, BasePlatformSettings):
         _('Action text on white'), null=True, blank=True,
         default=None,
         help_text=_(
-            'The action colour as text on a white or grey background. Use a darker shade if the action colour is too light to read.'
+            'The action colour as text on a white or grey background. '
+            'Use a darker shade if the action colour is too light to read.'
         )
     )
     action_on_tint_color = ColorField(

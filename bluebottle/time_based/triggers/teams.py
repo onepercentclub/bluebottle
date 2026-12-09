@@ -13,6 +13,7 @@ from bluebottle.time_based.effects.teams import (
     CreateTeamMemberSlotParticipantsEffect,
     DeleteTeamMemberSlotParticipantsEffect,
 )
+from bluebottle.time_based.messages.registrations import TeamJoinedNotification
 from bluebottle.time_based.messages.teams import (
     CaptainTeamMemberJoinedNotification,
     ManagerTeamRemovedNotification,
@@ -21,12 +22,15 @@ from bluebottle.time_based.messages.teams import (
     UserTeamWithdrewNotification,
     ManagerTeamWithdrewNotification,
     UserTeamScheduledNotification,
+    UserTeamMemberScheduledNotification,
     CaptainTeamMemberWithdrewNotification,
     UserTeamMemberWithdrewNotification,
     UserTeamMemberTeamWithdrewNotification,
     CaptainTeamMemberRemovedNotification,
     UserTeamMemberRemovedNotification,
 )
+from bluebottle.time_based.messages.messages import TeamParticipantRemovedNotification
+from bluebottle.time_based.messages.thank_you import TeamThankYouNotification
 from bluebottle.time_based.models import Team, TeamMember
 from bluebottle.time_based.states.participants import (
     TeamScheduleParticipantStateMachine,
@@ -55,7 +59,29 @@ class TeamTriggers(TriggerManager):
             is_admin
         )
 
+    def no_review_needed(effect):
+        """No review needed"""
+        return not effect.instance.activity.review
+
+    def is_captain(effect):
+        """Is captain"""
+        user = effect.options.get('user')
+        return user and effect.instance.user_id == user.id
+
+    def captain_has_other_team(effect):
+        """Captain already started another team"""
+        return Team.objects.filter(
+            activity=effect.instance.activity,
+            user=effect.instance.user
+        ).exclude(pk=effect.instance.pk).exists()
+
     triggers = [
+        TransitionTrigger(
+            TeamStateMachine.succeed,
+            effects=[
+                NotificationEffect(TeamThankYouNotification),
+            ],
+        ),
         TransitionTrigger(
             TeamStateMachine.initiate,
             effects=[
@@ -64,6 +90,10 @@ class TeamTriggers(TriggerManager):
                 CreateTeamRegistrationEffect,
                 TransitionEffect(
                     TeamStateMachine.accept, conditions=[should_auto_accept]
+                ),
+                NotificationEffect(
+                    TeamJoinedNotification,
+                    conditions=[no_review_needed, is_captain, captain_has_other_team]
                 ),
             ],
         ),
@@ -89,6 +119,7 @@ class TeamTriggers(TriggerManager):
             TeamStateMachine.schedule,
             effects=[
                 NotificationEffect(UserTeamScheduledNotification),
+                NotificationEffect(UserTeamMemberScheduledNotification),
             ],
         ),
         TransitionTrigger(
@@ -291,6 +322,10 @@ class TeamMemberTriggers(TriggerManager):
                 RelatedTransitionEffect(
                     "participants",
                     TeamScheduleParticipantStateMachine.auto_remove,
+                ),
+                NotificationEffect(
+                    TeamParticipantRemovedNotification,
+                    conditions=[is_not_captain],
                 ),
             ],
         ),

@@ -796,7 +796,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamScheduleUserAppliedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have applied to the activity "Save the world!"')
+        self.assertSubject('Your team\'s application for "Save the world!" is being reviewed')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
@@ -1099,3 +1099,58 @@ class TeamMemberNotificationTestCase(NotificationTestCase):
             self.activity.get_absolute_url() + f'?teamId={self.team.pk}'
         )
         self.assertActionTitle('View team')
+
+
+class TeamInviteNotificationTestCase(NotificationTestCase):
+    invite_text = (
+        "You can invite people to your team while you wait to be scheduled "
+        "or do it when the date, time and location is confirmed."
+    )
+
+    def setUp(self):
+        self.captain = BlueBottleUserFactory.create(first_name='Frans')
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity="teams",
+            review=False,
+        )
+        self.registration = TeamScheduleRegistrationFactory.create(
+            activity=self.activity,
+            user=self.captain,
+        )
+        self.team = TeamFactory.create(
+            registration=self.registration,
+            activity=self.activity,
+            user=self.captain,
+        )
+
+    def test_team_applied(self):
+        self.obj = self.registration
+        self.message_class = TeamAppliedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertBodyContains(self.invite_text)
+
+    def test_team_registration_accepted(self):
+        self.obj = self.registration
+        self.message_class = UserTeamRegistrationAcceptedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team has been selected for the activity "Save the world!"')
+        self.assertBodyContains(self.invite_text)
+
+    def test_team_scheduled(self):
+        slot = self.team.slots.first()
+        slot.start = now() + timedelta(days=2)
+        slot.duration = timedelta(hours=2)
+        slot.location = GeolocationFactory.create()
+        slot.save()
+
+        self.obj = self.team
+        self.message_class = UserTeamScheduledNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team has been scheduled for the activity "Save the world!"')
+        self.assertBodyContains(
+            "You can invite people to your team and let them join your team."
+        )

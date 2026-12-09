@@ -236,6 +236,10 @@ class RelatedResourceOwnerPermission(ResourceOwnerPermission):
 class TenantConditionalOpenClose(BasePermission):
     """ Allows access only to authenticated users. """
 
+    def has_permission(self, request, view):
+        # The check does not depend on the model, so do not require the view to have one.
+        return self.has_action_permission(request.method, request.user, None)
+
     def has_object_action_permission(self, action, user, obj):
         try:
             settings = MemberPlatformSettings.load()

@@ -65,6 +65,8 @@ class PlatformPageDetail(CMSDetailView):
     queryset = PlatformPage.objects
 
     permission_classes = [PlatformPagePermission]
+    # PlatformPagePermission decides which pages are visible on closed platforms
+    open_on_closed_platform = True
 
     def get_object(self, queryset=None):
         queryset = self.get_queryset()

@@ -81,7 +81,7 @@ class UserApiIntegrationTest(BluebottleTestCase):
         attributes = [
             'first-name', 'last-name', 'about-me', 'full-name', 'required',
             'birthdate', 'phone-number', 'email', 'search-distance',
-            'any-search-distance', 'exclude-online', 'matching-options-set',
+            'any-search-distance', 'show-online-activities', 'matching-options-set',
             'remote-id', 'subscribed', 'receive-reminder-emails',
             'campaign-notifications', 'has-usable-password'
         ]
@@ -129,7 +129,7 @@ class UserApiIntegrationTest(BluebottleTestCase):
         fields = [
             'first-name', 'last-name', 'about-me', 'full-name', 'required',
             'birthdate', 'phone-number', 'email', 'search-distance',
-            'any-search-distance', 'exclude-online', 'matching-options-set',
+            'any-search-distance', 'show-online-activities', 'matching-options-set',
             'remote-id', 'subscribed', 'receive-reminder-emails',
             'campaign-notifications', 'has-usable-password',
         ]

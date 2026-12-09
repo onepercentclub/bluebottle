@@ -1,19 +1,22 @@
 import hashlib
 from builtins import object
 
-from django.urls import reverse
-from rest_framework import serializers
-from rest_framework_json_api.serializers import ModelSerializer
-
 from bluebottle.activities.utils import get_stats_for_activities
-from bluebottle.files.serializers import IMAGE_SIZES, ImageField, ImageSerializer
-from bluebottle.organizations.models import Organization, OrganizationContact
+from bluebottle.bluebottle_drf2.serializers import (
+    ImageSerializer,
+)
+from bluebottle.files.serializers import IMAGE_SIZES, ImageField
+from bluebottle.organizations.models import Organization, OrganizationContact, OrganizationMember
 from bluebottle.utils.fields import (
     RichTextField,
     ValidationErrorsField,
     RequiredErrorsField,
 )
 from bluebottle.utils.serializers import NoCommitMixin, ResourcePermissionField
+from django.urls import reverse
+from rest_framework import serializers
+from rest_framework_json_api.relations import ResourceRelatedField
+from rest_framework_json_api.serializers import ModelSerializer
 
 
 class OrganizationImageSerializer(ImageSerializer):
@@ -41,8 +44,7 @@ class OrganizationLogoSerializer(ImageSerializer):
 class OrganizationPreviewSerializer(ModelSerializer):
     image = serializers.SerializerMethodField()
     logo = serializers.SerializerMethodField()
-    open_activities_count = serializers.ReadOnlyField()
-    succeeded_activities_count = serializers.ReadOnlyField()
+    activity_count = serializers.SerializerMethodField()
     slogan = serializers.ReadOnlyField()
     story = serializers.ReadOnlyField()
 
@@ -50,6 +52,12 @@ class OrganizationPreviewSerializer(ModelSerializer):
     website = serializers.ReadOnlyField()
 
     created = serializers.ReadOnlyField()
+
+    def get_activity_count(self, obj):
+        return {
+            'succeeded': obj.succeeded_activities_count,
+            'open': obj.open_activities_count
+        }
 
     class Meta:
         model = Organization
@@ -62,8 +70,9 @@ class OrganizationPreviewSerializer(ModelSerializer):
             "slogan",
             "story",
             "website",
-            "open_activities_count",
-            "succeeded_activities_count",
+            "verified",
+            "archived",
+            "activity_count",
         )
         meta_fields = (
             "created",
@@ -124,7 +133,7 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
             'id', 'name', 'slug', 'description', 'slogan', 'story',
             'website', 'owner', 'logo', 'image',
             'color', 'background_color', 'text_color',
-            'required', 'errors', 'verified',
+            'required', 'errors', 'verified', 'archived'
         )
 
         meta_fields = ['created', 'updated', 'errors', 'required', 'permissions']
@@ -134,15 +143,54 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
         included_resources = ['owner', 'logo', 'image', ]
 
 
+class OrganizationMemberSerializer(ModelSerializer):
+    included_serializers = {
+        'member': 'bluebottle.initiatives.serializers.MemberSerializer',
+    }
+
+    class Meta(object):
+        model = OrganizationMember
+        fields = ('id', 'member', 'role', 'created')
+
+    class JSONAPIMeta(object):
+        resource_name = 'organization-members'
+        included_resources = ['member']
+
+
 class OrganizationDetailSerializer(OrganizationSerializer):
     stats = serializers.SerializerMethodField()
+    members = ResourceRelatedField(many=True, read_only=True)
+
+    included_serializers = {
+        'owner': 'bluebottle.initiatives.serializers.MemberSerializer',
+        'members': 'bluebottle.organizations.serializers.OrganizationMemberSerializer',
+    }
 
     def get_stats(self, obj):
         return get_stats_for_activities(obj.activities.all())
 
+    def get_fields(self):
+        fields = super().get_fields()
+
+        user = self.context['request'].user
+        if not (
+            user.is_staff or
+            user.is_superuser or
+            (
+                self.instance and
+                user.is_authenticated and
+                self.instance.members.filter(member=user).exists()
+            )
+        ):
+            del fields['members']
+        return fields
+
     class Meta(OrganizationSerializer.Meta):
-        fields = OrganizationSerializer.Meta.fields + ('stats',)
+        fields = OrganizationSerializer.Meta.fields + ('stats', 'members')
         meta_fields = OrganizationSerializer.Meta.meta_fields + ['stats']
+
+    class JSONAPIMeta(OrganizationSerializer.JSONAPIMeta):
+        included_resources = ['owner', 'members', 'members.member']
 
 
 class OrganizationContactSerializer(NoCommitMixin, ModelSerializer):

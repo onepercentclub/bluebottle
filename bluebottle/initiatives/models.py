@@ -255,14 +255,12 @@ class Initiative(TriggerMixin, ValidatedModelMixin, models.Model):
         except InitiativePlatformSettings.DoesNotExist:
             pass
 
-        if (
-            not self.organization
-            and self.owner
-            and self.owner.partner_organization
-            and self.has_organization is not False
-        ):
+        member_organization = (
+            self.owner.organization if self.owner and not self.organization else None
+        )
+        if member_organization and self.has_organization is not False:
             self.has_organization = True
-            self.organization = self.owner.partner_organization
+            self.organization = member_organization
 
         if self.has_organization is None and (
             self.organization or self.organization_contact
@@ -290,13 +288,15 @@ SEARCH_FILTERS = {
     "office_region": (_("Work location region"), _("Select a region")),
     'open': (_('Open initiatives'), _("Make a choice")),
     "is_local": (_("Local / From partner"), _("Make a choice")),
+    "platform": (_("Partner platform"), _("select a partner platform")),
 
 }
 
 ACTIVITY_SEARCH_FILTERS = [
     (k, v[0]) for k, v in SEARCH_FILTERS.items() if k in [
         "country", "date", "distance", "is_online", "is_local", "skill",
-        "team_activity", "theme", "category", "office", "office_subregion", "office_region"
+        "team_activity", "theme", "category", "office", "office_subregion", "office_region",
+        "platform"
     ]
 ]
 
@@ -337,7 +337,6 @@ class InitiativePlatformSettings(BasePlatformSettings):
     ACTIVITY_TYPES = (
         ("funding", _("Funding")),
         ("grantapplication", _("Grant Application")),
-        ("periodactivity", _("Activity during a period")),
         ("dateactivity", _("Activity on a specific date")),
         ("deadlineactivity", _("Activity within a deadline")),
         ("scheduleactivity", _("Scheduled activity")),
@@ -649,11 +648,12 @@ class Theme(SortableTranslatableModel):
     )
 
     def __str__(self):
-        return self.name
+        return self.safe_translation_getter('name', any_language=True) or self.slug
 
     def save(self, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
+            name = self.safe_translation_getter('name', any_language=True) or ''
+            self.slug = slugify(name)
 
         super(Theme, self).save(**kwargs)
 

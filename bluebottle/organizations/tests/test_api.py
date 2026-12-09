@@ -25,7 +25,7 @@ from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.organizations.models import Organization
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
-    OrganizationContactFactory, OrganizationFactory
+    OrganizationContactFactory, OrganizationFactory, OrganizationMemberFactory
 )
 from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient, get_first_included_by_type
 from bluebottle.time_based.tests.factories import (
@@ -101,6 +101,16 @@ class OrganizationListTestCase(OrganizationsEndpointTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['meta']['pagination']['count'], 5)
+
+    def test_api_organizations_list_excludes_archived(self):
+        self.organization_1.archived = True
+        self.organization_1.save()
+
+        response = self.client.get(reverse('organization_list'), user=self.user_1)
+
+        self.assertEqual(response.data['meta']['pagination']['count'], 4)
+        ids = [item['id'] for item in response.json()['data']]
+        self.assertNotIn(str(self.organization_1.pk), ids)
 
     def test_api_organizations_search(self):
         """
@@ -275,6 +285,64 @@ class OrganizationDetailTestCase(OrganizationsEndpointTestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK)
         finally:
             MemberPlatformSettings.objects.update(closed=False)
+
+
+class OrganizationDetailMembersTestCase(OrganizationsEndpointTestCase):
+    def setUp(self):
+        super().setUp()
+        self.colleague = OrganizationMemberFactory.create(
+            organization=self.organization_1, role='manager'
+        )
+        self.member = OrganizationMemberFactory.create(organization=self.organization_1)
+        self.url = reverse('organization_detail', kwargs={'pk': self.organization_1.pk})
+
+    def get(self, user=None):
+        return self.client.get(self.url, user=user)
+
+    def assert_members_visible(self, response):
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(
+            len(data['data']['relationships']['members']['data']), 2
+        )
+        included = {(i['type'], i['id']): i for i in data['included']}
+        membership = included[('organization-members', str(self.colleague.pk))]
+        self.assertEqual(membership['attributes']['role'], 'manager')
+        self.assertIn(('members', str(self.colleague.member.pk)), included)
+
+    def assert_members_hidden(self, response):
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertNotIn('members', data['data']['relationships'])
+        self.assertNotIn(
+            'organization-members', [i['type'] for i in data.get('included', [])]
+        )
+
+    def test_member(self):
+        self.assert_members_visible(self.get(self.member.member))
+
+    def test_staff(self):
+        self.assert_members_visible(
+            self.get(BlueBottleUserFactory.create(is_staff=True))
+        )
+
+    def test_superuser(self):
+        self.assert_members_visible(
+            self.get(BlueBottleUserFactory.create(is_superuser=True))
+        )
+
+    def test_anonymous(self):
+        self.assert_members_hidden(self.get())
+
+    def test_other_user(self):
+        self.assert_members_hidden(self.get(self.user_2))
+
+    def test_owner_without_membership(self):
+        self.assert_members_hidden(self.get(self.user_1))
+
+    def test_member_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2)
+        self.assert_members_hidden(self.get(other.member))
 
 
 class ManageOrganizationListTestCase(OrganizationsEndpointTestCase):
@@ -557,6 +625,25 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         self.search()
         self.assertFound(organizations)
 
+    def test_list_excludes_archived(self):
+        organizations = OrganizationFactory.create_batch(2)
+        OrganizationFactory.create(archived=True)
+
+        self.search()
+        self.assertFound(organizations)
+
+    def test_archive_updates_index(self):
+        organization = OrganizationFactory.create()
+
+        self.search()
+        self.assertFound([organization])
+
+        organization.archived = True
+        organization.save()
+
+        self.search()
+        self.assertFound([])
+
     def test_list_empty(self):
         self.search()
         self.assertFound([])
@@ -587,8 +674,8 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertEqual(attributes['slug'], organization.slug)
         self.assertEqual(attributes['slogan'], 'Helping people in need')
         self.assertEqual(attributes['website'], 'https://example.com')
-        self.assertEqual(attributes['open-activities-count'], 0)
-        self.assertEqual(attributes['succeeded-activities-count'], 0)
+        self.assertEqual(attributes['verified'], False)
+        self.assertEqual(attributes['activity-count'], {'succeeded': 0, 'open': 0})
 
         image = attributes['image']
         self.assertTrue(
@@ -620,8 +707,7 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         self.search()
         attributes = self.get_result(organization)['attributes']
 
-        self.assertEqual(attributes['open-activities-count'], 3)
-        self.assertEqual(attributes['succeeded-activities-count'], 1)
+        self.assertEqual(attributes['activity-count'], {'succeeded': 1, 'open': 3})
 
     def test_activity_count_updates_index(self):
         organization = OrganizationFactory.create()
@@ -629,16 +715,14 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
 
         self.search()
         attributes = self.get_result(organization)['attributes']
-        self.assertEqual(attributes['open-activities-count'], 1)
-        self.assertEqual(attributes['succeeded-activities-count'], 0)
+        self.assertEqual(attributes['activity-count'], {'succeeded': 0, 'open': 1})
 
         activity.status = 'succeeded'
         activity.save()
 
         self.search()
         attributes = self.get_result(organization)['attributes']
-        self.assertEqual(attributes['open-activities-count'], 0)
-        self.assertEqual(attributes['succeeded-activities-count'], 1)
+        self.assertEqual(attributes['activity-count'], {'succeeded': 1, 'open': 0})
 
     def test_update_organization_updates_index(self):
         organization = OrganizationFactory.create(name='Old name')
@@ -716,15 +800,26 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         self.search('')
         self.assertFound(organizations)
 
-    def test_sort_default_created_descending(self):
-        newest = OrganizationFactory.create(created=now() - timedelta(days=1))
-        oldest = OrganizationFactory.create(created=now() - timedelta(days=10))
-        middle = OrganizationFactory.create(created=now() - timedelta(days=5))
+    def test_sort_default_name(self):
+        charlie = OrganizationFactory.create(name='charlie')
+        alpha = OrganizationFactory.create(name='Alpha')
+        bravo = OrganizationFactory.create(name='Bravo')
 
         self.search()
         self.assertEqual(
             [item['id'] for item in self.data['data']],
-            [str(newest.pk), str(middle.pk), str(oldest.pk)]
+            [str(alpha.pk), str(bravo.pk), str(charlie.pk)]
+        )
+
+    def test_sort_name_descending(self):
+        charlie = OrganizationFactory.create(name='charlie')
+        alpha = OrganizationFactory.create(name='Alpha')
+        bravo = OrganizationFactory.create(name='Bravo')
+
+        self.search(sort='-name')
+        self.assertEqual(
+            [item['id'] for item in self.data['data']],
+            [str(charlie.pk), str(bravo.pk), str(alpha.pk)]
         )
 
     def test_sort_created(self):
@@ -750,13 +845,13 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         )
 
     def test_sort_unknown_falls_back_to_default(self):
-        newest = OrganizationFactory.create(created=now() - timedelta(days=1))
-        oldest = OrganizationFactory.create(created=now() - timedelta(days=10))
+        beta = OrganizationFactory.create(name='Beta')
+        alpha = OrganizationFactory.create(name='Alpha')
 
         self.search(sort='foo')
         self.assertEqual(
             [item['id'] for item in self.data['data']],
-            [str(newest.pk), str(oldest.pk)]
+            [str(alpha.pk), str(beta.pk)]
         )
 
     # Pagination

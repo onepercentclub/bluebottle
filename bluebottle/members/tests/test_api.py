@@ -27,6 +27,7 @@ from bluebottle.offices.tests.factories import LocationFactory
 from bluebottle.segments.tests.factories import SegmentTypeFactory, SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import PlaceFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory, OrganizationMemberFactory
 from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient, APITestCase
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateActivitySlotFactory, DateParticipantFactory,
@@ -1207,6 +1208,27 @@ class RefreshTokenTest(BluebottleTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()['id'], self.user.pk)
 
+    def test_refresh_preserves_impersonation_claims(self):
+        impersonator = BlueBottleUserFactory.create()
+        jwt_payload_handler = api_settings.JWT_PAYLOAD_HANDLER
+        jwt_encode_handler = api_settings.JWT_ENCODE_HANDLER
+
+        payload = jwt_payload_handler(self.user)
+        payload['exp'] = datetime.utcnow() + properties.JWT_EXPIRATION_DELTA - timedelta(minutes=35)
+        payload['orig_iat'] = timegm((datetime.now() - timedelta(minutes=35)).utctimetuple())
+        payload['impersonated'] = True
+        payload['impersonator'] = impersonator.pk
+        token = "JWT {0}".format(jwt_encode_handler(payload))
+
+        response = self.client.get(self.url, token=token)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        new_token = response['Refresh-Token'].split(' ', 1)[1]
+        decoded = jwt.decode(
+            new_token, algorithms='HS256', options=dict(verify_signature=False)
+        )
+        self.assertTrue(decoded['impersonated'])
+        self.assertEqual(decoded['impersonator'], impersonator.pk)
+
 
 class UserAPITestCase(BluebottleTestCase):
 
@@ -1443,6 +1465,21 @@ class CurrentMemberAPITestCase(APITestCase):
         self.assertAttribute('last-name')
         self.assertMeta('permissions')
 
+    def test_get_impersonated(self):
+        impersonator = BlueBottleUserFactory.create()
+        token = self.user.get_jwt_token(impersonator=impersonator)
+        self.response = self.client.get(
+            self.url,
+            HTTP_AUTHORIZATION="JWT {0}".format(token)
+        )
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertTrue(self.response.json()['data']['meta']['impersonated'])
+
+    def test_get_not_impersonated(self):
+        self.perform_get(user=self.user)
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertFalse(self.response.json()['data']['meta']['impersonated'])
+
     def test_get_logged_out(self):
         self.perform_get()
         self.assertStatus(status.HTTP_401_UNAUTHORIZED)
@@ -1462,6 +1499,32 @@ class CurrentMemberAPITestCase(APITestCase):
         self.assertEqual(
             self.response.json()['data']['attributes']['has-votes'],
             True
+        )
+
+    def test_organization(self):
+        organization = OrganizationFactory.create(name='GoodUp')
+        OrganizationMemberFactory.create(member=self.user, organization=organization)
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertRelationship('organization', [organization])
+        included = [
+            item for item in self.response.json()['included']
+            if item['type'] == 'organizations'
+        ]
+        self.assertEqual(len(included), 1)
+        self.assertEqual(included[0]['id'], str(organization.pk))
+        self.assertEqual(included[0]['attributes']['name'], 'GoodUp')
+        self.assertEqual(included[0]['attributes']['slug'], organization.slug)
+        self.assertNotIn('members', included[0].get('relationships', {}))
+        self.assertNotIn('stats', included[0].get('meta', {}))
+
+    def test_without_organization(self):
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertIsNone(
+            self.response.json()['data']['relationships']['organization']['data']
         )
 
 

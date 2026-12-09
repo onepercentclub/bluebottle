@@ -6,6 +6,16 @@ from bluebottle.fsm.triggers import (
     ModelDeletedTrigger
 )
 from bluebottle.notifications.effects import NotificationEffect
+from bluebottle.activity_pub.effects import (
+    SendTeamJoinEffect,
+    SendSupplierTeamJoinEffect,
+    SendTeamMemberJoinEffect,
+    SendTeamLeaveEffect,
+    SendTeamMemberLeaveEffect,
+    SendTeamMemberRemoveEffect,
+    SyncRelatedEvent,
+    SendRemoveTeamEffect,
+)
 from bluebottle.time_based.effects.teams import (
     CreateTeamRegistrationEffect,
     CreateCaptainTeamMemberEffect,
@@ -13,6 +23,7 @@ from bluebottle.time_based.effects.teams import (
     CreateTeamMemberSlotParticipantsEffect,
     DeleteTeamMemberSlotParticipantsEffect,
 )
+from bluebottle.time_based.messages.registrations import TeamJoinedNotification
 from bluebottle.time_based.messages.teams import (
     CaptainTeamMemberJoinedNotification,
     ManagerTeamRemovedNotification,
@@ -26,10 +37,12 @@ from bluebottle.time_based.messages.teams import (
     CaptainTeamMemberRemovedNotification,
     UserTeamMemberRemovedNotification,
 )
+from bluebottle.time_based.messages.thank_you import TeamThankYouNotification
 from bluebottle.time_based.models import Team, TeamMember
 from bluebottle.time_based.states.participants import (
     TeamScheduleParticipantStateMachine,
 )
+from bluebottle.time_based.states.registrations import RegistrationStateMachine
 from bluebottle.time_based.states.slots import TeamScheduleSlotStateMachine
 from bluebottle.time_based.states.teams import TeamStateMachine, TeamMemberStateMachine
 
@@ -44,17 +57,42 @@ class TeamTriggers(TriggerManager):
             (not hasattr(effect.instance, 'user') or effect.instance.user != user) and
             (user.is_staff or user.is_superuser)
         )
+        registration = getattr(effect.instance, 'registration', None)
+        registration_accepted = registration and registration.status == 'accepted'
+
+        # Adopted activities wait for supplier Accept of the registration Join.
+        if getattr(effect.instance.activity, 'is_adopted', False):
+            return registration_accepted or is_admin
+
         return (
             not effect.instance.activity.review or
-            (
-                hasattr(effect.instance, 'registration') and
-                effect.instance.registration and
-                effect.instance.registration.status == 'accepted'
-            ) or
+            registration_accepted or
             is_admin
         )
 
+    def no_review_needed(effect):
+        """No review needed"""
+        return not effect.instance.activity.review
+
+    def is_captain(effect):
+        """Is captain"""
+        user = effect.options.get('user')
+        return user and effect.instance.user_id == user.id
+
+    def captain_has_other_team(effect):
+        """Captain already started another team"""
+        return Team.objects.filter(
+            activity=effect.instance.activity,
+            user=effect.instance.user
+        ).exclude(pk=effect.instance.pk).exists()
+
     triggers = [
+        TransitionTrigger(
+            TeamStateMachine.succeed,
+            effects=[
+                NotificationEffect(TeamThankYouNotification),
+            ],
+        ),
         TransitionTrigger(
             TeamStateMachine.initiate,
             effects=[
@@ -63,6 +101,10 @@ class TeamTriggers(TriggerManager):
                 CreateTeamRegistrationEffect,
                 TransitionEffect(
                     TeamStateMachine.accept, conditions=[should_auto_accept]
+                ),
+                NotificationEffect(
+                    TeamJoinedNotification,
+                    conditions=[no_review_needed, is_captain, captain_has_other_team]
                 ),
             ],
         ),
@@ -103,6 +145,7 @@ class TeamTriggers(TriggerManager):
                 ),
                 NotificationEffect(UserTeamRemovedNotification),
                 NotificationEffect(ManagerTeamRemovedNotification),
+                SendRemoveTeamEffect
             ],
         ),
         TransitionTrigger(
@@ -116,6 +159,8 @@ class TeamTriggers(TriggerManager):
                     "slots",
                     TeamScheduleSlotStateMachine.restore,
                 ),
+                SendTeamJoinEffect,
+                SendSupplierTeamJoinEffect,
             ],
         ),
         TransitionTrigger(
@@ -129,6 +174,7 @@ class TeamTriggers(TriggerManager):
                     "team_members",
                     TeamMemberStateMachine.cancel,
                 ),
+                SendTeamLeaveEffect,
             ],
         ),
         TransitionTrigger(
@@ -155,8 +201,14 @@ class TeamTriggers(TriggerManager):
                     "team_members",
                     TeamMemberStateMachine.withdraw,
                 ),
+                RelatedTransitionEffect(
+                    "registration",
+                    RegistrationStateMachine.withdraw,
+                ),
                 NotificationEffect(UserTeamWithdrewNotification),
                 NotificationEffect(ManagerTeamWithdrewNotification),
+                SendTeamLeaveEffect,
+                SyncRelatedEvent,
             ],
         ),
         TransitionTrigger(
@@ -170,6 +222,13 @@ class TeamTriggers(TriggerManager):
                     'team_members',
                     TeamMemberStateMachine.reapply,
                 ),
+                RelatedTransitionEffect(
+                    "registration",
+                    RegistrationStateMachine.restore,
+                ),
+                SendTeamJoinEffect,
+                SendSupplierTeamJoinEffect,
+                SyncRelatedEvent,
             ]
         ),
     ]
@@ -177,10 +236,8 @@ class TeamTriggers(TriggerManager):
 
 @register(TeamMember)
 class TeamMemberTriggers(TriggerManager):
-    def is_not_captain(self):
-        return (
-            self.instance.team.user != self.instance.user
-        )
+    def is_not_captain(effect):
+        return not effect.instance.is_captain
 
     triggers = [
         TransitionTrigger(
@@ -195,6 +252,7 @@ class TeamMemberTriggers(TriggerManager):
                     CaptainTeamMemberJoinedNotification,
                     conditions=[is_not_captain],
                 ),
+                SendTeamMemberJoinEffect,
             ]
         ),
         TransitionTrigger(
@@ -210,6 +268,7 @@ class TeamMemberTriggers(TriggerManager):
                 NotificationEffect(
                     UserTeamMemberWithdrewNotification
                 ),
+                SendTeamMemberLeaveEffect,
             ],
         ),
         TransitionTrigger(
@@ -217,8 +276,9 @@ class TeamMemberTriggers(TriggerManager):
             effects=[
                 RelatedTransitionEffect(
                     'participants',
-                    TeamScheduleParticipantStateMachine.restore,
-                )
+                    TeamScheduleParticipantStateMachine.reapply,
+                ),
+                SendTeamMemberJoinEffect,
             ]
         ),
         TransitionTrigger(
@@ -245,24 +305,6 @@ class TeamMemberTriggers(TriggerManager):
             ]
         ),
         TransitionTrigger(
-            TeamMemberStateMachine.withdraw,
-            effects=[
-                RelatedTransitionEffect(
-                    "participants",
-                    TeamScheduleParticipantStateMachine.withdraw,
-                ),
-            ],
-        ),
-        TransitionTrigger(
-            TeamMemberStateMachine.reapply,
-            effects=[
-                RelatedTransitionEffect(
-                    "participants",
-                    TeamScheduleParticipantStateMachine.reapply,
-                ),
-            ],
-        ),
-        TransitionTrigger(
             TeamMemberStateMachine.auto_remove,
             effects=[
                 RelatedTransitionEffect(
@@ -284,6 +326,7 @@ class TeamMemberTriggers(TriggerManager):
                 NotificationEffect(
                     UserTeamMemberRemovedNotification
                 ),
+                SendTeamMemberRemoveEffect,
             ],
         ),
         TransitionTrigger(
@@ -293,6 +336,26 @@ class TeamMemberTriggers(TriggerManager):
                     "participants",
                     TeamScheduleParticipantStateMachine.readd,
                 ),
+                SendTeamMemberJoinEffect,
+            ],
+        ),
+        TransitionTrigger(
+            TeamMemberStateMachine.reject,
+            effects=[
+                RelatedTransitionEffect(
+                    "participants",
+                    TeamScheduleParticipantStateMachine.reject,
+                ),
+            ],
+        ),
+        TransitionTrigger(
+            TeamMemberStateMachine.accept,
+            effects=[
+                RelatedTransitionEffect(
+                    "participants",
+                    TeamScheduleParticipantStateMachine.accept,
+                ),
+                SendTeamMemberJoinEffect,
             ],
         ),
         TransitionTrigger(

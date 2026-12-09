@@ -252,16 +252,6 @@ class BlueBottleBaseUser(AbstractBaseUser, PermissionsMixin):
     twitter = models.CharField(_('twitter profile'), blank=True, max_length=15)
     skypename = models.CharField(_('skype profile'), blank=True, max_length=32)
 
-    partner_organization = models.ForeignKey(
-        'organizations.Organization',
-        blank=True, null=True,
-        help_text=_('Users that are connected to a partner organisation '
-                    'will skip the organisation step in initiative create.'),
-        related_name='partner_organization_members',
-        verbose_name=_('Partner organisation'),
-        on_delete=models.CASCADE
-    )
-
     is_anonymized = models.BooleanField(_('Is anonymized'), default=False)
     welcome_email_is_sent = models.BooleanField(_('Welcome email is sent'), default=False)
 
@@ -353,7 +343,7 @@ class BlueBottleBaseUser(AbstractBaseUser, PermissionsMixin):
         self.facebook = ''
         self.twitter = ''
         self.skypename = ''
-        self.partner_organization = None
+        self.organization_memberships.all().delete()
 
         if self.avatar:
             self.avatar.delete()
@@ -382,11 +372,14 @@ class BlueBottleBaseUser(AbstractBaseUser, PermissionsMixin):
         msg.content_subtype = 'html'  # Main content is now text/html
         msg.send()
 
-    def get_jwt_token(self):
+    def get_jwt_token(self, impersonator=None):
         jwt_encode_handler = api_settings.JWT_ENCODE_HANDLER
         jwt_payload_handler = api_settings.JWT_PAYLOAD_HANDLER
 
         payload = jwt_payload_handler(self)
+        if impersonator is not None:
+            payload['impersonated'] = True
+            payload['impersonator'] = impersonator.pk
         token = jwt_encode_handler(payload)
         return token
 
@@ -469,7 +462,7 @@ class BlueBottleBaseUser(AbstractBaseUser, PermissionsMixin):
 
     def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
         self.generate_username()
-        super(BlueBottleBaseUser, self).save(force_insert, force_update, using, update_fields)
+        super().save(force_insert, force_update, using, update_fields)
 
 
 @receiver(post_save)

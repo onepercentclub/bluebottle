@@ -310,13 +310,19 @@ class ContributionList(JsonApiViewMixin, ListAPIView):
             queryset = queryset.filter(
                 Q(start__gte=now())
                 | Q(contributor__status__in=['new', 'accepted'])
-                | Q(contributor__participant__slot__status__in=['new', 'running'])
+                | Q(contributor__teamscheduleparticipant__slot__status__in=['new'])
+                | Q(contributor__scheduleparticipant__slot__status__in=['new'])
+                | Q(contributor__periodicparticipant__slot__status__in=['new', 'running'])
             ).order_by("start")
         else:
             queryset = queryset.filter(
                 start__lte=now(),
             ).exclude(
-                contributor__participant__slot__status__in=['new', 'running']
+                contributor__scheduleparticipant__slot__status__in=['new', 'running']
+            ).exclude(
+                contributor__teamscheduleparticipant__slot__status__in=['new']
+            ).exclude(
+                contributor__periodicparticipant__slot__status__in=['new', 'running']
             ).exclude(
                 contributor__status__in=['new', 'accepted']
             ).order_by("-start")
@@ -470,11 +476,15 @@ class RelatedContributorListView(JsonApiViewMixin, ListAPIView):
                     Q(user=self.request.user)
                     | Q(activity__owner=self.request.user)
                     | Q(activity__initiative__activity_manager=self.request.user)
-                    | Q(status__in=("accepted", "succeeded", "scheduled"))
+                    | (
+                        Q(status__in=("accepted", "succeeded", "scheduled")) &
+                        Q(remote_user__isnull=True)
+                    )
                 ).order_by("-id")
         else:
             queryset = self.queryset.filter(
-                status__in=("accepted", "succeeded", "scheduled")
+                status__in=("accepted", "succeeded", "scheduled"),
+                remote_user__isnull=True
             ).order_by("-id")
 
         status = self.request.query_params.get('filter[status]')

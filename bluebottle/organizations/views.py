@@ -3,7 +3,7 @@ from bluebottle.organizations.filters import OrganizationSearchFilter
 from bluebottle.organizations.models import (
     Organization, OrganizationContact, OrganizationMember
 )
-from bluebottle.organizations.permissions import IsOrganizationMember, IsOrganizationMemberOrStaff
+from bluebottle.organizations.permissions import IsOrganizationMember, IsOrganizationManagerOrStaff
 from bluebottle.organizations.serializers import (
     OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer,
     OrganizationImageSerializer, OrganizationLogoSerializer, OrganizationMemberCreateSerializer,
@@ -137,7 +137,7 @@ class OrganizationMemberDetail(JsonApiViewMixin, generics.DestroyAPIView):
     model = OrganizationMember
     queryset = OrganizationMember.objects.all()
     serializer_class = OrganizationMemberSerializer
-    permission_classes = (IsAuthenticated, IsOrganizationMemberOrStaff)
+    permission_classes = (IsAuthenticated, IsOrganizationManagerOrStaff)
 
     def perform_destroy(self, instance):
         is_last_manager = (

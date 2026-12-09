@@ -712,14 +712,14 @@ class OrganizationManageTestCase(OrganizationsEndpointTestCase):
 
     def test_add_as_member(self):
         response = self.add(self.outsider.email, self.colleague.member)
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
-        self.assertTrue(self.organization_1.members.filter(member=self.outsider).exists())
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(self.organization_1.members.filter(member=self.outsider).exists())
 
     def test_add_new_email_as_member(self):
         MemberPlatformSettings.objects.update(closed=True)
         response = self.add('new.person@example.com', self.colleague.member)
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
-        self.assertTrue(Member.objects.filter(email='new.person@example.com').exists())
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Member.objects.filter(email='new.person@example.com').exists())
 
     def test_add_as_outsider(self):
         response = self.add(self.outsider.email, BlueBottleUserFactory.create())
@@ -746,13 +746,18 @@ class OrganizationManageTestCase(OrganizationsEndpointTestCase):
     def test_remove_member_as_member(self):
         other = OrganizationMemberFactory.create(organization=self.organization_1)
         response = self.remove(other, self.colleague.member)
-        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertFalse(self.organization_1.members.filter(pk=other.pk).exists())
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(self.organization_1.members.filter(pk=other.pk).exists())
 
-    def test_remove_last_manager_as_member(self):
+    def test_remove_manager_as_member(self):
         response = self.remove(self.manager, self.colleague.member)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(self.organization_1.members.filter(pk=self.manager.pk).exists())
+
+    def test_remove_manager_as_manager_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2, role='manager')
+        response = self.remove(self.colleague, other.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_remove_member_as_outsider(self):
         response = self.remove(self.colleague, self.outsider)

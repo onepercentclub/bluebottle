@@ -7,7 +7,7 @@ from bluebottle.bluebottle_drf2.serializers import (
 )
 from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.organizations.models import Organization, OrganizationContact, OrganizationMember
-from bluebottle.organizations.permissions import IsOrganizationMemberOrStaff
+from bluebottle.organizations.permissions import IsOrganizationManagerOrStaff
 from bluebottle.scim.models import SCIMPlatformSettings
 from bluebottle.utils.fields import (
     RichTextField,
@@ -172,7 +172,7 @@ class OrganizationMemberCreateSerializer(OrganizationMemberSerializer):
         organization = data['organization']
 
         user = self.context['request'].user
-        if not IsOrganizationMemberOrStaff().has_object_action_permission(
+        if not IsOrganizationManagerOrStaff().has_object_action_permission(
             self.context['request'].method, user, organization
         ):
             raise PermissionDenied()

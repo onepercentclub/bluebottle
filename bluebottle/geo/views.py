@@ -82,10 +82,6 @@ class GeolocationList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     queryset = Geolocation.objects.all()
     serializer_class = GeolocationSerializer
 
-    prefetch_for_includes = {
-        'country': ['country'],
-    }
-
 
 class PlaceList(JsonApiViewMixin, CreateAPIView):
     queryset = Place.objects.all()

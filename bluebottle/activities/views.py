@@ -222,13 +222,6 @@ class ActivityList(JsonApiViewMixin, AutoPrefetchMixin, ListAPIView):
         OneOf(ResourcePermission, ActivityOwnerPermission),
     )
 
-    prefetch_for_includes = {
-        'initiative': ['initiative'],
-        'location': ['location'],
-        'owner': ['owner'],
-        'contributors': ['contributors']
-    }
-
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user

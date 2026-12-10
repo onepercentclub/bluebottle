@@ -73,10 +73,6 @@ class OrganizationList(AutoPrefetchMixin, generics.ListCreateAPIView):
         JSONWebTokenAuthentication,
     )
 
-    prefetch_for_includes = {
-        'owner': ['owner'],
-    }
-
 
 class OrganizationDetail(AutoPrefetchMixin, generics.RetrieveUpdateAPIView):
     model = Organization

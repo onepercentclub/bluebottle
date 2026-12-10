@@ -1660,11 +1660,6 @@ class Team(TriggerMixin, models.Model):
     def owner(self):
         return self.user
 
-    @property
-    def participant_limit(self):
-        if self.activity:
-            return getattr(self.activity.get_real_instance(), 'team_participant_limit', None)
-
     class Meta:
         verbose_name = _("Team")
         verbose_name_plural = _("Teams")

@@ -49,6 +49,10 @@ class CollectActivityListViewAPITestCase(APITestCase):
         settings.activity_types.append('collect')
         settings.save()
 
+    def test_get_not_allowed(self):
+        self.perform_get()
+        self.assertStatus(status.HTTP_405_METHOD_NOT_ALLOWED)
+
     def test_create_complete(self):
         self.perform_create(user=self.user)
         self.assertStatus(status.HTTP_201_CREATED)
@@ -468,6 +472,20 @@ class CollectActivityContributorListViewAPITestCase(APITestCase):
     def test_create_anonymous(self):
         self.perform_create()
         self.assertStatus(status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_closed_anonymous(self):
+        self.factory.create(**self.defaults)
+        MemberPlatformSettings.objects.update(closed=True)
+
+        self.perform_get()
+        self.assertStatus(status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_closed_user(self):
+        self.factory.create(**self.defaults)
+        MemberPlatformSettings.objects.update(closed=True)
+
+        self.perform_get(user=self.user)
+        self.assertStatus(status.HTTP_200_OK)
 
 
 class CollectActivityContributorTranistionListViewAPITestCase(APITestCase):

@@ -1,6 +1,5 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from rest_framework import generics
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 
@@ -57,7 +56,7 @@ class RelatedActivityMessageTemplateList(ActivityMessageTemplateMixin, JsonApiVi
         return super().get_queryset().filter(activity_id=self.kwargs['activity_id'])
 
 
-class ActivityMessageDefaultList(JsonApiViewMixin, generics.ListAPIView):
+class ActivityMessageDefaultList(JsonApiViewMixin, ListAPIView):
     serializer_class = ActivityMessageDefaultSerializer
     permission_classes = (IsAuthenticated,)
     pagination_class = None

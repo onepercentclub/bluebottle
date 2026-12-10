@@ -30,7 +30,8 @@ from bluebottle.utils.views import (
     CreateAPIView,
     RetrieveAPIView,
     JsonApiViewMixin,
-    RetrieveUpdateDestroyAPIView
+    RetrieveUpdateDestroyAPIView,
+    ViewPermissionsMixin,
 )
 
 mime = magic.Magic(mime=True)
@@ -210,7 +211,7 @@ class ImageDetail(JsonApiViewMixin, RetrieveUpdateDestroyAPIView):
     serializer_class = ImageSerializer
 
 
-class PrivateFileDetail(JsonApiViewMixin, RetrieveDestroyAPIView):
+class PrivateFileDetail(ViewPermissionsMixin, JsonApiViewMixin, RetrieveDestroyAPIView):
     permission_classes = (IsOwner,)
     queryset = PrivateDocument.objects.all()
     serializer_class = PrivateDocumentSerializer

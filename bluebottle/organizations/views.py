@@ -1,7 +1,13 @@
-from bluebottle.bluebottle_drf2.renderers import BluebottleJSONAPIRenderer, ElasticSearchJSONAPIRenderer
+from bluebottle.bluebottle_drf2.renderers import BluebottleJSONAPIRenderer
+from bluebottle.bluebottle_drf2.renderers import ElasticSearchJSONAPIRenderer
+from bluebottle.files.views import ImageContentView
 from bluebottle.organizations.filters import OrganizationSearchFilter
 from bluebottle.organizations.models import (
-    Organization, OrganizationContact, OrganizationMember
+    Organization, OrganizationMember
+    Organization,
+)
+from bluebottle.organizations.models import (
+    OrganizationContact
 )
 from bluebottle.organizations.permissions import IsOrganizationMember, IsOrganizationManagerOrStaff
 from bluebottle.organizations.serializers import (
@@ -12,10 +18,10 @@ from bluebottle.organizations.serializers import (
 )
 from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
-    IsAuthenticated, IsOwnerOrReadOnly, IsOwner, OneOf, TenantConditionalOpenClose
+    IsAuthenticated, IsOwnerOrReadOnly, OneOf, TenantConditionalOpenClose
 )
 from bluebottle.utils.views import (
-    ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination,
+    CreateAPIView, ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination, RetrieveUpdateAPIView,
 )
 from rest_framework import filters
 from rest_framework import generics
@@ -84,34 +90,14 @@ class OrganizationPreviewList(JsonApiViewMixin, ListAPIView):
     )
 
 
-class OrganizationSearchFilter(filters.SearchFilter):
-    search_param = "filter[search]"
-
-
-class OrganizationList(AutoPrefetchMixin, generics.ListCreateAPIView):
+class OrganizationList(JsonApiViewMixin, CreateAPIView):
     model = Organization
     queryset = Organization.objects.filter(archived=False)
     serializer_class = OrganizationSerializer
-    pagination_class = OrganizationPagination
-
-    filter_backends = (OrganizationSearchFilter, )
-
-    search_fields = ['name']
-
     permission_classes = (IsAuthenticated,)
-    renderer_classes = (BluebottleJSONAPIRenderer, )
-    parser_classes = (JSONParser, )
-
-    authentication_classes = (
-        JSONWebTokenAuthentication,
-    )
-
-    prefetch_for_includes = {
-        'owner': ['owner'],
-    }
 
 
-class OrganizationDetail(AutoPrefetchMixin, generics.RetrieveUpdateAPIView):
+class OrganizationDetail(JsonApiViewMixin, RetrieveUpdateAPIView):
     model = Organization
     queryset = Organization.objects.all()
     serializer_class = OrganizationDetailSerializer
@@ -119,11 +105,18 @@ class OrganizationDetail(AutoPrefetchMixin, generics.RetrieveUpdateAPIView):
         TenantConditionalOpenClose,
         OneOf(IsOwnerOrReadOnly, IsStaffMember, IsOrganizationMember),
     )
-    renderer_classes = (BluebottleJSONAPIRenderer, )
-    parser_classes = (JSONParser, )
-    authentication_classes = (
-        JSONWebTokenAuthentication,
-    )
+
+
+class OrganizationImage(ImageContentView):
+    queryset = Organization.objects
+    field = 'image'
+    allowed_sizes = OrganizationImageSerializer.sizes
+
+
+class OrganizationLogo(ImageContentView):
+    queryset = Organization.objects
+    field = 'logo'
+    allowed_sizes = OrganizationLogoSerializer.sizes
 
 
 class OrganizationMemberList(JsonApiViewMixin, generics.CreateAPIView):

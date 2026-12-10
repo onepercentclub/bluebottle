@@ -1,10 +1,11 @@
+import hashlib
 from builtins import object
 
 from bluebottle.activities.utils import get_stats_for_activities
 from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer,
-    SorlImageField,
 )
+from bluebottle.files.serializers import IMAGE_SIZES, ImageField
 from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.organizations.models import Organization, OrganizationContact, OrganizationMember
 from bluebottle.organizations.permissions import IsOrganizationManagerOrStaff
@@ -17,11 +18,34 @@ from bluebottle.utils.fields import (
 from bluebottle.utils.serializers import NoCommitMixin, ResourcePermissionField
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework_json_api.relations import ResourceRelatedField
 from rest_framework_json_api.serializers import ModelSerializer
+
+
+class OrganizationImageSerializer(ImageSerializer):
+    sizes = {
+        'preview': '465x262',
+        'small': '320x180',
+        'large': '600x337',
+        'cover': '1280x720',
+    }
+    content_view_name = 'organization-image'
+    relationship = 'organization_image_set'
+
+
+class OrganizationLogoSerializer(ImageSerializer):
+    sizes = {
+        'email': '200x200',
+        'small': '320x180',
+        'square': '600x600',
+        'large': '600x337',
+    }
+    content_view_name = 'organization-logo'
+    relationship = 'organization_logo_set'
 
 
 class OrganizationPreviewSerializer(ModelSerializer):
@@ -61,28 +85,20 @@ class OrganizationPreviewSerializer(ModelSerializer):
             "created",
         )
 
-    def _get_file(self, obj, field_name):
-        # Elasticsearch only stores the file name; rebuild a FieldFile so we
-        # can reuse the regular image fields to generate the thumbnail urls.
+    def _get_image_url(self, obj, field_name, view_name):
+        # Elasticsearch stores the organization id and the file name of the
+        # image, which is enough to build the url to the content endpoint.
         value = getattr(obj, field_name, None)
-        name = getattr(value, 'file', None) if value else None
-        if not name:
-            return None
-
-        field = Organization._meta.get_field(field_name)
-        return field.attr_class(None, field, name)
+        if value and getattr(value, 'file', None):
+            hash = hashlib.md5(value.file.encode('utf-8')).hexdigest()
+            url = reverse(view_name, args=(value.id, IMAGE_SIZES['large']))
+            return f'{url}?_={hash}'
 
     def get_image(self, obj):
-        file = self._get_file(obj, 'image')
-        if file:
-            return SorlImageField('465x262', crop='center').to_representation(file) or None
+        return self._get_image_url(obj, 'image', 'organization-image')
 
     def get_logo(self, obj):
-        file = self._get_file(obj, 'logo')
-        if file:
-            field = ImageSerializer()
-            field.bind('logo', self)
-            return field.to_representation(file)
+        return self._get_image_url(obj, 'logo', 'organization-logo')
 
     class JSONAPIMeta:
         resource_name = "organizations/preview"
@@ -97,10 +113,8 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
     slug = serializers.SlugField(allow_null=True, required=False)
     name = serializers.CharField(required=True)
     website = serializers.CharField(allow_blank=True, required=False)
-    logo = ImageSerializer(required=False, allow_null=True)
-    cover_image = SorlImageField(
-        '465x262', crop='center', source='image', read_only=True
-    )
+    logo = ImageField(required=False, allow_null=True)
+    image = ImageField(required=False, allow_null=True)
     color = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     background_color = serializers.CharField(read_only=True)
     text_color = serializers.CharField(read_only=True)
@@ -112,6 +126,8 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
 
     included_serializers = {
         'owner': 'bluebottle.initiatives.serializers.MemberSerializer',
+        'logo': 'bluebottle.organizations.serializers.OrganizationLogoSerializer',
+        'image': 'bluebottle.organizations.serializers.OrganizationImageSerializer',
     }
 
     def create(self, validated_data):
@@ -122,7 +138,7 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
         model = Organization
         fields = (
             'id', 'name', 'slug', 'description', 'slogan', 'story',
-            'website', 'owner', 'logo', 'cover_image',
+            'website', 'owner', 'logo', 'image',
             'color', 'background_color', 'text_color',
             'required', 'errors', 'verified', 'archived'
         )
@@ -131,7 +147,7 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
 
     class JSONAPIMeta(object):
         resource_name = 'organizations'
-        included_resources = ['owner', ]
+        included_resources = ['owner', 'logo', 'image', ]
 
 
 class OrganizationMemberSerializer(ModelSerializer):
@@ -212,9 +228,6 @@ class OrganizationMemberCreateSerializer(OrganizationMemberSerializer):
 
 
 class OrganizationDetailSerializer(OrganizationSerializer):
-    cover_image = SorlImageField(
-        '1280x720', crop='center', source='image', read_only=True
-    )
     stats = serializers.SerializerMethodField()
     members = ResourceRelatedField(many=True, read_only=True)
 
@@ -260,6 +273,8 @@ class OrganizationContactSerializer(NoCommitMixin, ModelSerializer):
 
     included_serializers = {
         'owner': 'bluebottle.initiatives.serializers.MemberSerializer',
+        'logo': 'bluebottle.organizations.serializers.OrganizationLogoSerializer',
+        'image': 'bluebottle.organizations.serializers.OrganizationImageSerializer',
     }
 
     def create(self, validated_data):

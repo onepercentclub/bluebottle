@@ -622,6 +622,7 @@ class InitiativePlatformSettingsSerializer(serializers.ModelSerializer):
             'restrict_updates',
             'hour_registration',
             'hour_registration_data',
+            'allowed_organizations',
         )
 
 

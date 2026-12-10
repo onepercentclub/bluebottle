@@ -15,11 +15,10 @@ from parler.models import TranslatableModel, TranslatedFields
 
 from bluebottle.cms.utils.color_contrast import choose_on_color
 from bluebottle.cms.utils.color_contrast import ensure_readable_fill
-from bluebottle.utils.fields import ImageField
+from bluebottle.files.fields import ImageField
+from bluebottle.fsm.triggers import TriggerMixin
 from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
-from bluebottle.utils.validators import FileMimetypeValidator, validate_file_infection
-from bluebottle.fsm.triggers import TriggerMixin
 
 
 @python_2_unicode_compatible
@@ -63,34 +62,18 @@ class Organization(TriggerMixin, ValidatedModelMixin, TranslatableModel, models.
 
     website = models.URLField(_('website'), blank=True, null=True)
     logo = ImageField(
-        _('Logo'),
+        verbose_name=_('Logo'),
         blank=True,
-        help_text=_('Organization logo'),
-        max_length=5000,
         null=True,
-        upload_to='organizations/',
-
-        validators=[
-            FileMimetypeValidator(
-                allowed_mimetypes=settings.IMAGE_ALLOWED_MIME_TYPES,
-            ),
-            validate_file_infection
-        ]
+        help_text=_('Organization logo'),
+        related_name='organization_logo_set',
     )
     image = ImageField(
-        _('Main image'),
+        verbose_name=_('Main image'),
         blank=True,
-        help_text=_('Organization image'),
-        max_length=5000,
         null=True,
-        upload_to='organizations/',
-
-        validators=[
-            FileMimetypeValidator(
-                allowed_mimetypes=settings.IMAGE_ALLOWED_MIME_TYPES,
-            ),
-            validate_file_infection
-        ]
+        help_text=_('Organization image'),
+        related_name='organization_image_set',
     )
     color = ColorField(
         _('Colour'),

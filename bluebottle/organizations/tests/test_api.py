@@ -20,6 +20,7 @@ from rest_framework import status
 
 from bluebottle.collect.tests.factories import CollectActivityFactory, CollectContributorFactory
 from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
+from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.funding.tests.factories import DonorFactory, FundingFactory
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import Member, MemberPlatformSettings
@@ -28,7 +29,7 @@ from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
     OrganizationContactFactory, OrganizationFactory, OrganizationMemberFactory
 )
-from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient
+from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient, get_first_included_by_type
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateActivitySlotFactory,
@@ -891,14 +892,14 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
             name='Red Cross',
             slogan='Helping people in need',
             website='https://example.com',
-            image=TEST_IMAGE,
-            logo=TEST_IMAGE,
+            image=ImageFactory.create(file__from_path=TEST_IMAGE),
+            logo=ImageFactory.create(file__from_path=TEST_IMAGE),
         )
 
         organization.refresh_from_db()
         for field in (organization.image, organization.logo):
-            self.assertTrue(field.name.endswith('.png'))
-            self.assertTrue(field.storage.exists(field.name))
+            self.assertTrue(field.file.name.endswith('.png'))
+            self.assertTrue(field.file.storage.exists(field.file.name))
 
         self.search()
         result = self.get_result(organization)
@@ -915,18 +916,19 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertEqual(attributes['activity-count'], {'succeeded': 0, 'open': 0})
 
         image = attributes['image']
-        self.assertTrue(image.startswith(settings.MEDIA_URL))
-        self.assertTrue(image.endswith('.png'))
-        self.assertNotEqual(image, settings.MEDIA_URL + organization.image.name)
+        self.assertTrue(
+            image.startswith(reverse('organization-image', args=(organization.pk, '600x337')) + '?_=')
+        )
 
         logo = attributes['logo']
-        self.assertEqual(
-            set(logo.keys()),
-            {'full', 'large', 'small', 'square', 'wide', 'original'}
+        self.assertTrue(
+            logo.startswith(reverse('organization-logo', args=(organization.pk, '600x337')) + '?_=')
         )
-        for url in logo.values():
-            self.assertTrue(url.startswith('http'), url)
-            self.assertIn(f'{settings.MEDIA_URL}cache/', url)
+
+        response = self.client.get(image)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        response = self.client.get(logo)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         self.assertIn('created', result['meta'])
 
@@ -1128,3 +1130,163 @@ class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
 
         self.search()
         self.assertEqual(self.data['meta']['facets'], {})
+
+
+class OrganizationImageTestCase(OrganizationsEndpointTestCase):
+    """
+    Test the logo and image relationships of an organization and their content endpoints.
+
+    Endpoints:
+      /api/organizations/{pk}/logo/{size}
+      /api/organizations/{pk}/image/{size}
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('organization_detail', kwargs={'pk': self.organization_1.pk})
+
+    def upload_image(self, user):
+        with open(TEST_IMAGE, 'rb') as test_file:
+            response = self.client.post(
+                reverse('image-list'),
+                test_file.read(),
+                content_type='image/png',
+                HTTP_CONTENT_DISPOSITION='attachment; filename="some_file.png"',
+                user=user
+            )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        return response.json()['data']['id']
+
+    def patch(self, relationships, user):
+        data = {
+            'data': {
+                'id': self.organization_1.pk,
+                'type': 'organizations',
+                'relationships': dict(
+                    (name, {'data': {'type': 'images', 'id': image_id} if image_id else None})
+                    for name, image_id in relationships.items()
+                )
+            }
+        }
+        return self.client.patch(
+            self.url,
+            json.dumps(data),
+            content_type='application/vnd.api+json',
+            user=user
+        )
+
+    def test_get_without_images(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        relationships = response.json()['data']['relationships']
+        self.assertIsNone(relationships['logo']['data'])
+        self.assertIsNone(relationships['image']['data'])
+        self.assertNotIn('cover-image', response.json()['data']['attributes'])
+
+    def test_get_with_images(self):
+        self.organization_1.logo = ImageFactory.create(owner=self.user_1)
+        self.organization_1.image = ImageFactory.create(owner=self.user_1)
+        self.organization_1.save()
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        relationships = response.json()['data']['relationships']
+        self.assertEqual(relationships['logo']['data']['id'], str(self.organization_1.logo.pk))
+        self.assertEqual(relationships['image']['data']['id'], str(self.organization_1.image.pk))
+
+        included = dict(
+            (resource['id'], resource) for resource in response.json()['included']
+            if resource['type'] == 'images'
+        )
+
+        logo = included[str(self.organization_1.logo.pk)]
+        self.assertEqual(
+            set(logo['attributes']['links'].keys()),
+            {'original', 'email', 'small', 'square', 'large'}
+        )
+        self.assertTrue(
+            logo['attributes']['links']['large'].startswith(
+                reverse('organization-logo', args=(self.organization_1.pk, '600x337'))
+            )
+        )
+
+        image = included[str(self.organization_1.image.pk)]
+        self.assertEqual(
+            set(image['attributes']['links'].keys()),
+            {'original', 'preview', 'small', 'large', 'cover'}
+        )
+        self.assertTrue(
+            image['attributes']['links']['cover'].startswith(
+                reverse('organization-image', args=(self.organization_1.pk, '1280x720'))
+            )
+        )
+
+    def test_set_images(self):
+        logo_id = self.upload_image(self.user_1)
+        image_id = self.upload_image(self.user_1)
+
+        response = self.patch({'logo': logo_id, 'image': image_id}, self.user_1)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+        relationships = response.json()['data']['relationships']
+        self.assertEqual(relationships['logo']['data']['id'], logo_id)
+        self.assertEqual(relationships['image']['data']['id'], image_id)
+
+        self.organization_1.refresh_from_db()
+        self.assertEqual(str(self.organization_1.logo.pk), logo_id)
+        self.assertEqual(str(self.organization_1.image.pk), image_id)
+
+        logo = get_first_included_by_type(response, 'images')
+        response = self.client.get(logo['attributes']['links']['large'])
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response['Content-Type'], 'image/png')
+
+    def test_remove_images(self):
+        self.organization_1.logo = ImageFactory.create(owner=self.user_1)
+        self.organization_1.image = ImageFactory.create(owner=self.user_1)
+        self.organization_1.save()
+
+        response = self.patch({'logo': None, 'image': None}, self.user_1)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+        self.organization_1.refresh_from_db()
+        self.assertIsNone(self.organization_1.logo)
+        self.assertIsNone(self.organization_1.image)
+
+    def test_set_images_not_owner(self):
+        image_id = self.upload_image(self.user_2)
+
+        response = self.patch({'logo': image_id}, self.user_2)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.organization_1.refresh_from_db()
+        self.assertIsNone(self.organization_1.logo)
+
+    def test_content(self):
+        organization = OrganizationFactory.create(
+            image=ImageFactory.create(file__from_path=TEST_IMAGE),
+            logo=ImageFactory.create(file__from_path=TEST_IMAGE),
+        )
+
+        for name, size in (('organization-image', '600x337'), ('organization-logo', '600x337')):
+            response = self.client.get(reverse(name, args=(organization.pk, size)))
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(response['Content-Type'], 'image/png')
+
+    def test_content_invalid_size(self):
+        organization = OrganizationFactory.create(
+            image=ImageFactory.create(file__from_path=TEST_IMAGE),
+            logo=ImageFactory.create(file__from_path=TEST_IMAGE),
+        )
+
+        for name in ('organization-image', 'organization-logo'):
+            response = self.client.get(reverse(name, args=(organization.pk, '123x456')))
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    @override_settings(RANDOM_IMAGE_PROVIDER=None)
+    def test_content_no_image(self):
+        for name, size in (('organization-image', '600x337'), ('organization-logo', '600x337')):
+            response = self.client.get(reverse(name, args=(self.organization_1.pk, size)))
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

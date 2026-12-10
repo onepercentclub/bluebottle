@@ -118,11 +118,44 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.assertEqual(self.response.status_code, 400)
         self.assertIsNone(self.team.participant_limit)
 
-    def test_captain_cannot_set_participant_limit(self):
+    def test_captain_participant_limit_is_ignored(self):
         self.patch_team(self.captain, {'participant-limit': 4})
 
-        self.assertEqual(self.response.status_code, 403)
+        self.assertEqual(self.response.status_code, 200)
         self.assertIsNone(self.team.participant_limit)
+
+    def test_captain_can_update_team_with_stale_participant_limit(self):
+        self.team.participant_limit = 6
+        self.team.save()
+
+        self.patch_team(self.captain, {'name': 'The A-team', 'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.name, 'The A-team')
+        self.assertEqual(self.team.participant_limit, 6)
+
+    def assertCanSetParticipantLimit(self, user, expected):
+        self.perform_get(user)
+        self.assertEqual(
+            self.response.json()['data']['meta']['can-set-participant-limit'],
+            expected
+        )
+
+    def test_manager_can_set_participant_limit(self):
+        self.assertCanSetParticipantLimit(self.manager, True)
+
+    def test_initiative_activity_manager_can_set_participant_limit(self):
+        self.activity.initiative.activity_managers.add(self.user)
+        self.assertCanSetParticipantLimit(self.user, True)
+
+    def test_staff_can_set_participant_limit(self):
+        self.assertCanSetParticipantLimit(BlueBottleUserFactory.create(is_staff=True), True)
+
+    def test_captain_cannot_set_participant_limit(self):
+        self.assertCanSetParticipantLimit(self.captain, False)
+
+    def test_other_user_cannot_set_participant_limit(self):
+        self.assertCanSetParticipantLimit(self.user, False)
 
     def test_captain_can_update_team_with_unchanged_participant_limit(self):
         self.team.participant_limit = 4
@@ -219,7 +252,7 @@ class TeamListAPIViewTestCase(APITestCase):
 
         self.assertIsNone(self.model.participant_limit)
 
-    def test_captain_cannot_create_team_with_participant_limit(self):
+    def test_captain_participant_limit_is_ignored_when_creating_team(self):
         self.register()
         self.perform_create(
             user=self.captain,
@@ -236,7 +269,8 @@ class TeamListAPIViewTestCase(APITestCase):
             }
         )
 
-        self.assertStatus(403)
+        self.assertStatus(201)
+        self.assertIsNone(self.model.participant_limit)
 
     def test_create_second_team(self):
         mail.outbox = []

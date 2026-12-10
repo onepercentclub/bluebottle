@@ -89,6 +89,7 @@ class TeamSerializer(ModelSerializer):
     )
 
     can_set_participant_limit = serializers.SerializerMethodField()
+    is_full = serializers.BooleanField(read_only=True)
 
     def _can_set_participant_limit(self, activity):
         user = self.context['request'].user
@@ -138,6 +139,7 @@ class TeamSerializer(ModelSerializer):
             "description",
             "captain_email",
             "participant_limit",
+            "is_full",
         )
         meta_fields = (
             "permissions",
@@ -232,6 +234,9 @@ class TeamMemberSerializer(ModelSerializer):
             if request_user and request_user.is_authenticated:
                 validated_data["user"] = request_user
 
+        if validated_data['team'].is_full:
+            raise ValidationError(_('This team is full'), code="full")
+
         if 'user' in validated_data and self.Meta.model.objects.filter(
             user=validated_data['user'], team=validated_data['team']
         ).exists():
@@ -258,6 +263,11 @@ class TeamTransitionSerializer(TransitionSerializer):
 class TeamMemberTransitionSerializer(TransitionSerializer):
     resource = ResourceRelatedField(queryset=TeamMember.objects.all())
     field = "states"
+
+    def validate(self, data):
+        if data['transition'] in ('reapply', 'readd') and data['resource'].team.is_full:
+            raise ValidationError(_('This team is full'), code="full")
+        return super().validate(data)
 
     class JSONAPIMeta:
         resource_name = "contributors/time-based/team-member-transitions"

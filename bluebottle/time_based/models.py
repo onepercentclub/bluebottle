@@ -1672,6 +1672,13 @@ class Team(TriggerMixin, models.Model):
         return getattr(self.activity, 'team_participant_limit', None)
 
     @property
+    def is_full(self):
+        limit = self.effective_participant_limit
+        if limit is None:
+            return False
+        return self.team_members.filter(status='active').count() >= limit
+
+    @property
     def owner(self):
         return self.user
 

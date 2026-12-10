@@ -64,20 +64,6 @@ class InitiativeList(JsonApiViewMixin, AutoPrefetchMixin, ListCreateAPIView):
         'owner__id': ('exact', 'in',),
     }
 
-    prefetch_for_includes = {
-        'owner': ['owner'],
-        'reviewer': ['reviewer'],
-        'promoter': ['promoter'],
-        'activity_managers': ['activity_managers'],
-        'theme': ['theme'],
-        'place': ['place'],
-        'location': ['location'],
-        'categories': ['categories'],
-        'image': ['image'],
-        'organization': ['organization'],
-        'organization_contact': ['organization_contact'],
-    }
-
     def perform_create(self, serializer):
         serializer.validated_data['owner'] = self.request.user
         super().perform_create(serializer)
@@ -150,20 +136,6 @@ class InitiativeDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateAPIVie
         InitiativeStatusPermission,
         OneOf(ResourcePermission, InitiativeOwnerPermission),
     )
-
-    prefetch_for_includes = {
-        'owner': ['owner'],
-        'reviewer': ['reviewer'],
-        'promoter': ['promoter'],
-        'theme': ['theme'],
-        'place': ['place'],
-        'location': ['location'],
-        'categories': ['categories'],
-        'image': ['image'],
-        'organization': ['organization'],
-        'organization_contact': ['organization_contact'],
-        'activities': ['activities'],
-    }
 
 
 class InitiativeImage(ImageContentView):

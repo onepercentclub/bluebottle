@@ -49,10 +49,6 @@ class FileList(AutoPrefetchMixin, CreateAPIView):
         SessionAuthentication
     )
 
-    prefetch_for_includes = {
-        'owner': ['owner'],
-    }
-
     allowed_mime_types = settings.PRIVATE_FILE_ALLOWED_MIME_TYPES
 
     def perform_create(self, serializer):

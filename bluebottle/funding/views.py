@@ -42,10 +42,6 @@ class RewardList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     queryset = Reward.objects.all()
     serializer_class = RewardSerializer
 
-    prefetch_for_includes = {
-        'activity': ['activity'],
-    }
-
     related_permission_classes = {
         'activity': [IsActivityManager]
     }
@@ -56,10 +52,6 @@ class RewardList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
 class RewardDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateDestroyAPIView):
     queryset = Reward.objects.all()
     serializer_class = RewardSerializer
-
-    prefetch_for_includes = {
-        'activity': ['activity'],
-    }
 
     related_permission_classes = {
         'activity': [IsActivityManager]
@@ -72,10 +64,6 @@ class BudgetLineList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     queryset = BudgetLine.objects.all()
     serializer_class = BudgetLineSerializer
 
-    prefetch_for_includes = {
-        'activity': ['activity'],
-    }
-
     related_permission_classes = {
         'activity': [IsActivityManager]
     }
@@ -86,10 +74,6 @@ class BudgetLineList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
 class BudgetLineDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateDestroyAPIView):
     queryset = BudgetLine.objects.all()
     serializer_class = BudgetLineSerializer
-
-    prefetch_for_includes = {
-        'activity': ['activity'],
-    }
 
     related_permission_classes = {
         'activity': [IsActivityManager]
@@ -106,11 +90,6 @@ class FundingList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
         ActivityTypePermission,
         OneOf(ResourcePermission, ActivityOwnerPermission),
     )
-
-    prefetch_for_includes = {
-        'initiative': ['initiative'],
-        'owner': ['owner'],
-    }
 
 
 class FundingDetail(ActivityDetailView):
@@ -180,10 +159,6 @@ class FundingTransitionList(TransitionList):
     serializer_class = FundingTransitionSerializer
     queryset = Funding.objects.all()
 
-    prefetch_for_includes = {
-        'resource': ['funding'],
-    }
-
 
 class PayoutAccountList(JsonApiViewMixin, AutoPrefetchMixin, ListAPIView):
     queryset = PayoutAccount.objects
@@ -192,10 +167,6 @@ class PayoutAccountList(JsonApiViewMixin, AutoPrefetchMixin, ListAPIView):
     permission_classes = (
         IsAuthenticated,
     )
-
-    prefetch_for_includes = {
-        'owner': ['owner'],
-    }
 
     def get_queryset(self):
         return self.queryset.order_by('-created').filter(owner=self.request.user)
@@ -217,11 +188,6 @@ class PlainPayoutAccountList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView)
 class PlainPayoutAccountDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateAPIView):
     queryset = PlainPayoutAccount.objects.all()
     serializer_class = PlainPayoutAccountSerializer
-
-    prefetch_for_includes = {
-        'owner': ['owner'],
-        'external_accounts': ['external_accounts'],
-    }
 
     permission_classes = (IsAuthenticated, IsOwner,)
 
@@ -256,13 +222,6 @@ class DonationList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     permission_classes = (
     )
 
-    prefetch_for_includes = {
-        'activity': ['activity'],
-        'user': ['user'],
-        'reward': ['reward'],
-        'fundraiser': ['fundraiser'],
-    }
-
 
 class ActivityDonationList(JsonApiViewMixin, AutoPrefetchMixin, ListAPIView):
     queryset = Donor.objects.all()
@@ -270,13 +229,6 @@ class ActivityDonationList(JsonApiViewMixin, AutoPrefetchMixin, ListAPIView):
 
     filter_backends = [SearchFilterBackend]
     filterset_fields = ['status']
-
-    prefetch_for_includes = {
-        'activity': ['activity'],
-        'user': ['user'],
-        'reward': ['reward'],
-        'fundraiser': ['fundraiser'],
-    }
 
     def get_queryset(self):
         activity_id = self.kwargs['activity_id']
@@ -296,19 +248,9 @@ class DonationDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateAPIView)
         DonorOwnerOrSucceededPermission,
     )
 
-    prefetch_for_includes = {
-        'activity': ['activity'],
-        'user': ['user']
-    }
-
 
 class PaymentList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     permission_classes = (PaymentPermission,)
-
-    prefetch_for_includes = {
-        'donation': ['donation'],
-        'user': ['user']
-    }
 
 
 class SupportersExportView(PrivateFileView):

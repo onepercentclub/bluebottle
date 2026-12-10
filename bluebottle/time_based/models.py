@@ -1666,6 +1666,12 @@ class Team(TriggerMixin, models.Model):
     created = models.DateTimeField(default=timezone.now)
 
     @property
+    def effective_participant_limit(self):
+        if self.participant_limit is not None:
+            return self.participant_limit
+        return getattr(self.activity, 'team_participant_limit', None)
+
+    @property
     def owner(self):
         return self.user
 

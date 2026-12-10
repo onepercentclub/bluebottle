@@ -17,7 +17,7 @@ changes = ''
 
 install_requires = [
     'Babel==2.16.0',
-    'Django==5.2.15',
+    'Django==5.2.20',
     'Pillow==13.0.0',
     'PyLD==2.0.4',
     'South==1.0.2',

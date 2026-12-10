@@ -231,6 +231,35 @@ class ScheduleActivityAdminRegistrationWarningTest(BluebottleAdminTestCase):
         )
 
 
+class ScheduleActivityAdminTeamParticipantLimitTest(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.url = reverse('admin:time_based_scheduleactivity_change', args=(self.activity.pk,))
+
+    def test_save_team_participant_limit(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = 4
+        form.submit()
+
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 4)
+
+    def test_zero_team_participant_limit_is_rejected(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = 0
+        page = form.submit()
+
+        self.assertIn('Ensure this value is greater than or equal to 1.', page.text)
+        self.activity.refresh_from_db()
+        self.assertIsNone(self.activity.team_participant_limit)
+
+
 class DateActivityAdminTestCase(BluebottleAdminTestCase):
     extra_environ = {}
     csrf_checks = False

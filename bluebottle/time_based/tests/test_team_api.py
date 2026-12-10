@@ -213,6 +213,31 @@ class TeamListAPIViewTestCase(APITestCase):
         self.assertEqual(welcome_mails[0].to, [self.captain.email])
         self.assertIn('Bring your own lunch', welcome_mails[0].body)
 
+    def test_create_team_without_participant_limit(self):
+        self.register()
+        self.create_team('First team')
+
+        self.assertIsNone(self.model.participant_limit)
+
+    def test_captain_cannot_create_team_with_participant_limit(self):
+        self.register()
+        self.perform_create(
+            user=self.captain,
+            data={
+                'data': {
+                    'type': 'contributors/time-based/teams',
+                    'attributes': {'name': 'First team', 'participant-limit': 4},
+                    'relationships': {
+                        'activity': {
+                            'data': {'id': str(self.activity.pk), 'type': 'activities/time-based/schedules'}
+                        }
+                    }
+                }
+            }
+        )
+
+        self.assertStatus(403)
+
     def test_create_second_team(self):
         mail.outbox = []
         self.register()

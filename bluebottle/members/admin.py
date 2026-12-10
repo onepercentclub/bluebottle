@@ -146,12 +146,13 @@ class AuthenticationMethodAdmin(PolymorphicParentModelAdmin):
     list_display = ['authentication_method', 'enabled', 'secondary']
 
     def authentication_method(self, obj):
-        return obj.get_real_instance().method
+
+        return str(obj.get_real_instance())
 
 
 class AuthenticationMethodChildAdmin(PolymorphicChildModelAdmin):
     base_model = AuthenticationMethod
-    list_display = ['method', 'enabled']
+    list_display = ['__str__', 'enabled']
 
 
 class LimitModelFormset(BaseInlineFormSet):
@@ -171,7 +172,6 @@ class LimitModelFormset(BaseInlineFormSet):
 class BaseAuthenticationLogInline(admin.TabularInline):
     model = AuthenticationLog
     formset = LimitModelFormset
-    verbose_name_plural = _('Latest logins')
 
     extra = 0
     can_delete = False
@@ -197,7 +197,7 @@ class MemberAuthenticationLogInline(BaseAuthenticationLogInline):
 
     def authentication_method(self, obj):
         # The foreign key points to the polymorphic base class, which has no name
-        return obj.method.get_real_instance().method if obj.method else '-'
+        return str(obj.method.get_real_instance())
 
     authentication_method.short_description = _('Method')
 
@@ -238,6 +238,8 @@ class PasswordAuthenticationAdmin(
     radio_fields = {
         'account_creation_rules': admin.HORIZONTAL,
     }
+
+    default_change_form_template = 'admin/polymorphic/change_form.html'
 
     def request_access_info(self, obj):
         return admin_info_box(

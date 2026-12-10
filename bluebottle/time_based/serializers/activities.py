@@ -439,7 +439,7 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
 
     def validate_team_participant_limit(self, value):
         if value is not None:
-            MinValueValidator(1)(value)
+            MinValueValidator(0)(value)
         return value
 
     @property

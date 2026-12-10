@@ -1,6 +1,7 @@
 from datetime import datetime, time
 
 import dateutil
+from django.core.validators import MinValueValidator
 from django.db.models import Count, Sum
 from django.db.models.functions import Trunc
 from django.utils.timezone import now, get_current_timezone
@@ -435,6 +436,11 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
         related_link_view_name='schedule-interests',
         related_link_url_kwarg='activity_id',
     )
+
+    def validate_team_participant_limit(self, value):
+        if value is not None:
+            MinValueValidator(1)(value)
+        return value
 
     @property
     def export_view_name(self):

@@ -2,6 +2,7 @@ from django.core.validators import validate_email
 from django.utils.translation import gettext_lazy as _
 
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework_json_api.relations import (
     ResourceRelatedField,
     HyperlinkedRelatedField,
@@ -88,6 +89,19 @@ class TeamSerializer(ModelSerializer):
         read_only=True,
     )
 
+    def validate(self, data):
+        if 'participant_limit' in data:
+            current = self.instance.participant_limit if self.instance else None
+            activity = data.get('activity') or self.instance.activity
+            user = self.context['request'].user
+            if data['participant_limit'] != current and not (
+                user in activity.owners or user.is_staff or user.is_superuser
+            ):
+                raise PermissionDenied(
+                    _('Only the activity manager can change the participant limit of a team.')
+                )
+        return super().validate(data)
+
     def create(self, validated_data):
         validated_data['user'] = self.context['request'].user
         return super().create(validated_data)
@@ -120,7 +134,8 @@ class TeamSerializer(ModelSerializer):
             "invite_code",
             "name",
             "description",
-            "captain_email"
+            "captain_email",
+            "participant_limit",
         )
         meta_fields = (
             "permissions",

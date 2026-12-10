@@ -1652,6 +1652,16 @@ class Team(TriggerMixin, models.Model):
         blank=True
     )
 
+    participant_limit = models.PositiveIntegerField(
+        _('participant limit for this team'),
+        help_text=_(
+            'Number of participants that can join this team. '
+            'Leave empty to use the participant limit per team of the activity.'
+        ),
+        null=True,
+        blank=True,
+    )
+
     status = models.CharField(max_length=40)
     created = models.DateTimeField(default=timezone.now)
 

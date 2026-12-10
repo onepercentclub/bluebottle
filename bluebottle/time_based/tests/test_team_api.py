@@ -47,6 +47,93 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.perform_get(self.user)
         self.assertAttribute('captain-email', None)
 
+    def patch_team(self, user, attributes):
+        self.response = self.client.patch(
+            self.url,
+            json.dumps({'data': {
+                'type': 'contributors/time-based/teams',
+                'id': str(self.team.pk),
+                'attributes': attributes,
+            }}),
+            user=user
+        )
+        self.team.refresh_from_db()
+
+    def test_participant_limit_defaults_to_none(self):
+        self.perform_get(self.manager)
+        self.assertAttribute('participant-limit', None)
+
+    def test_manager_sets_participant_limit(self):
+        self.patch_team(self.manager, {'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.participant_limit, 4)
+        self.assertAttribute('participant-limit', 4)
+
+    def test_manager_sets_participant_limit_with_activity_default(self):
+        self.activity.team_participant_limit = 10
+        self.activity.save()
+
+        self.patch_team(self.manager, {'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.participant_limit, 4)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 10)
+
+    def test_manager_sets_participant_limit_of_zero(self):
+        self.patch_team(self.manager, {'participant-limit': 0})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.participant_limit, 0)
+
+    def test_manager_clears_participant_limit(self):
+        self.team.participant_limit = 4
+        self.team.save()
+
+        self.patch_team(self.manager, {'participant-limit': None})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_participant_limit_only_applies_to_that_team(self):
+        other_team = TeamFactory.create(activity=self.activity)
+
+        self.patch_team(self.manager, {'participant-limit': 4})
+
+        other_team.refresh_from_db()
+        self.assertIsNone(other_team.participant_limit)
+
+    def test_staff_sets_participant_limit(self):
+        staff = BlueBottleUserFactory.create(is_staff=True)
+
+        self.patch_team(staff, {'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.participant_limit, 4)
+
+    def test_negative_participant_limit_is_rejected(self):
+        self.patch_team(self.manager, {'participant-limit': -1})
+
+        self.assertEqual(self.response.status_code, 400)
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_captain_cannot_set_participant_limit(self):
+        self.patch_team(self.captain, {'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 403)
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_captain_can_update_team_with_unchanged_participant_limit(self):
+        self.team.participant_limit = 4
+        self.team.save()
+
+        self.patch_team(self.captain, {'name': 'The A-team', 'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.name, 'The A-team')
+        self.assertEqual(self.team.participant_limit, 4)
+
 
 class TeamListAPIViewTestCase(APITestCase):
     serializer = TeamSerializer

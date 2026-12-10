@@ -30,7 +30,7 @@ from bluebottle.time_based.tests.factories import (
     DeadlineActivityFactory,
     InterestFactory,
     ScheduleActivityFactory, ScheduleRegistrationFactory,
-    TimeContributionFactory,
+    TeamFactory, TimeContributionFactory,
 )
 from bluebottle.time_based.triggers.contributions import should_succeed_instantly
 
@@ -266,6 +266,63 @@ class ScheduleActivityAdminTeamParticipantLimitTest(BluebottleAdminTestCase):
         self.assertIn('Ensure this value is greater than or equal to 0.', page.text)
         self.activity.refresh_from_db()
         self.assertIsNone(self.activity.team_participant_limit)
+
+
+class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity)
+        self.other_team = TeamFactory.create(activity=self.activity)
+        self.url = reverse('admin:time_based_team_change', args=(self.team.pk,))
+
+    def test_save_participant_limit(self):
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = 4
+        form.submit()
+
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.participant_limit, 4)
+        self.other_team.refresh_from_db()
+        self.assertIsNone(self.other_team.participant_limit)
+
+    def test_save_participant_limit_with_activity_default(self):
+        self.activity.team_participant_limit = 10
+        self.activity.save()
+
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = 4
+        form.submit()
+
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.participant_limit, 4)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 10)
+
+    def test_clear_participant_limit(self):
+        self.team.participant_limit = 4
+        self.team.save()
+
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = ''
+        form.submit()
+
+        self.team.refresh_from_db()
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_negative_participant_limit_is_rejected(self):
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = -1
+        page = form.submit()
+
+        self.assertIn('Ensure this value is greater than or equal to 0.', page.text)
+        self.team.refresh_from_db()
+        self.assertIsNone(self.team.participant_limit)
 
 
 class DateActivityAdminTestCase(BluebottleAdminTestCase):

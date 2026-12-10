@@ -98,9 +98,10 @@ class TeamSerializer(ModelSerializer):
         return self._can_set_participant_limit(obj.activity)
 
     def validate(self, data):
-        activity = data.get('activity') or self.instance.activity
-        if 'participant_limit' in data and not self._can_set_participant_limit(activity):
-            data.pop('participant_limit')
+        if 'participant_limit' in data:
+            activity = data.get('activity') or self.instance.activity
+            if not self._can_set_participant_limit(activity):
+                data.pop('participant_limit')
         return super().validate(data)
 
     def create(self, validated_data):

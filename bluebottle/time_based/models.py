@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 import datetime
 
 import pytz
-from django.core.validators import MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import connection
 from django.db.models import Sum
 from django.utils import timezone
@@ -740,6 +740,7 @@ class ScheduleActivity(RegistrationActivity):
     team_participant_limit = models.PositiveIntegerField(
         _('participant limit per team'),
         help_text=_('Number of participants that can join each team. Leave empty for no limit.'),
+        validators=[MinValueValidator(1)],
         null=True,
         blank=True,
     )

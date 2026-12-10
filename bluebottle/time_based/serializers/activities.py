@@ -392,7 +392,6 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
     start = serializers.DateField(validators=[StartDateValidator()], allow_null=True)
     deadline = serializers.DateField(allow_null=True)
     is_online = serializers.BooleanField()
-    team_participant_limit = serializers.IntegerField(min_value=1, allow_null=True, required=False)
 
     contributors = RelatedLinkFieldByStatus(
         read_only=True,

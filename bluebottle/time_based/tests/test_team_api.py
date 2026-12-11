@@ -470,6 +470,13 @@ class TeamMemberListAPIViewTestCase(FullTeamErrorMixin, APITestCase):
         self.assertFullError()
         self.assertFalse(self.team.team_members.filter(user=self.existing_member).exists())
 
+    def test_sign_up_team_with_full_status(self):
+        Team.objects.filter(pk=self.team.pk).update(status='full')
+
+        self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
+        self.assertStatus(400)
+        self.assertFullError()
+
     def test_sign_up_full_team_with_activity_default(self):
         self.activity.team_participant_limit = 1
         self.activity.save()
@@ -664,6 +671,13 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
         self.assertStatus(400)
         self.assertFullError()
         self.assertEqual(self.team_member.status, 'withdrawn')
+
+    def test_reapply_to_team_with_full_status(self):
+        Team.objects.filter(pk=self.team.pk).update(status='full')
+
+        self.transition(self.team_member.user, 'reapply')
+        self.assertStatus(400)
+        self.assertFullError()
 
     def test_captain_readds_member_to_full_team(self):
         self.team_member.states.reapply(save=True)

@@ -2,7 +2,7 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
 from bluebottle.fsm.effects import Effect
-from bluebottle.notifications.effects import NotificationEffect
+from bluebottle.notifications.effects import BaseNotificationEffect, NotificationEffect
 from bluebottle.time_based.messages.teams import (
     UserTeamMemberScheduledNotification,
     UserTeamScheduledNotification,
@@ -173,7 +173,7 @@ def slot_team_is_full(effect):
     return effect.instance.team.status == 'full'
 
 
-class SendFullTeamScheduledNotificationsEffect(Effect):
+class SendFullTeamScheduledNotificationsEffect(BaseNotificationEffect):
     title = _('Tell the members of a full team that it is scheduled')
     conditions = [slot_team_is_full]
 
@@ -184,6 +184,14 @@ class SendFullTeamScheduledNotificationsEffect(Effect):
             for message in (UserTeamScheduledNotification, UserTeamMemberScheduledNotification)
         ]
         return [notification for notification in notifications if notification.is_valid]
+
+    @property
+    def is_valid(self):
+        return all(condition(self) for condition in self.conditions) and bool(self.notifications)
+
+    @property
+    def description(self):
+        return self.title
 
     @classmethod
     def render(cls, effects):
@@ -196,6 +204,9 @@ class SendFullTeamScheduledNotificationsEffect(Effect):
     def post_save(self, **kwargs):
         for notification in self.notifications:
             notification.post_save()
+
+    def __repr__(self):
+        return '<Effect: Tell the members of a full team that it is scheduled>'
 
     def __str__(self):
         return _('Tell the members of a full team that it is scheduled')

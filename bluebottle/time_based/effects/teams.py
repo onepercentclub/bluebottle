@@ -1,3 +1,4 @@
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
 from bluebottle.fsm.effects import Effect
@@ -155,19 +156,34 @@ class UnlockTeamsEffect(Effect):
         return _('Unlock teams')
 
 
-def team_is_full(effect):
+def slot_team_is_full(effect):
     """The team is full"""
     return effect.instance.team.status == 'full'
 
 
 class SendFullTeamScheduledNotificationsEffect(Effect):
     title = _('Tell the members of a full team that it is scheduled')
-    display = False
-    conditions = [team_is_full]
+    conditions = [slot_team_is_full]
+
+    @property
+    def notifications(self):
+        notifications = [
+            NotificationEffect(message)(self.instance.team, **self.options)
+            for message in (UserTeamScheduledNotification, UserTeamMemberScheduledNotification)
+        ]
+        return [notification for notification in notifications if notification.is_valid]
+
+    @classmethod
+    def render(cls, effects):
+        return mark_safe(''.join(
+            notification.render([notification])
+            for effect in effects
+            for notification in effect.notifications
+        ))
 
     def post_save(self, **kwargs):
-        for message in (UserTeamScheduledNotification, UserTeamMemberScheduledNotification):
-            NotificationEffect(message)(self.instance.team, **self.options).post_save()
+        for notification in self.notifications:
+            notification.post_save()
 
     def __str__(self):
         return _('Tell the members of a full team that it is scheduled')

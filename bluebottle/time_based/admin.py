@@ -1171,7 +1171,7 @@ class PeriodicActivityAdmin(TimeBasedAdmin):
     duration_string.short_description = _('Duration')
 
 
-class DateParticipantInline(SendMessagesOnAddInlineMixin, admin.TabularInline):
+class DateParticipantInline(SendMessagesOnAddInlineMixin, BaseParticipantUserInline):
     model = DateParticipant
     readonly_fields = ['edit', 'participant', 'smart_status', 'registration_status']
     fields = ['edit', 'participant', 'user', 'smart_status', 'registration_status']

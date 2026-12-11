@@ -14,7 +14,7 @@ from bluebottle.organizations.serializers import (
 )
 from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
-    IsAuthenticated, IsOwnerOrReadOnly, OneOf, TenantConditionalOpenClose
+    IsAuthenticated, IsOwner, IsOwnerOrReadOnly, OneOf, TenantConditionalOpenClose
 )
 from bluebottle.utils.views import (
     CreateAPIView, ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination, RetrieveUpdateAPIView,

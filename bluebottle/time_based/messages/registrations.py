@@ -7,7 +7,7 @@ from bluebottle.activities.messages.base import BaseParticipantNotification
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.notifications.messages import TransitionMessage
 from bluebottle.time_based.messages import get_slot_info
-from bluebottle.time_based.models import DateActivity, PeriodicActivity, DeadlineActivity
+from bluebottle.time_based.models import DateActivity, PeriodicActivity, DeadlineActivity, Team
 from bluebottle.time_based.utils import duration_to_hours
 
 
@@ -69,7 +69,7 @@ class TeamActionLinkMixin:
     @property
     def action_link(self):
         url = self.obj.activity.get_absolute_url()
-        team = self.obj.teams.first()
+        team = self.obj if isinstance(self.obj, Team) else self.obj.teams.first()
         if team:
             return url + f"?teamId={team.pk}"
         return url

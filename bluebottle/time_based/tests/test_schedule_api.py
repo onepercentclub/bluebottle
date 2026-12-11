@@ -11,6 +11,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase
+from bluebottle.time_based.models import ScheduleActivity
 from bluebottle.time_based.serializers import (
     ScheduleActivitySerializer,
     ScheduleParticipantSerializer,
@@ -119,6 +120,62 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
             "team_activity": "teams",
         }
     )
+
+    def test_get_team_participant_limit(self):
+        self.model.team_participant_limit = 6
+        self.model.save()
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', 6)
+
+    def test_update_team_participant_limit(self):
+        self.perform_update({'team_participant_limit': 4}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', 4)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 4)
+
+    def test_clear_team_participant_limit(self):
+        self.model.team_participant_limit = 6
+        self.model.save()
+
+        self.perform_update({'team_participant_limit': None}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', None)
+
+    def test_update_open_activity_negative_team_participant_limit(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': -1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+    def test_update_open_activity_zero_team_participant_limit(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': 0}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 0)
+
+    def test_update_draft_negative_team_participant_limit(self):
+        self.perform_update({'team_participant_limit': -1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+        self.model.refresh_from_db()
+        self.assertIsNone(self.model.team_participant_limit)
+
+    def test_update_draft_zero_team_participant_limit(self):
+        self.perform_update({'team_participant_limit': 0}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 0)
 
     def test_get_team_member(self):
         user = BlueBottleUserFactory.create()

@@ -88,6 +88,22 @@ class TeamSerializer(ModelSerializer):
         read_only=True,
     )
 
+    can_set_participant_limit = serializers.SerializerMethodField()
+
+    def _can_set_participant_limit(self, activity):
+        user = self.context['request'].user
+        return user.is_staff or user.is_superuser or user in activity.owners
+
+    def get_can_set_participant_limit(self, obj):
+        return self._can_set_participant_limit(obj.activity)
+
+    def validate(self, data):
+        if 'participant_limit' in data:
+            activity = data.get('activity') or self.instance.activity
+            if not self._can_set_participant_limit(activity):
+                data.pop('participant_limit')
+        return super().validate(data)
+
     def create(self, validated_data):
         validated_data['user'] = self.context['request'].user
         return super().create(validated_data)
@@ -120,12 +136,14 @@ class TeamSerializer(ModelSerializer):
             "invite_code",
             "name",
             "description",
-            "captain_email"
+            "captain_email",
+            "participant_limit",
         )
         meta_fields = (
             "permissions",
             "transitions",
             "current_status",
+            "can_set_participant_limit",
         )
 
     class JSONAPIMeta:

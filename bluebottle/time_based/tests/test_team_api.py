@@ -64,16 +64,16 @@ class TeamDetailAPIViewTestCase(APITestCase):
         )
         self.team.refresh_from_db()
 
-    def test_is_full_without_limit(self):
+    def test_status_without_limit(self):
         self.perform_get(self.user)
-        self.assertIs(self.response.json()['data']['attributes']['is-full'], False)
+        self.assertEqual(self.response.json()['data']['meta']['current-status']['value'], 'accepted')
 
-    def test_is_full_with_only_the_captain(self):
+    def test_status_full_with_only_the_captain(self):
         self.team.participant_limit = 1
         self.team.save()
 
         self.perform_get(self.user)
-        self.assertAttribute('is-full', True)
+        self.assertEqual(self.response.json()['data']['meta']['current-status']['value'], 'full')
 
     def test_participant_limit_defaults_to_none(self):
         self.perform_get(self.manager)

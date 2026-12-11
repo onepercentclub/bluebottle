@@ -240,6 +240,19 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
         )
 
 
+    def test_get_full_team_in_active_teams(self):
+        team = TeamFactory.create(activity=self.model, participant_limit=1)
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+
+        self.perform_get(user=BlueBottleUserFactory.create())
+
+        teams_link = self.response.json()['data']['relationships']['teams']['links']['active']
+        self.assertEqual(teams_link['meta']['count'], 1)
+        response = self.client.get(teams_link['href'])
+        self.assertEqual(response.json()['data'][0]['id'], str(team.pk))
+
+
 class ScheduleActivityTransitionListAPITestCase(TimeBasedActivityTransitionListAPITestCase, APITestCase):
     url_name = 'schedule-transition-list'
     serializer = ScheduleTransitionSerializer

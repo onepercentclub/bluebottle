@@ -537,6 +537,40 @@ class TeamFullTriggerTestCase(BluebottleTestCase):
         member.states.withdraw(save=True)
         self.assertTeamStatus('scheduled')
 
+    def test_reopening_scheduled_team_sends_no_schedule_mail(self):
+        self.schedule()
+        member = TeamMemberFactory.create(team=self.team)
+        mail.outbox = []
+
+        member.states.withdraw(save=True)
+
+        self.assertTeamStatus('scheduled')
+        self.assertNotIn(
+            'scheduled', ' '.join(message.subject.lower() for message in mail.outbox)
+        )
+
+    def test_higher_limit_reopens_scheduled_team(self):
+        self.schedule()
+        TeamMemberFactory.create(team=self.team)
+        self.team.refresh_from_db()
+        self.team.participant_limit = 3
+        self.team.save()
+
+        self.assertTeamStatus('scheduled')
+
+    def test_activity_limit_reopens_scheduled_team(self):
+        self.team.participant_limit = None
+        self.team.save()
+        self.schedule()
+        TeamMemberFactory.create(team=self.team)
+        self.activity.team_participant_limit = 2
+        self.activity.save()
+        self.assertTeamStatus('full')
+
+        self.activity.team_participant_limit = 3
+        self.activity.save()
+        self.assertTeamStatus('scheduled')
+
     def test_accepted_team_that_is_full_is_locked(self):
         activity = ScheduleActivityFactory.create(
             team_activity='teams', initiative=self.activity.initiative, review=True

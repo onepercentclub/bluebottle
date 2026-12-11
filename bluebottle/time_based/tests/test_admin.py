@@ -350,6 +350,31 @@ class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
         self.assertEqual(self.team.status, 'full')
 
 
+    def test_staff_schedules_full_team_sees_scheduled_mails(self):
+        self.team.participant_limit = 1
+        self.team.save()
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+        slot = self.team.slots.get()
+
+        form = self.app.get(
+            reverse('admin:time_based_teamscheduleslot_change', args=(slot.pk,))
+        ).forms['teamscheduleslot_form']
+        start = now() + timedelta(days=7)
+        form['start_0'] = start.strftime('%Y-%m-%d')
+        form['start_1'] = '10:00'
+        form['duration_0'] = 2
+        form['duration_1'] = 0
+        form['is_online'] = True
+        confirmation = form.submit()
+
+        self.assertIn(
+            f'Your team has been scheduled for the activity &quot;{self.activity.title}&quot;',
+            confirmation.text
+        )
+        self.assertNotIn('To &quot;&quot;', confirmation.text)
+
+
 class DateActivityAdminTestCase(BluebottleAdminTestCase):
     extra_environ = {}
     csrf_checks = False

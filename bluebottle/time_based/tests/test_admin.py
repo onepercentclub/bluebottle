@@ -341,7 +341,9 @@ class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
             (f'team_members-{index}-team', str(self.team.pk)),
             (f'team_members-{index}-user', str(user.pk)),
         ]
-        self.app.post(self.url, fields)
+        confirmation = self.app.post(self.url, fields)
+        self.assertFalse(self.team.team_members.filter(user=user).exists())
+        confirmation.forms['confirm'].submit('confirm')
 
         self.assertTrue(self.team.team_members.filter(user=user, status='active').exists())
         self.team.refresh_from_db()

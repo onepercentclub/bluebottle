@@ -14,6 +14,7 @@ from bluebottle.fsm.serializers import (
     CurrentStatusField,
     TransitionSerializer,
 )
+from bluebottle.fsm.state import TransitionNotPossible
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.time_based.models import Team, TeamMember, ScheduleActivity
@@ -266,14 +267,13 @@ class TeamMemberTransitionSerializer(TransitionSerializer):
 
     def validate(self, data):
         resource = data['resource']
-        transition = resource.states.transitions.get(data['transition'])
-        if (
-            data['transition'] in ('reapply', 'readd') and
-            transition in resource.states.possible_transitions(
-                user=self.context['request'].user, automatic=False
-            ) and
-            resource.team.is_full
-        ):
+        if data['transition'] in ('reapply', 'readd') and resource.team.is_full:
+            try:
+                resource.states.transitions[data['transition']].can_execute(
+                    resource.states, user=self.context['request'].user, automatic=False
+                )
+            except TransitionNotPossible:
+                return super().validate(data)
             raise ValidationError(_('This team is full'), code="full")
         return super().validate(data)
 

@@ -168,6 +168,32 @@ class ScheduleActivityAdminRegistrationFieldsTest(BluebottleTestCase):
         self.assertEqual(fields[0], 'team_registration_warning')
         self.assertIn('team_activity', fields)
 
+    def test_registration_fields_include_team_participant_limit(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams')
+
+        fields = self.schedule_admin.get_registration_fields(self.request, activity)
+
+        self.assertIn('team_participant_limit', fields)
+
+    def test_registration_fields_team_participant_limit_follows_capacity(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams')
+
+        fields = list(self.schedule_admin.get_registration_fields(self.request, activity))
+
+        self.assertEqual(fields.index('team_participant_limit'), fields.index('capacity') + 1)
+
+    def test_registration_fields_exclude_team_participant_limit_for_individuals(self):
+        activity = ScheduleActivityFactory.create(team_activity='individuals')
+
+        fields = self.schedule_admin.get_registration_fields(self.request, activity)
+
+        self.assertNotIn('team_participant_limit', fields)
+
+    def test_registration_fields_include_team_participant_limit_when_adding(self):
+        fields = self.schedule_admin.get_registration_fields(self.request, None)
+
+        self.assertIn('team_participant_limit', fields)
+
     def test_get_fieldsets_includes_warning_when_registrations_exist(self):
         activity = ScheduleActivityFactory.create()
         ScheduleRegistrationFactory.create(activity=activity)
@@ -205,6 +231,43 @@ class ScheduleActivityAdminRegistrationWarningTest(BluebottleAdminTestCase):
             "change between teams/individuals anymore because there are already registrations",
             page.text,
         )
+
+
+class ScheduleActivityAdminTeamParticipantLimitTest(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.url = reverse('admin:time_based_scheduleactivity_change', args=(self.activity.pk,))
+
+    def test_save_team_participant_limit(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = 4
+        form.submit()
+
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 4)
+
+    def test_save_zero_team_participant_limit(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = 0
+        form.submit()
+
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 0)
+
+    def test_negative_team_participant_limit_is_rejected(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = -1
+        page = form.submit()
+
+        self.assertIn('Ensure this value is greater than or equal to 0.', page.text)
+        self.activity.refresh_from_db()
+        self.assertIsNone(self.activity.team_participant_limit)
 
 
 class DateActivityAdminTestCase(BluebottleAdminTestCase):

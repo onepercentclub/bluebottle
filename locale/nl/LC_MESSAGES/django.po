@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-09 14:45+0100\n"
-"PO-Revision-Date: 2026-12-09 13:48\n"
+"PO-Revision-Date: 2026-12-10 07:21\n"
 "Last-Translator: \n"
 "Language-Team: Dutch\n"
 "Language: nl_NL\n"
@@ -15285,4 +15285,16 @@ msgstr "Je hebt al gestemd in deze peiling"
 #: tenants/goodup-nl/settings.py:27
 msgid "Nederlands"
 msgstr "Nederlands"
+
+#: bluebottle/bb_accounts/models.py:187
+msgid "Don’t show online/remote activities"
+msgstr "Toon geen activiteiten die online of op afstand plaatsvinden"
+
+#: bluebottle/time_based/models.py:741
+msgid "participant limit per team"
+msgstr "deelname limiet per team"
+
+#: bluebottle/time_based/models.py:742
+msgid "Number of participants that can join each team. Leave empty for no limit."
+msgstr "Aantal deelnemers dat aan elk team kan deelnemen. Laat leeg voor geen limiet."
 

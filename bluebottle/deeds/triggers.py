@@ -10,13 +10,15 @@ from bluebottle.activities.messages.participant import (
     ParticipantWithdrewConfirmationNotification,
 )
 from bluebottle.activities.states import (
-    OrganizerStateMachine, EffortContributionStateMachine, ActivityStateMachine
+    OrganizerStateMachine, EffortContributionStateMachine, ActivityStateMachine,
+    ContributorStateMachine
 )
 from bluebottle.activities.triggers import (
     ActivityTriggers, ContributorTriggers, has_organizer
 )
 from bluebottle.activity_pub.effects import (
-    PublishAdoptionEffect, CancelEffect, StartEffect, UpdateEventEffect, FinishEffect
+    PublishAdoptionEffect, CancelEffect, StartEffect, SyncRelatedEvent, UpdateEventEffect, FinishEffect,
+    SendJoinEffect, SendSupplierJoinEffect, SendLeaveEffect, SendRemoveEffect, UnpublishAdoptionEffect
 )
 from bluebottle.deeds.effects import CreateEffortContribution, RescheduleEffortsEffect, SetEndDateEffect
 from bluebottle.deeds.messages import (
@@ -169,6 +171,14 @@ class DeedTriggers(ActivityTriggers):
             ActivityStateMachine.approve,
             effects=[
                 PublishAdoptionEffect,
+                RelatedTransitionEffect('failed_participants', DeedParticipantStateMachine.accept),
+                StartEffect
+            ]
+        ),
+        TransitionTrigger(
+            DeedStateMachine.start,
+            effects=[
+                RelatedTransitionEffect('failed_participants', DeedParticipantStateMachine.accept),
                 StartEffect
             ]
         ),
@@ -198,7 +208,8 @@ class DeedTriggers(ActivityTriggers):
                     DeedParticipantStateMachine.re_accept,
                     conditions=[is_not_finished]
                 ),
-            ]
+                StartEffect
+            ],
         ),
 
         TransitionTrigger(
@@ -245,7 +256,9 @@ class DeedTriggers(ActivityTriggers):
             DeedStateMachine.cancel,
             effects=[
                 RelatedTransitionEffect('organizer', OrganizerStateMachine.fail),
+                RelatedTransitionEffect('participants', DeedParticipantStateMachine.cancel),
                 NotificationEffect(ActivityCancelledNotification),
+                UnpublishAdoptionEffect,
                 CancelEffect
             ],
         ),
@@ -254,6 +267,8 @@ class DeedTriggers(ActivityTriggers):
             DeedStateMachine.restore,
             effects=[
                 RelatedTransitionEffect('organizer', OrganizerStateMachine.reset),
+                RelatedTransitionEffect('failed_participants', ContributorStateMachine.reset),
+                RelatedTransitionEffect('cancelled_participants', DeedParticipantStateMachine.restore),
                 NotificationEffect(ActivityRestoredNotification),
             ]
         ),
@@ -308,11 +323,16 @@ def contributor_is_active(effect):
 def participant_is_active(effect):
     from bluebottle.members.models import MemberPlatformSettings
     settings = MemberPlatformSettings.load()
-    return (not settings.closed) and effect.instance.user.is_active
+    return (not settings.closed) and effect.instance.user and effect.instance.user.is_active
 
 
 def participant_is_inactive(effect):
     return not participant_is_active(effect)
+
+
+def deed_is_synced(effect):
+    """Deed is a synced copy (has origin pointing to source GoodDeed)."""
+    return getattr(effect.instance.activity, 'origin', None) is not None
 
 
 @register(DeedParticipant)
@@ -347,6 +367,8 @@ class DeedParticipantTriggers(ContributorTriggers):
                     conditions=[is_user]
                 ),
                 FollowActivityEffect,
+                SendJoinEffect,
+                SyncRelatedEvent
             ]
         ),
         TransitionTrigger(
@@ -366,7 +388,10 @@ class DeedParticipantTriggers(ContributorTriggers):
                     ParticipantRemovedNotification,
                     conditions=[is_not_owner]
                 ),
-                UnFollowActivityEffect
+                UnFollowActivityEffect,
+                # Notify source platform of leave for synced deeds
+                SendRemoveEffect,
+                SyncRelatedEvent
             ]
         ),
 
@@ -398,13 +423,28 @@ class DeedParticipantTriggers(ContributorTriggers):
                     DeedStateMachine.succeed,
                     conditions=[activity_is_finished, activity_expired]
                 ),
+                SendSupplierJoinEffect,
+                SendJoinEffect,
+                SyncRelatedEvent
             ]
         ),
         TransitionTrigger(
             DeedParticipantStateMachine.re_accept,
             effects=[
                 RelatedTransitionEffect('contributions', EffortContributionStateMachine.reset),
-                FollowActivityEffect
+                FollowActivityEffect,
+                TransitionEffect(
+                    DeedParticipantStateMachine.succeed,
+                    conditions=[activity_did_start]
+                ),
+                RelatedTransitionEffect(
+                    'activity',
+                    DeedStateMachine.succeed,
+                    conditions=[activity_is_finished, activity_expired]
+                ),
+                SendSupplierJoinEffect,
+                SendJoinEffect,
+                SyncRelatedEvent
             ]
         ),
         TransitionTrigger(
@@ -413,7 +453,31 @@ class DeedParticipantTriggers(ContributorTriggers):
                 RelatedTransitionEffect('contributions', EffortContributionStateMachine.fail),
                 NotificationEffect(ParticipantWithdrewNotification),
                 NotificationEffect(ParticipantWithdrewConfirmationNotification),
-                UnFollowActivityEffect
+                UnFollowActivityEffect,
+                # Notify source platform of leave for synced deeds
+                SendLeaveEffect,
+                SyncRelatedEvent
+            ]
+        ),
+
+        TransitionTrigger(
+            DeedParticipantStateMachine.cancel,
+            effects=[
+                RelatedTransitionEffect('contributions', EffortContributionStateMachine.fail),
+                UnFollowActivityEffect,
+                SendLeaveEffect,
+            ]
+        ),
+
+        TransitionTrigger(
+            DeedParticipantStateMachine.restore,
+            effects=[
+                RelatedTransitionEffect('contributions', EffortContributionStateMachine.reset),
+                TransitionEffect(
+                    DeedParticipantStateMachine.succeed,
+                    conditions=[activity_did_start]
+                ),
+                FollowActivityEffect,
             ]
         ),
 
@@ -426,6 +490,8 @@ class DeedParticipantTriggers(ContributorTriggers):
                     conditions=[activity_did_start, ]
                 ),
                 FollowActivityEffect,
+                SendJoinEffect,
+                SyncRelatedEvent
             ]
         ),
 

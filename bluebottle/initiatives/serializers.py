@@ -14,7 +14,7 @@ from rest_framework_json_api.serializers import ModelSerializer
 from bluebottle.activities.models import Activity
 from bluebottle.activities.serializers.serializers import ActivityListSerializer
 from bluebottle.activities.states import ActivityStateMachine
-from bluebottle.activities.utils import get_stats_for_activities
+from bluebottle.activities.utils import get_stats_for_activities, organization_locked_to_owner
 from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer as OldImageSerializer
 )
@@ -83,6 +83,11 @@ class MemberSerializer(ModelSerializer):
     full_name = serializers.ReadOnlyField(source='get_full_name', read_only=True)
     is_active = serializers.BooleanField(read_only=True)
     short_name = serializers.ReadOnlyField(source='get_short_name', read_only=True)
+    organization = SerializerMethodResourceRelatedField(
+        model=Organization,
+        many=False,
+        read_only=True,
+    )
 
     avatar = ImageField(required=False, allow_null=True)
 
@@ -92,7 +97,7 @@ class MemberSerializer(ModelSerializer):
             'id', 'first_name', 'last_name', 'initials',
             'full_name', 'short_name', 'is_active', 'date_joined',
             'about_me', 'is_co_financer', 'is_anonymous', 'avatar',
-            'is_staff'
+            'is_staff', 'organization'
         )
 
     class JSONAPIMeta(object):
@@ -101,7 +106,11 @@ class MemberSerializer(ModelSerializer):
 
     included_serializers = {
         'avatar': 'bluebottle.initiatives.serializers.AvatarImageSerializer',
+        'organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
     }
+
+    def get_organization(self, obj):
+        return obj.organization
 
     def to_representation(self, instance):
         user = self.context['request'].user
@@ -186,7 +195,7 @@ class CurrentMemberSerializer(MemberSerializer):
         resource_name = 'members'
         included_resources = MemberSerializer.JSONAPIMeta.included_resources + [
             'segments',
-
+            'organization',
         ]
 
     included_serializers = dict(
@@ -328,6 +337,17 @@ class InitiativeSerializer(NoCommitMixin, ModelSerializer):
 
     is_open = serializers.ReadOnlyField()
 
+    def validate(self, data):
+        data = super().validate(data)
+
+        organization = organization_locked_to_owner(self.instance, self.context['request'].user)
+
+        if organization:
+            data['organization'] = organization
+            data['has_organization'] = True
+
+        return data
+
     def get_activities(self, instance):
         user = self.context['request'].user
         activities = instance.activities.exclude(status='deleted').all()
@@ -405,12 +425,14 @@ class InitiativeSerializer(NoCommitMixin, ModelSerializer):
         fields = (
             'id', 'title', 'pitch', 'categories',
             'owner', 'reviewer', 'promoter', 'activity_managers',
-            'slug', 'has_organization', 'organization',
+            'slug', 'has_organization', 'migrated_to_organization', 'organization',
             'organization_contact', 'story', 'video_url', 'image',
             'theme', 'place', 'activities', 'segments',
             'errors', 'required', 'stats', 'is_open', 'status', 'is_global',
             'translations', 'admin_url'
         )
+
+        read_only_fields = ('migrated_to_organization',)
 
         meta_fields = (
             'permissions', 'transitions', 'status', 'created', 'required',
@@ -419,7 +441,8 @@ class InitiativeSerializer(NoCommitMixin, ModelSerializer):
 
     class JSONAPIMeta(object):
         included_resources = [
-            'owner', 'owner.avatar', 'reviewer', 'promoter', 'activity_managers',
+            'owner', 'owner.avatar', 'owner.organization', 'reviewer', 'promoter',
+            'activity_managers', 'activity_managers.organization',
             'categories', 'theme', 'place',
             'image', 'organization', 'organization_contact', 'activities',
             'activities.image', 'activities.location',
@@ -599,6 +622,7 @@ class InitiativePlatformSettingsSerializer(serializers.ModelSerializer):
             'restrict_updates',
             'hour_registration',
             'hour_registration_data',
+            'allowed_organizations',
         )
 
 

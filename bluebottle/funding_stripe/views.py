@@ -20,7 +20,7 @@ from bluebottle.funding.authentication import (
     DonorAuthentication,
     ClientSecretAuthentication,
 )
-from bluebottle.funding.models import Donor, FundingPlatformSettings
+from bluebottle.funding.models import Donor
 from bluebottle.funding.permissions import PaymentPermission, IntentPermission
 from bluebottle.funding.serializers import BankAccountSerializer
 from bluebottle.funding.views import PaymentList
@@ -41,6 +41,7 @@ from bluebottle.funding_stripe.serializers import (
 )
 from bluebottle.funding_stripe.utils import get_stripe
 from bluebottle.grant_management.models import GrantPayment
+from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.utils.permissions import IsOwner
 from bluebottle.utils.utils import get_current_host
 from bluebottle.utils.views import (
@@ -386,8 +387,8 @@ class ExternalAccountList(JsonApiViewMixin, AutoPrefetchMixin, ListCreateAPIView
     related_permission_classes = {"connect_account": [IsOwner]}
 
     def get_queryset(self):
-        settings = FundingPlatformSettings.load()
-        if settings.public_accounts:
+        settings = InitiativePlatformSettings.load()
+        if settings.allowed_organizations == 'verified_only':
             return self.queryset.order_by("-created").filter(
                 connect_account__public=True,
                 connect_account__status='verified'

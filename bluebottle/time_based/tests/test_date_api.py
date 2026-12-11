@@ -8,11 +8,14 @@ from django.utils.timezone import now
 from openpyxl import load_workbook
 from rest_framework import status
 
+from bluebottle.cms.models import SitePlatformSettings
+from bluebottle.activities.tests.factories import RemoteMemberFactory
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import APITestCase, JSONAPITestClient
+from bluebottle.activity_pub.tests.factories import DoGoodEventFactory
 from bluebottle.time_based.serializers import (
     DateActivitySerializer,
     DateParticipantSerializer,
@@ -123,6 +126,7 @@ class DateActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, APITestC
     url_name = 'date-detail'
     serializer = DateActivitySerializer
     factory = DateActivityFactory
+    participant_factory = DateParticipantFactory
 
     fields = ['initiative', 'title', 'description', 'review']
     attributes = ['title', 'description', 'review']
@@ -237,6 +241,45 @@ class DateRegistrationRelatedListAPITestCase(TimeBasedRegistrationRelatedAPIList
     activity_factory = DateActivityFactory
 
     activity_defaults = {}
+
+    def test_get_remote_user(self):
+        from bluebottle.activity_pub.adapters import adapter
+        from bluebottle.activity_pub.tests.factories import PersonFactory
+
+        self.activity.contributors.all().delete()
+        self.activity.registrations.all().delete()
+
+        actor = PersonFactory.create()
+        remote_user = adapter.adopt(actor)
+        adapter.adopt(actor.source)
+        registration = DateRegistrationFactory.create(
+            activity=self.activity,
+            status='accepted',
+            user=None,
+            remote_user=remote_user,
+        )
+
+        self.perform_get(
+            user=self.activity.owner,
+            query={'filter[status]': 'accepted'},
+        )
+        self.assertStatus(status.HTTP_200_OK)
+
+        payload = next(
+            item for item in self.response.json()['data']
+            if item['id'] == str(registration.pk)
+        )
+        self.assertEqual(
+            payload['relationships']['remote-user']['data']['id'],
+            str(remote_user.pk),
+        )
+        self.assertIncluded('remote-user', remote_user)
+        self.assertIncluded('remote-user.source')
+
+        for member in self.get_included('remote-user'):
+            self.assertIsNotNone(member['relationships']['source']['data'])
+            organization = self.get_included('source', [member])[0]
+            self.assertTrue(organization['attributes']['name'])
 
 
 class DateRegistrationDetailAPITestCase(TimeBasedRegistrationDetailAPITestCase, APITestCase):
@@ -359,7 +402,7 @@ class DateActivityExportTestCase(TimeBasedActivityAPIExportTestCase, APITestCase
             values[0],
             (
                 'Email', 'Name', 'Registration Date', 'Slot id', 'Slot start', 'Slot duration',
-                'Slot status', 'Participant status', 'Registration answer'
+                'Slot status', 'Participant status', 'Registration answer', 'Platform'
             )
         )
 
@@ -442,6 +485,57 @@ class DateSlotDetailAPITestCase(APITestCase):
         self.perform_update({'start': start, 'duration': '4:0:0'}, user=self.user)
         self.assertStatus(status.HTTP_403_FORBIDDEN)
 
+    def test_get_readonly_fields(self):
+        self.perform_get(user=self.manager)
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertMeta('readonly-fields', [])
+
+    def test_get_adopted_readonly_fields(self):
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+
+        DoGoodEventFactory.create(adopted=self.activity)
+
+        self.perform_get(user=self.manager)
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertMeta(
+            'readonly-fields',
+            [
+                'attributes.title',
+                'attributes.start',
+                'attributes.duration',
+                'attributes.capacity',
+                'attributes.isOnline',
+                'attributes.onlineMeetingUrl',
+                'relationships.location',
+                'attributes.locationHint',
+            ]
+        )
+
+    def test_update_adopted(self):
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+
+        DoGoodEventFactory.create(adopted=self.activity)
+
+        old_start = self.model.start
+        old_duration = self.model.duration
+        old_title = self.model.title
+
+        start = (date.today() + timedelta(days=10)).strftime('%Y-%m-%d %H:00:00')
+        self.perform_update(
+            {'start': start, 'duration': '4:0:0', 'title': 'New title'},
+            user=self.manager
+        )
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.start, old_start)
+        self.assertEqual(self.model.duration, old_duration)
+        self.assertEqual(self.model.title, old_title)
+
     def test_ical_download(self):
         start = (date.today() + timedelta(days=10)).strftime("%Y-%m-%d %H:00:00")
         self.perform_update(
@@ -505,8 +599,49 @@ class DateSlotDetailAPITestCase(APITestCase):
 
         self.assertEqual(
             tuple(sheet.values)[0],
-            ('Email', 'Name', 'Registration Date', 'Status',)
+            ('Email', 'Name', 'Registration Date', 'Status', 'Platform',)
         )
+
+    def test_export_download_includes_remote_participant(self):
+        from bluebottle.activities.models import RemoteMember
+        from bluebottle.activity_pub.tests.factories import PersonFactory
+
+        settings = InitiativePlatformSettings.load()
+        settings.enable_participant_exports = True
+        settings.save()
+
+        remote_user = RemoteMember.objects.create(
+            first_name='Remote',
+            last_name='Participant',
+            email='remote@example.com',
+        )
+        person = PersonFactory.create(adopted=remote_user)
+        DateParticipantFactory.create(
+            activity=self.activity,
+            slot=self.model,
+            user=None,
+            remote_user=remote_user,
+            status='accepted',
+        )
+
+        self.perform_get(user=self.model.owner)
+        export_response = self.client.get(
+            self.response.json()['data']['attributes']['participants-export-url']['url']
+        )
+        workbook = load_workbook(filename=BytesIO(export_response.content))
+        sheet = workbook.get_active_sheet()
+        rows = list(sheet.values)
+
+        self.assertEqual(
+            rows[0],
+            ('Email', 'Name', 'Registration Date', 'Status', 'Platform',)
+        )
+        remote_row = next(
+            row for row in rows[1:]
+            if row and row[0] == 'remote@example.com'
+        )
+        self.assertEqual(remote_row[1], 'Remote Participant')
+        self.assertEqual(remote_row[4], person.source.name)
 
 
 class DateSlotListAPITestCase(APITestCase):
@@ -573,6 +708,16 @@ class DateSlotListAPITestCase(APITestCase):
     def test_create_anonymous(self):
         self.perform_create()
         self.assertStatus(status.HTTP_401_UNAUTHORIZED)
+
+    def test_create_adopted_activity(self):
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier']
+        site_settings.save()
+
+        DoGoodEventFactory.create(adopted=self.activity)
+
+        self.perform_create(user=self.activity.owner)
+        self.assertStatus(status.HTTP_403_FORBIDDEN)
 
 
 class DateSlotRelatedListAPITestCase(APITestCase):
@@ -752,6 +897,73 @@ class DateSlotRelatedParticipantsListAPITestCase(APITestCase):
         self.assertStatus(status.HTTP_200_OK)
         for member in self.included_by_type(self.response, 'members'):
             self.assertTrue(member['attributes']['last-name'])
+
+    def create_remote_participants(self):
+        return [
+            self.factory.create(
+                slot=self.slot,
+                status='accepted',
+                user=None,
+                remote_user=RemoteMemberFactory.create()
+            )
+            for _ in range(2)
+        ]
+
+    def assertRemoteParticipants(self, remote_participants, included):
+        ids = [item['id'] for item in self.response.json()['data']]
+        for participant in remote_participants:
+            self.assertEqual(str(participant.pk) in ids, included)
+
+    def test_get_user_remote_user(self):
+        remote_participants = self.create_remote_participants()
+        self.perform_get(user=self.user, query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(4)
+        self.assertRemoteParticipants(remote_participants, False)
+
+    def test_get_user_status_filter_remote_user(self):
+        remote_participants = self.create_remote_participants()
+        self.perform_get(user=self.user, query={'page[size]': 20, 'filter[status]': 'accepted'})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(2)
+        self.assertRemoteParticipants(remote_participants, False)
+
+    def test_get_anonymous_remote_user(self):
+        remote_participants = self.create_remote_participants()
+        self.perform_get(query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(4)
+        self.assertRemoteParticipants(remote_participants, False)
+
+    def test_get_manager_remote_user(self):
+        remote_participants = self.create_remote_participants()
+        self.perform_get(user=self.manager, query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(8)
+        self.assertRemoteParticipants(remote_participants, True)
+
+    def test_get_activity_manager_remote_user(self):
+        remote_participants = self.create_remote_participants()
+        activity_manager = BlueBottleUserFactory.create()
+        self.activity.initiative.activity_managers.add(activity_manager)
+
+        self.perform_get(user=activity_manager, query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(8)
+        self.assertRemoteParticipants(remote_participants, True)
+
+    def test_get_admin_remote_user(self):
+        remote_participants = self.create_remote_participants()
+        self.perform_get(user=self.admin, query={'page[size]': 20})
+        self.assertStatus(status.HTTP_200_OK)
+
+        self.assertTotal(8)
+        self.assertRemoteParticipants(remote_participants, True)
 
 
 class DateActivitySpotsLeftAPITestCase(APITestCase):

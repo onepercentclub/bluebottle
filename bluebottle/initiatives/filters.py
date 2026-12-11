@@ -6,7 +6,7 @@ from elasticsearch_dsl.faceted_search import TermsFacet
 from elasticsearch_dsl.query import Term, MatchNone, Terms, MatchAll
 from rest_framework.exceptions import NotAuthenticated
 
-from bluebottle.activities.filters import UntranslatedModelFacet, BooleanFacet
+from bluebottle.activities.filters import UntranslatedModelFacet, BooleanFacet, ManagingFacet
 from bluebottle.categories.models import Category
 from bluebottle.geo.models import Country, Location
 from bluebottle.initiatives.documents import initiative
@@ -32,6 +32,10 @@ class OwnerFacet(TermsFacet):
 
     def get_values(self, data, filter_values):
         return []
+
+
+class InitiativeManagingFacet(ManagingFacet):
+    user_field = 'owner'
 
 
 class StatusFacet(Facet):
@@ -92,6 +96,7 @@ class InitiativeSearch(Search):
 
     facets = {
         'owner': OwnerFacet(),
+        'managing': InitiativeManagingFacet(),
         'status': StatusFacet(),
         'organization': UntranslatedModelFacet('organization', Organization),
     }
@@ -108,7 +113,9 @@ class InitiativeSearch(Search):
 
     def __new__(cls, *args, **kwargs):
         settings = InitiativePlatformSettings.load()
-        result = super().__new__(cls, settings.search_filters_initiatives.all())
+        result = super().__new__(
+            cls, enabled_filters=settings.search_filters_initiatives.all()
+        )
 
         for segment_type in SegmentType.objects.all():
             result.facets[f'segment.{segment_type.slug}'] = SegmentFacet(segment_type)
@@ -117,7 +124,7 @@ class InitiativeSearch(Search):
 
     def query(self, search, query):
         search = super().query(search, query)
-        if 'owner' not in self._filters:
+        if 'owner' not in self._filters and 'managing' not in self._filters:
             search = search.filter(Term(status='approved'))
         return search
 

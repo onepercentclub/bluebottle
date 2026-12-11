@@ -442,11 +442,62 @@ class DeadlineActivityTriggerTestCase(ActivityTriggerTestCase, BluebottleTestCas
             subjects,
         )
 
+    def test_succeed_manually(self):
+        self.activity.start = date.today() + timedelta(days=7)
+        self.activity.initiative.states.submit()
+        self.activity.initiative.states.approve(save=True)
+        self.activity.states.approve(save=True)
+
+        self.create_participants()
+
+        for registration in self.registrations:
+            self.assertEqual(registration.participants.first().status, "accepted")
+
+        self.activity.states.succeed_manually(save=True)
+
+        for registration in self.registrations:
+            self.assertEqual(registration.participants.first().status, "succeeded")
+
     def test_cancel(self):
         self.create_participants()
         super().test_cancel()
         for registration in self.registrations:
             self.assertEqual(registration.participants.first().status, "cancelled")
+
+    def test_restore(self):
+        self.test_cancel()
+
+        self.activity.states.restore(save=True)
+        self.assertEqual(self.activity.status, "needs_work")
+
+        for registration in self.registrations:
+            self.assertEqual(registration.participants.first().status, "accepted")
+
+    def test_auto_approve_after_cancel(self):
+        self.test_cancel()
+
+        self.activity.states.auto_approve(save=True)
+        self.assertEqual(self.activity.status, "open")
+
+        for registration in self.registrations:
+            self.assertEqual(registration.participants.first().status, "accepted")
+
+    def test_auto_approve_after_cancel_keeps_withdrawn_participant(self):
+        self.publish()
+        self.create_participants()
+
+        withdrawn = self.registrations[0].participants.first()
+        withdrawn.states.withdraw(save=True)
+
+        self.activity.states.cancel(save=True)
+        self.activity.states.auto_approve(save=True)
+        self.assertEqual(self.activity.status, "open")
+
+        withdrawn.refresh_from_db()
+        self.assertEqual(withdrawn.status, "withdrawn")
+        self.assertEqual(
+            self.registrations[1].participants.first().status, "accepted"
+        )
 
 
 class PeriodicActivityTriggerTestCase(ActivityTriggerTestCase, BluebottleTestCase):

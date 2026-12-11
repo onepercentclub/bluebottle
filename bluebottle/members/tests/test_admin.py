@@ -8,8 +8,9 @@ from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
+from django.db import connection
 from django.test.client import RequestFactory
-from django.test.utils import override_settings
+from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
@@ -24,6 +25,7 @@ from bluebottle.notifications.models import MessageTemplate
 from bluebottle.offices.tests.factories import LocationFactory
 from bluebottle.segments.tests.factories import SegmentTypeFactory, SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
+from bluebottle.test.factory_models.organizations import OrganizationMemberFactory
 from bluebottle.test.utils import BluebottleAdminTestCase, BluebottleTestCase
 from bluebottle.time_based.tests.factories import (
     DateParticipantFactory,
@@ -71,6 +73,43 @@ class MemberAdminTest(BluebottleAdminTestCase):
     def test_form(self):
         response = self.client.get(self.add_member_url)
         self.assertIn(b'Add member', response.content)
+
+    def test_add_form_has_no_organization_inline(self):
+        response = self.client.get(self.add_member_url)
+        self.assertNotContains(response, 'organization_memberships-TOTAL_FORMS')
+
+    def test_change_form_has_organization_inline(self):
+        user = BlueBottleUserFactory.create()
+        response = self.client.get(reverse('admin:members_member_change', args=(user.id,)))
+        self.assertContains(response, 'organization_memberships-0-organization')
+        self.assertNotContains(response, 'partner_organization')
+
+    def test_change_form_shows_current_organization(self):
+        membership = OrganizationMemberFactory.create()
+        response = self.client.get(
+            reverse('admin:members_member_change', args=(membership.member.id,))
+        )
+        self.assertContains(response, 'organization_memberships-0-organization')
+        self.assertContains(response, f'value="{membership.organization.pk}"')
+        self.assertNotContains(response, 'organization_memberships-1-organization')
+
+    def test_list_shows_organization(self):
+        membership = OrganizationMemberFactory.create()
+        BlueBottleUserFactory.create()
+        response = self.client.get(reverse('admin:members_member_changelist'))
+        self.assertContains(response, 'column-organization_name')
+        self.assertContains(response, membership.organization.name)
+
+    def test_list_fetches_memberships_once(self):
+        OrganizationMemberFactory.create_batch(3)
+        with CaptureQueriesContext(connection) as queries:
+            self.client.get(reverse('admin:members_member_changelist'))
+
+        membership_queries = [
+            query for query in queries.captured_queries
+            if 'organizations_organizationmember' in query['sql']
+        ]
+        self.assertEqual(len(membership_queries), 1)
 
     def test_invalid_form(self):
         response = self.client.get(self.add_member_url)
@@ -476,7 +515,7 @@ class MemberAdminExportTest(BluebottleTestCase):
         self.assertEqual(headers, [
             'email', 'phone number', 'remote id', 'first name', 'last name',
             'date joined', 'is initiator', 'is supporter', 'is volunteer',
-            'amount donated', 'time spent', 'subscribed to matching projects'])
+            'amount donated', 'time spent', 'subscribed to matching projects', 'organisation'])
         self.assertEqual(user_data[0], member.email)
         self.assertEqual(user_data[7], 'True')
         self.assertEqual(user_data[8], 'True')
@@ -523,9 +562,25 @@ class MemberAdminExportTest(BluebottleTestCase):
         self.assertEqual(headers, [
             'email', 'phone number', 'remote id', 'first name', 'last name',
             'date joined', 'is initiator', 'is supporter', 'is volunteer',
-            'amount donated', 'time spent', 'subscribed to matching projects', 'Food', 'Drinks'])
-        self.assertEqual(user_data[12], 'Bitterballen')
-        self.assertEqual(user_data[13], 'Bier')
+            'amount donated', 'time spent', 'subscribed to matching projects', 'organisation',
+            'Food', 'Drinks'])
+        self.assertEqual(user_data[13], 'Bitterballen')
+        self.assertEqual(user_data[14], 'Bier')
+
+    def test_member_organization_export(self):
+        membership = OrganizationMemberFactory.create(member__email='org@member.nl')
+        BlueBottleUserFactory.create(email='solo@member.nl')
+
+        response = self.export_action(self.member_admin, self.request, self.member_admin.get_queryset(self.request))
+
+        lines = [
+            row.split(';')
+            for row in response.content.decode('utf-8').split("\r\n") if row
+        ]
+        column = lines[0].index('organisation')
+        rows = {row[0]: row for row in lines[1:]}
+        self.assertEqual(rows['org@member.nl'][column], membership.organization.name)
+        self.assertEqual(rows['solo@member.nl'][column], '')
 
 
 @override_settings(SEND_WELCOME_MAIL=True)

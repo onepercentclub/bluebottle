@@ -1,16 +1,27 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from bluebottle.organizations.views import (
-    OrganizationList, OrganizationDetail,
-    OrganizationContactList, OrganizationContactDetail
+    OrganizationList, OrganizationPreviewList, OrganizationDetail,
+    OrganizationContactList, OrganizationContactDetail,
+    OrganizationImage, OrganizationLogo, OrganizationMemberList, OrganizationMemberDetail
 )
 
 urlpatterns = [
+    path(
+        '/search',
+        OrganizationPreviewList.as_view(),
+        name='organization-preview-list'
+    ),
     path('', OrganizationList.as_view(), name='organization_list'),
     path(
-        '/<int:pk>',
-        OrganizationDetail.as_view(),
-        name='organization_detail'
+        '/members',
+        OrganizationMemberList.as_view(),
+        name='organization_member_list'
+    ),
+    path(
+        '/members/<int:pk>',
+        OrganizationMemberDetail.as_view(),
+        name='organization_member_detail'
     ),
     path(
         '/contacts',
@@ -21,5 +32,20 @@ urlpatterns = [
         '/contacts/<int:pk>',
         OrganizationContactDetail.as_view(),
         name='organization_contact_detail'
-    )
+    ),
+    path(
+        '/<int:pk>',
+        OrganizationDetail.as_view(),
+        name='organization_detail'
+    ),
+    re_path(
+        r'^/(?P<pk>\d+)/image/(?P<size>\d+(x\d+)?)$',
+        OrganizationImage.as_view(),
+        name='organization-image'
+    ),
+    re_path(
+        r'^/(?P<pk>\d+)/logo/(?P<size>\d+(x\d+)?)$',
+        OrganizationLogo.as_view(),
+        name='organization-logo'
+    ),
 ]

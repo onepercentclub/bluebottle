@@ -2,6 +2,9 @@ from datetime import date
 
 from django.utils.timezone import now
 
+from bluebottle.activity_pub.effects import (
+    CancelEffect, SendJoinTeamSlotEffect, SyncEffect, SyncSlotEffect, UnpublishAdoptionEffect
+)
 from bluebottle.fsm.effects import RelatedTransitionEffect, TransitionEffect
 from bluebottle.fsm.triggers import (
     register,
@@ -134,6 +137,10 @@ class ScheduleSlotTriggers(TriggerManager):
             ],
         ),
         ModelChangedTrigger(
+            ["start", "duration", "location_id", "is_online"],
+            effects=[SyncEffect]
+        ),
+        ModelChangedTrigger(
             "start",
             effects=[
                 RescheduleScheduleSlotContributions,
@@ -171,6 +178,7 @@ class ScheduleSlotTriggers(TriggerManager):
                     "participants",
                     ScheduleParticipantStateMachine.cancel,
                 ),
+                UnpublishAdoptionEffect,
             ],
         ),
         TransitionTrigger(
@@ -180,6 +188,7 @@ class ScheduleSlotTriggers(TriggerManager):
                     "participants",
                     ScheduleParticipantStateMachine.cancel,
                 ),
+                UnpublishAdoptionEffect,
             ],
         ),
         TransitionTrigger(
@@ -244,6 +253,10 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
             ScheduleSlotStateMachine.initiate,
             effects=[
                 CreateTeamSlotParticipantsEffect,
+                TransitionEffect(
+                    TeamScheduleSlotStateMachine.schedule,
+                    conditions=[slot_is_complete, slot_is_not_finished],
+                ),
             ],
         ),
         TransitionTrigger(
@@ -260,6 +273,7 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
                 RelatedTransitionEffect(
                     "participants", TeamScheduleParticipantStateMachine.schedule
                 ),
+                SendJoinTeamSlotEffect
             ],
         ),
         ModelChangedTrigger(
@@ -503,6 +517,7 @@ class DateActivitySlotTriggers(TriggerManager):
                         slot_has_not_started
                     ]
                 ),
+                SyncSlotEffect
             ],
         ),
 
@@ -629,6 +644,8 @@ class DateActivitySlotTriggers(TriggerManager):
                     DateStateMachine.cancel,
                     conditions=[all_slots_cancelled]
                 ),
+                UnpublishAdoptionEffect,
+                CancelEffect,
             ],
         ),
         TransitionTrigger(
@@ -639,6 +656,7 @@ class DateActivitySlotTriggers(TriggerManager):
                     "participants",
                     ParticipantStateMachine.cancel,
                 ),
+                UnpublishAdoptionEffect,
             ],
         ),
         TransitionTrigger(
@@ -746,6 +764,7 @@ class DateActivitySlotTriggers(TriggerManager):
                         has_multiple_slots
                     ]
                 ),
+                SyncEffect
             ]
         ),
         ModelChangedTrigger(
@@ -794,6 +813,25 @@ class DateActivitySlotTriggers(TriggerManager):
                     conditions=[slot_is_not_full]
                 ),
             ]
+        ),
+        ModelChangedTrigger(
+            ['start', 'duration', 'is_online', 'location_id', 'location_hint', 'title', 'capacity'],
+            effects=[SyncEffect]
+        ),
+        ModelChangedTrigger(
+            [
+                'title',
+                'capacity',
+                'start',
+                'duration',
+                'is_online',
+                'online_meeting_url',
+                'location_id',
+                'location_hint',
+                'status',
+            ],
+            effects=[
+            ],
         ),
 
     ]

@@ -16,6 +16,7 @@ from sorl.thumbnail import ImageField
 from timezonefinder import TimezoneFinder
 
 from bluebottle.utils.validators import FileMimetypeValidator, validate_file_infection
+from bluebottle.utils.models import MergeableModel
 from .validators import Alpha2CodeValidator, Alpha3CodeValidator, \
     NumericCodeValidator
 from ..utils.models import SortableTranslatableModel
@@ -132,7 +133,7 @@ class LocationGroup(models.Model):
 
 
 @python_2_unicode_compatible
-class Location(models.Model):
+class Location(MergeableModel, models.Model):
     name = models.CharField(_('name'), max_length=255)
     slug = models.SlugField(_('slug'), blank=False, null=True, max_length=255)
 
@@ -191,14 +192,13 @@ class Location(models.Model):
 
         super(Location, self).save()
 
-    def merge(self, other):
-        self.alternate_names += other.alternate_names
+    def merge(self, sources):
 
-        other.member_set.update(location=self)
-        other.activity_set.update(office_location=self)
-
-        other.delete()
+        for source in sources:
+            self.alternate_names += source.alternate_names
         self.save()
+
+        super().merge(sources)
 
     class JSONAPIMeta(object):
         resource_name = 'locations'
@@ -327,10 +327,6 @@ class Geolocation(models.Model):
 
     geofeatures = models.ManyToManyField(
         'geo.GeoFeature', blank=True, related_name='geolocations'
-    )
-
-    origin = models.ForeignKey(
-        'activity_pub.Place', null=True, related_name="locations", on_delete=models.SET_NULL
     )
 
     @property

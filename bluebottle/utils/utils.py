@@ -349,6 +349,12 @@ def json2obj(data):
     return json.loads(data, object_hook=_json_object_hook)
 
 
+def get_subclasses(cls):
+    for subclass in cls.__subclasses__():
+        yield from get_subclasses(subclass)
+        yield subclass
+
+
 def get_current_timezone_for_location(location, is_online=False):
     if location and location.timezone and not is_online:
         return timezone(location.timezone)

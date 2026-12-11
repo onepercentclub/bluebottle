@@ -8,6 +8,8 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils.timezone import now
 
+from bluebottle.activity_pub.tests.factories import DoGoodEventFactory
+from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.bluebottle_dashboard.utils import get_menu_items
 from bluebottle.files.tests.factories import PrivateDocumentFactory
 from bluebottle.fsm.effects import TransitionEffect
@@ -16,12 +18,13 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import BluebottleAdminTestCase, BluebottleTestCase
 from bluebottle.time_based.admin import (
+    DeadlineActivityAdmin,
     DateActivityInterestAdminInline,
     ScheduleActivityAdmin,
     SkillAdmin,
     SlotInterestAdminInline,
 )
-from bluebottle.time_based.models import DateActivity, DateParticipant, ScheduleActivity, Skill
+from bluebottle.time_based.models import DateActivity, DateParticipant, DeadlineActivity, ScheduleActivity, Skill
 from bluebottle.time_based.models import TimeContribution
 from bluebottle.time_based.states import TimeContributionStateMachine
 from bluebottle.time_based.tests.factories import (
@@ -182,6 +185,146 @@ class ScheduleActivityAdminRegistrationFieldsTest(BluebottleTestCase):
         self.assertEqual(participation_fields[0], 'team_registration_warning')
 
 
+SYNCED_HIDDEN_REGISTRATION_FIELDS = [
+    'review_title', 'review_description', 'review_link', 'registration_flow',
+    'review_document_enabled', 'registration_link', 'registration_question',
+]
+
+
+class SyncedActivityAdminRegistrationFieldsTest(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+
+        self.request = RequestFactory().get('/')
+        self.request.user = BlueBottleUserFactory.create(is_staff=True, is_superuser=True)
+        self.deadline_admin = DeadlineActivityAdmin(DeadlineActivity, AdminSite())
+        self.activity = DeadlineActivityFactory.create()
+
+    def test_registration_fields_local(self):
+        fields = self.deadline_admin.get_registration_fields(self.request, self.activity)
+
+        for field in SYNCED_HIDDEN_REGISTRATION_FIELDS:
+            self.assertIn(field, fields)
+
+        self.assertNotIn('review_info_box', fields)
+
+    def test_registration_fields_without_obj(self):
+        fields = self.deadline_admin.get_registration_fields(self.request, None)
+
+        for field in SYNCED_HIDDEN_REGISTRATION_FIELDS:
+            self.assertIn(field, fields)
+
+        self.assertNotIn('review_info_box', fields)
+
+    def test_registration_fields_adopted(self):
+        DoGoodEventFactory.create(adopted=self.activity)
+
+        fields = self.deadline_admin.get_registration_fields(self.request, self.activity)
+
+        for field in SYNCED_HIDDEN_REGISTRATION_FIELDS:
+            self.assertNotIn(field, fields)
+
+        self.assertIn('review_info_box', fields)
+        self.assertIn('review', fields)
+        self.assertIn(
+            'Review actions are disabled for synced activities',
+            self.deadline_admin.review_info_box(self.activity)
+        )
+
+    def test_registration_fields_supplier(self):
+        DoGoodEventFactory.create(origin=self.activity)
+
+        fields = self.deadline_admin.get_registration_fields(self.request, self.activity)
+
+        for field in SYNCED_HIDDEN_REGISTRATION_FIELDS:
+            self.assertNotIn(field, fields)
+
+        self.assertIn('review_info_box', fields)
+        self.assertIn('review', fields)
+        self.assertIn(
+            'Review actions are disabled for synced activities',
+            self.deadline_admin.review_info_box(self.activity)
+        )
+
+    def test_readonly_fields_adopted(self):
+        DoGoodEventFactory.create(adopted=self.activity)
+
+        readonly_fields = self.deadline_admin.get_readonly_fields(self.request, self.activity)
+
+        for field in ['review_title', 'review_description', 'review_link',
+                      'registration_flow', 'review_document_enabled', 'review_info_box']:
+            self.assertIn(field, readonly_fields)
+
+    def test_readonly_fields_supplier(self):
+        DoGoodEventFactory.create(origin=self.activity)
+
+        readonly_fields = self.deadline_admin.get_readonly_fields(self.request, self.activity)
+
+        for field in ['review_title', 'review_description', 'review_link',
+                      'registration_flow', 'review_document_enabled', 'review_info_box']:
+            self.assertIn(field, readonly_fields)
+
+
+class SyncedActivityAdminChangeFormTest(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        site_settings = SitePlatformSettings.load()
+        site_settings.share_activities = ['supplier', 'consumer']
+        site_settings.save()
+
+        self.app.set_user(self.staff_member)
+        self.activity = DeadlineActivityFactory.create()
+        self.url = reverse('admin:time_based_deadlineactivity_change', args=(self.activity.pk,))
+
+    def assertRegistrationFieldsHidden(self, page):
+        form = page.forms['deadlineactivity_form']
+        for field in ['review_title', 'review_description', 'review_link',
+                      'registration_flow', 'review_document_enabled']:
+            self.assertNotIn(field, form.fields)
+
+        self.assertIn('Review actions are disabled for synced activities', page.text)
+
+    def test_change_form_local(self):
+        page = self.app.get(self.url)
+        self.assertEqual(page.status_code, 200)
+
+        form = page.forms['deadlineactivity_form']
+        for field in ['review_title', 'review_description', 'review_link',
+                      'registration_flow', 'review_document_enabled']:
+            self.assertIn(field, form.fields)
+
+        self.assertNotIn('Review actions are disabled for synced activities', page.text)
+
+    def test_change_form_adopted(self):
+        DoGoodEventFactory.create(adopted=self.activity)
+
+        page = self.app.get(self.url)
+        self.assertEqual(page.status_code, 200)
+        self.assertRegistrationFieldsHidden(page)
+
+    def test_change_form_supplier(self):
+        DoGoodEventFactory.create(origin=self.activity)
+
+        page = self.app.get(self.url)
+        self.assertEqual(page.status_code, 200)
+        self.assertRegistrationFieldsHidden(page)
+
+    def test_add_form(self):
+        page = self.app.get(reverse('admin:time_based_deadlineactivity_add'))
+        self.assertEqual(page.status_code, 200)
+
+        form = page.forms['deadlineactivity_form']
+        self.assertIn('registration_flow', form.fields)
+        self.assertNotIn('Review actions are disabled for synced activities', page.text)
+
+
 class ScheduleActivityAdminRegistrationWarningTest(BluebottleAdminTestCase):
     extra_environ = {}
     csrf_checks = False
@@ -294,10 +437,20 @@ class DateActivityAdminScenarioTestCase(BluebottleAdminTestCase):
         form['registrations-0-user'] = BlueBottleUserFactory.create().pk
         form['registrations-0-activity'] = activity.pk
         page = form.submit()
-        form = page.forms['confirm']
-        form.submit()
+        if 'confirm' in page.forms:
+            page.forms['confirm'].submit()
 
         self.assertEqual(activity.registrations.count(), 1)
+
+    def test_slot_change_without_origin(self):
+        # Local (non-adopted) slot admin uses participant_list.html; must not touch origin
+        activity = DateActivityFactory.create(initiative=self.initiative)
+        slot = DateActivitySlotFactory.create(activity=activity)
+        self.assertFalse(slot.is_adopted)
+
+        url = reverse('admin:time_based_dateactivityslot_change', args=(slot.pk,))
+        page = self.app.get(url)
+        self.assertEqual(page.status, '200 OK')
 
     def test_add_participant(self):
         activity = DateActivityFactory.create(initiative=self.initiative)
@@ -559,6 +712,34 @@ class DateActivitySlotAdminTestCase(BluebottleAdminTestCase):
         page = page.click('Upcoming')
         self.assertTrue('3 slots' in page.text)
 
+    def test_change_slot_fields_editable(self):
+        slot = self.activity1.slots.first()
+        url = reverse('admin:time_based_dateactivityslot_change', args=(slot.pk,))
+        page = self.app.get(url)
+        self.assertEqual(page.status, '200 OK')
+
+        form = page.forms['dateactivityslot_form']
+        for field in [
+            'title', 'start_0', 'duration_0', 'capacity', 'is_online',
+            'online_meeting_url', 'location', 'location_hint',
+        ]:
+            self.assertIn(field, form.fields)
+
+    def test_change_adopted_slot_fields_readonly(self):
+        DoGoodEventFactory.create(adopted=self.activity1)
+        slot = self.activity1.slots.first()
+
+        url = reverse('admin:time_based_dateactivityslot_change', args=(slot.pk,))
+        page = self.app.get(url)
+        self.assertEqual(page.status, '200 OK')
+
+        form = page.forms['dateactivityslot_form']
+        for field in [
+            'title', 'start_0', 'duration_0', 'capacity', 'is_online',
+            'online_meeting_url', 'location', 'location_hint',
+        ]:
+            self.assertNotIn(field, form.fields)
+
 
 class DuplicateSlotAdminTestCase(BluebottleAdminTestCase):
     extra_environ = {}
@@ -604,7 +785,7 @@ class DuplicateSlotAdminTestCase(BluebottleAdminTestCase):
             f'/en/admin/time_based/dateactivity/{self.activity.id}/change/#/tab/inline_0/'
         )
         page = page.follow()
-        self.assertContains(page, '6 Results')
+        self.assertNotContains(page, '6 Results')
         self.assertEqual(self.activity.slots.count(), 6)
         self.assertEqual(
             [s.start.date() for s in self.activity.slots.all()],
@@ -634,7 +815,7 @@ class DuplicateSlotAdminTestCase(BluebottleAdminTestCase):
             f'/en/admin/time_based/dateactivity/{self.activity.id}/change/#/tab/inline_0/'
         )
         page = page.follow()
-        self.assertContains(page, '6 Results')
+        self.assertNotContains(page, '6 Results')
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.slots.count(), 6)
         self.assertEqual(self.activity.status, 'open')

@@ -50,7 +50,7 @@ from bluebottle.test.factory_models.geo import (
     LocationFactory,
     PlaceFactory,
 )
-from bluebottle.test.factory_models.organizations import OrganizationFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory, OrganizationMemberFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
 from bluebottle.time_based.models import Registration
@@ -1270,6 +1270,32 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         )
         self.assertFound(matching)
 
+    def test_filter_managing_as_organization_member(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+        manager = OrganizationMemberFactory.create(organization=organization, role='manager').member
+        colleague = OrganizationMemberFactory.create(organization=organization).member
+
+        drafts = DeedFactory.create_batch(2, status="draft", organization=organization)
+        DeedFactory.create_batch(2, status="draft", organization=other_organization)
+        DeedFactory.create_batch(2, status="draft", organization=None)
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'}, user=manager)
+        self.assertFound(drafts)
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'}, user=colleague)
+        self.assertFound(drafts)
+
+    def test_filter_managing_as_organization_manager_includes_own_activities(self):
+        organization = OrganizationFactory.create()
+        manager = OrganizationMemberFactory.create(organization=organization, role='manager').member
+
+        own = DeedFactory.create(status="open", owner=manager, organization=None)
+        organizational = DeedFactory.create(status="open", organization=organization)
+        DeedFactory.create(status="open", organization=None)
+
+        self.search({'managing': '1'}, user=manager)
+        self.assertFound([own, organizational])
+
     def test_filter_organization_unknown(self):
         DeedFactory.create_batch(2, status="open")
 
@@ -1809,23 +1835,26 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             DeadlineActivityFactory.create(
                 initiative=None,
                 location=None,
+                initiative__place=None,
                 office_location=LocationFactory.create(country=matching_country),
                 status='open',
             ),
             DeadlineActivityFactory.create(
                 initiative=None,
                 location=GeolocationFactory.create(country=matching_country),
+                initiative__place=None,
                 status='open',
             ),
             FundingFactory.create(
                 initiative=None,
                 impact_location=GeolocationFactory.create(country=matching_country),
+                initiative__place=None,
                 status='open'
-
             ),
             DeedFactory.create(
                 initiative=None,
                 office_location=LocationFactory.create(country=matching_country),
+                initiative__place=None,
                 status='open'
             )
         ]
@@ -1834,6 +1863,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             initiative=None,
             slots=[],
             status='open',
+            initiative__place=None,
         )
         DateActivitySlotFactory.create(
             activity=date_activity,
@@ -1847,6 +1877,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             3,
             initiative=None,
             location=None,
+            initiative__place=None,
             office_location=LocationFactory.create(country=other_country),
             status='open',
         )
@@ -1854,6 +1885,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             3,
             initiative=None,
             location=GeolocationFactory.create(country=None),
+            initiative__place=None,
             status='open',
         )
 
@@ -2335,6 +2367,7 @@ class ContributionListAPITestCase(BluebottleTestCase):
 
         deadline = DeadlineActivityFactory.create(
             start=(now() - timedelta(days=4, hours=1)).date(),
+            deadline=(now() - timedelta(days=1)).date(),
         )
 
         DeadlineParticipantFactory.create(

@@ -4,23 +4,32 @@ standard_library.install_aliases()
 from urllib.parse import urlencode
 import datetime
 import json
+import os
+from datetime import timedelta
 
+from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test.client import MULTIPART_CONTENT
+from django.test import tag
+from django.test.utils import override_settings
 from django.urls import reverse
 from django.utils.timezone import now
+from django_elasticsearch_dsl.test import ESTestCase
 from moneyed import Money
 from rest_framework import status
 
 from bluebottle.collect.tests.factories import CollectActivityFactory, CollectContributorFactory
 from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
+from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.funding.tests.factories import DonorFactory, FundingFactory
 from bluebottle.initiatives.tests.factories import InitiativeFactory
-from bluebottle.members.models import MemberPlatformSettings
+from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.organizations.models import Organization
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
-    OrganizationContactFactory, OrganizationFactory
+    OrganizationContactFactory, OrganizationFactory, OrganizationMemberFactory
 )
-from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient
+from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient, get_first_included_by_type
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateActivitySlotFactory,
@@ -94,6 +103,16 @@ class OrganizationListTestCase(OrganizationsEndpointTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['meta']['pagination']['count'], 5)
+
+    def test_api_organizations_list_excludes_archived(self):
+        self.organization_1.archived = True
+        self.organization_1.save()
+
+        response = self.client.get(reverse('organization_list'), user=self.user_1)
+
+        self.assertEqual(response.data['meta']['pagination']['count'], 4)
+        ids = [item['id'] for item in response.json()['data']]
+        self.assertNotIn(str(self.organization_1.pk), ids)
 
     def test_api_organizations_search(self):
         """
@@ -268,6 +287,64 @@ class OrganizationDetailTestCase(OrganizationsEndpointTestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK)
         finally:
             MemberPlatformSettings.objects.update(closed=False)
+
+
+class OrganizationDetailMembersTestCase(OrganizationsEndpointTestCase):
+    def setUp(self):
+        super().setUp()
+        self.colleague = OrganizationMemberFactory.create(
+            organization=self.organization_1, role='manager'
+        )
+        self.member = OrganizationMemberFactory.create(organization=self.organization_1)
+        self.url = reverse('organization_detail', kwargs={'pk': self.organization_1.pk})
+
+    def get(self, user=None):
+        return self.client.get(self.url, user=user)
+
+    def assert_members_visible(self, response):
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(
+            len(data['data']['relationships']['members']['data']), 2
+        )
+        included = {(i['type'], i['id']): i for i in data['included']}
+        membership = included[('organization-members', str(self.colleague.pk))]
+        self.assertEqual(membership['attributes']['role'], 'manager')
+        self.assertIn(('members', str(self.colleague.member.pk)), included)
+
+    def assert_members_hidden(self, response):
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertNotIn('members', data['data']['relationships'])
+        self.assertNotIn(
+            'organization-members', [i['type'] for i in data.get('included', [])]
+        )
+
+    def test_member(self):
+        self.assert_members_visible(self.get(self.member.member))
+
+    def test_staff(self):
+        self.assert_members_visible(
+            self.get(BlueBottleUserFactory.create(is_staff=True))
+        )
+
+    def test_superuser(self):
+        self.assert_members_visible(
+            self.get(BlueBottleUserFactory.create(is_superuser=True))
+        )
+
+    def test_anonymous(self):
+        self.assert_members_hidden(self.get())
+
+    def test_other_user(self):
+        self.assert_members_hidden(self.get(self.user_2))
+
+    def test_owner_without_membership(self):
+        self.assert_members_hidden(self.get(self.user_1))
+
+    def test_member_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2)
+        self.assert_members_hidden(self.get(other.member))
 
 
 class ManageOrganizationListTestCase(OrganizationsEndpointTestCase):
@@ -465,3 +542,751 @@ class ManageOrganizationDetailTestCase(OrganizationsEndpointTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('stats', response.json()['data']['meta'])
+
+
+class OrganizationManageTestCase(OrganizationsEndpointTestCase):
+    def setUp(self):
+        super().setUp()
+        self.manager = OrganizationMemberFactory.create(
+            organization=self.organization_1, role='manager'
+        )
+        self.colleague = OrganizationMemberFactory.create(organization=self.organization_1)
+        self.outsider = BlueBottleUserFactory.create()
+        self.staff = BlueBottleUserFactory.create(is_staff=True)
+
+        self.detail_url = reverse('organization_detail', kwargs={'pk': self.organization_1.pk})
+        self.list_url = reverse('organization_member_list')
+
+    def add(self, email, user=None, organization=None):
+        organization = organization or self.organization_1
+        data = {
+            'data': {
+                'type': 'organization-members',
+                'attributes': {'email': email},
+                'relationships': {
+                    'organization': {
+                        'data': {'type': 'organizations', 'id': organization.pk}
+                    }
+                },
+            }
+        }
+        return self.client.post(self.list_url, json.dumps(data), user=user)
+
+    def remove(self, membership, user=None):
+        return self.client.delete(
+            reverse('organization_member_detail', kwargs={'pk': membership.pk}), user=user
+        )
+
+    def patch(self, user=None):
+        data = {
+            'data': {
+                'type': 'organizations',
+                'id': self.organization_1.pk,
+                'attributes': {'name': 'New name', 'story': '<p>Our story</p>'},
+            }
+        }
+        return self.client.patch(self.detail_url, json.dumps(data), user=user)
+
+    def test_manager_can_update_organization(self):
+        response = self.patch(self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.organization_1.refresh_from_db()
+        self.assertEqual(self.organization_1.name, 'New name')
+
+    def test_manager_has_patch_permission(self):
+        response = self.client.get(self.detail_url, user=self.manager.member)
+        self.assertTrue(response.json()['data']['meta']['permissions']['PATCH'])
+
+    def test_member_can_update_organization(self):
+        response = self.patch(self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.organization_1.refresh_from_db()
+        self.assertEqual(self.organization_1.name, 'New name')
+
+    def test_member_has_patch_permission(self):
+        response = self.client.get(self.detail_url, user=self.colleague.member)
+        self.assertTrue(response.json()['data']['meta']['permissions']['PATCH'])
+
+    def test_outsider_cannot_update_organization(self):
+        response = self.patch(self.outsider)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def upload(self, user=None, path=None, name='logo.png', field='logo'):
+        with open(path or TEST_IMAGE, 'rb') as image:
+            data = {field: SimpleUploadedFile(name, image.read(), content_type='image/png')}
+        return self.client.post(
+            reverse(f'organization_{field}', kwargs={'pk': self.organization_1.pk}),
+            data,
+            content_type=MULTIPART_CONTENT,
+            user=user,
+        )
+
+    def test_manager_can_upload_logo(self):
+        response = self.upload(self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.organization_1.refresh_from_db()
+        self.assertTrue(self.organization_1.logo.name.startswith('organizations/'))
+        self.assertTrue(response.json()['data']['attributes']['logo'])
+
+    def test_member_can_upload_logo(self):
+        response = self.upload(self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+    def test_outsider_cannot_upload_logo(self):
+        response = self.upload(self.outsider)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_anonymous_cannot_upload_logo(self):
+        response = self.upload()
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_upload_logo_that_is_not_an_image(self):
+        response = self.upload(self.manager.member, path=__file__, name='logo.png')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_manager_can_upload_image(self):
+        response = self.upload(self.manager.member, name='image.png', field='image')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.organization_1.refresh_from_db()
+        self.assertTrue(self.organization_1.image.name.startswith('organizations/'))
+        self.assertTrue(response.json()['data']['attributes']['cover-image'])
+
+    def test_anonymous_cannot_upload_image(self):
+        response = self.upload(name='image.png', field='image')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_upload_image_that_is_not_an_image(self):
+        response = self.upload(self.manager.member, path=__file__, name='image.png', field='image')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_add_existing_user(self):
+        response = self.add(self.outsider.email, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        membership = self.organization_1.members.get(member=self.outsider)
+        self.assertEqual(membership.role, 'member')
+        self.assertEqual(
+            response.json()['data']['relationships']['member']['data']['id'],
+            str(self.outsider.pk)
+        )
+
+    def test_add_email_is_case_insensitive(self):
+        response = self.add(self.outsider.email.upper(), self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_add_as_staff(self):
+        response = self.add(self.outsider.email, self.staff)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_add_new_email_on_closed_platform(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        response = self.add('new.person@example.com', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        membership = self.organization_1.members.get(member__email='new.person@example.com')
+        self.assertFalse(membership.member.is_active)
+
+    def test_add_unknown_email_on_open_platform(self):
+        MemberPlatformSettings.objects.update(closed=False, confirm_signup=False)
+        response = self.add('new.person@example.com', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['detail'], 'User with email address not found'
+        )
+
+    def test_add_invalid_email(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        response = self.add('not-an-email', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()['errors'][0]['detail'], 'Not a valid email address')
+
+    def test_add_already_member(self):
+        response = self.add(self.colleague.member.email, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['detail'], 'Already a member of this organisation'
+        )
+
+    def test_add_member_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2)
+        response = self.add(other.member.email, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(self.organization_1.members.filter(member=other.member).exists())
+
+    def test_add_as_member(self):
+        response = self.add(self.outsider.email, self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(self.organization_1.members.filter(member=self.outsider).exists())
+
+    def test_add_new_email_as_member(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        response = self.add('new.person@example.com', self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Member.objects.filter(email='new.person@example.com').exists())
+
+    def test_add_as_outsider(self):
+        response = self.add(self.outsider.email, BlueBottleUserFactory.create())
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_add_as_manager_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2, role='manager')
+        response = self.add(self.outsider.email, other.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_add_anonymous(self):
+        response = self.add(self.outsider.email)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_remove_member(self):
+        response = self.remove(self.colleague, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(self.organization_1.members.filter(pk=self.colleague.pk).exists())
+
+    def test_remove_member_as_staff(self):
+        response = self.remove(self.colleague, self.staff)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_remove_member_as_member(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_1)
+        response = self.remove(other, self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(self.organization_1.members.filter(pk=other.pk).exists())
+
+    def test_remove_manager_as_member(self):
+        response = self.remove(self.manager, self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(self.organization_1.members.filter(pk=self.manager.pk).exists())
+
+    def test_remove_manager_as_manager_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2, role='manager')
+        response = self.remove(self.colleague, other.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_remove_member_as_outsider(self):
+        response = self.remove(self.colleague, self.outsider)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(self.organization_1.members.filter(pk=self.colleague.pk).exists())
+
+    def test_remove_member_anonymous(self):
+        response = self.remove(self.colleague)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_remove_last_manager(self):
+        response = self.remove(self.manager, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(self.organization_1.members.filter(pk=self.manager.pk).exists())
+
+    def test_remove_manager_when_another_manager_remains(self):
+        OrganizationMemberFactory.create(organization=self.organization_1, role='manager')
+        response = self.remove(self.manager, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+
+TEST_IMAGE = os.path.join(
+    settings.PROJECT_ROOT, 'bluebottle', 'files', 'tests', 'files', 'test-image.png'
+)
+
+
+@override_settings(
+    ELASTICSEARCH_DSL_AUTOSYNC=True,
+    ELASTICSEARCH_DSL_AUTO_REFRESH=True
+)
+@tag('elasticsearch')
+class OrganizationPreviewListAPITestCase(ESTestCase, BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client = JSONAPITestClient()
+        self.url = reverse('organization-preview-list')
+        self.user = BlueBottleUserFactory.create()
+
+    def search(self, search=None, sort=None, user=None, **params):
+        if search is not None:
+            params['filter[search]'] = search
+        if sort:
+            params['sort'] = sort
+
+        if user is None:
+            user = self.user
+
+        self.response = self.client.get(self.url, params, user=user)
+        self.assertEqual(self.response.status_code, status.HTTP_200_OK)
+        self.data = json.loads(self.response.content)
+        return self.data
+
+    def assertFound(self, matching, count=None):
+        self.assertEqual(
+            self.data['meta']['pagination']['count'],
+            len(matching) if count is None else count
+        )
+        self.assertEqual(
+            set(item['id'] for item in self.data['data']),
+            set(str(organization.pk) for organization in matching)
+        )
+
+    def get_result(self, organization):
+        for item in self.data['data']:
+            if item['id'] == str(organization.pk):
+                return item
+        self.fail(f'Organization {organization.pk} not found in results')
+
+    # Permissions
+
+    def test_anonymous(self):
+        OrganizationFactory.create()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_authenticated(self):
+        OrganizationFactory.create()
+        response = self.client.get(self.url, user=self.user)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_closed_platform_anonymous(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        try:
+            response = self.client.get(self.url)
+            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        finally:
+            MemberPlatformSettings.objects.update(closed=False)
+
+    def test_closed_platform_authenticated(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        try:
+            response = self.client.get(self.url, user=self.user)
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+        finally:
+            MemberPlatformSettings.objects.update(closed=False)
+
+    # Listing and serialization
+
+    def test_list(self):
+        organizations = OrganizationFactory.create_batch(3)
+
+        self.search()
+        self.assertFound(organizations)
+
+    def test_list_excludes_archived(self):
+        organizations = OrganizationFactory.create_batch(2)
+        OrganizationFactory.create(archived=True)
+
+        self.search()
+        self.assertFound(organizations)
+
+    def test_archive_updates_index(self):
+        organization = OrganizationFactory.create()
+
+        self.search()
+        self.assertFound([organization])
+
+        organization.archived = True
+        organization.save()
+
+        self.search()
+        self.assertFound([])
+
+    def test_list_empty(self):
+        self.search()
+        self.assertFound([])
+        self.assertEqual(self.data['data'], [])
+
+    def test_attributes(self):
+        organization = OrganizationFactory.create(
+            name='Red Cross',
+            slogan='Helping people in need',
+            website='https://example.com',
+            image=ImageFactory.create(file__from_path=TEST_IMAGE),
+            logo=ImageFactory.create(file__from_path=TEST_IMAGE),
+        )
+
+        organization.refresh_from_db()
+        for field in (organization.image, organization.logo):
+            self.assertTrue(field.file.name.endswith('.png'))
+            self.assertTrue(field.file.storage.exists(field.file.name))
+
+        self.search()
+        result = self.get_result(organization)
+
+        self.assertEqual(result['type'], 'organizations/preview')
+        self.assertEqual(result['id'], str(organization.pk))
+
+        attributes = result['attributes']
+        self.assertEqual(attributes['name'], 'Red Cross')
+        self.assertEqual(attributes['slug'], organization.slug)
+        self.assertEqual(attributes['slogan'], 'Helping people in need')
+        self.assertEqual(attributes['website'], 'https://example.com')
+        self.assertEqual(attributes['verified'], False)
+        self.assertEqual(attributes['activity-count'], {'succeeded': 0, 'open': 0})
+
+        image = attributes['image']
+        self.assertTrue(
+            image.startswith(reverse('organization-image', args=(organization.pk, '600x337')) + '?_=')
+        )
+
+        logo = attributes['logo']
+        self.assertTrue(
+            logo.startswith(reverse('organization-logo', args=(organization.pk, '600x337')) + '?_=')
+        )
+
+        response = self.client.get(image)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        response = self.client.get(logo)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.assertIn('created', result['meta'])
+
+    def test_activity_counts(self):
+        organization = OrganizationFactory.create()
+
+        DeadlineActivityFactory.create_batch(2, organization=organization, status='open')
+        DeadlineActivityFactory.create(organization=organization, status='running')
+        DeadlineActivityFactory.create(organization=organization, status='succeeded')
+        DeadlineActivityFactory.create(organization=organization, status='draft')
+        DeadlineActivityFactory.create(organization=organization, status='cancelled')
+        DeadlineActivityFactory.create(organization=OrganizationFactory.create(), status='open')
+
+        self.search()
+        attributes = self.get_result(organization)['attributes']
+
+        self.assertEqual(attributes['activity-count'], {'succeeded': 1, 'open': 3})
+
+    def test_activity_count_updates_index(self):
+        organization = OrganizationFactory.create()
+        activity = DeadlineActivityFactory.create(organization=organization, status='open')
+
+        self.search()
+        attributes = self.get_result(organization)['attributes']
+        self.assertEqual(attributes['activity-count'], {'succeeded': 0, 'open': 1})
+
+        activity.status = 'succeeded'
+        activity.save()
+
+        self.search()
+        attributes = self.get_result(organization)['attributes']
+        self.assertEqual(attributes['activity-count'], {'succeeded': 1, 'open': 0})
+
+    def test_update_organization_updates_index(self):
+        organization = OrganizationFactory.create(name='Old name')
+
+        organization.name = 'New name'
+        organization.save()
+
+        self.search()
+        self.assertEqual(self.get_result(organization)['attributes']['name'], 'New name')
+
+    def test_delete_organization_removes_from_index(self):
+        organization = OrganizationFactory.create()
+        other = OrganizationFactory.create()
+
+        organization.delete()
+
+        self.search()
+        self.assertFound([other])
+
+    def test_search_name(self):
+        matching = OrganizationFactory.create(name='Red Cross')
+        OrganizationFactory.create(name='Salvation Army', slogan='Something else')
+
+        self.search('Red Cross')
+        self.assertFound([matching])
+
+    def test_search_name_prefix(self):
+        matching = OrganizationFactory.create(name='Greenpeace')
+        OrganizationFactory.create(name='Salvation Army', slogan='Something else')
+
+        self.search('Greenp')
+        self.assertFound([matching])
+
+    def test_search_name_case_insensitive(self):
+        matching = OrganizationFactory.create(name='Greenpeace')
+        OrganizationFactory.create(name='Salvation Army', slogan='Something else')
+
+        self.search('greenpeace')
+        self.assertFound([matching])
+
+    def test_search_slogan(self):
+        matching = OrganizationFactory.create(name='Foo', slogan='Saving the oceans')
+        OrganizationFactory.create(name='Bar', slogan='Something else')
+
+        self.search('oceans')
+        self.assertFound([matching])
+
+    def test_search_story(self):
+        matching = OrganizationFactory.create(
+            name='Foo',
+            story=json.dumps({'html': '<p>We plant trees in the rainforest</p>', 'delta': ''})
+        )
+        OrganizationFactory.create(name='Bar', slogan='Something else')
+
+        self.search('rainforest')
+        self.assertFound([matching])
+
+    def test_search_ranks_name_first(self):
+        in_slogan = OrganizationFactory.create(name='Foo', slogan='We love kittens')
+        in_name = OrganizationFactory.create(name='Kittens united', slogan='Something else')
+
+        self.search('kittens')
+        self.assertFound([in_slogan, in_name])
+        self.assertEqual(self.data['data'][0]['id'], str(in_name.pk))
+
+    def test_search_no_match(self):
+        OrganizationFactory.create(name='Red Cross')
+
+        self.search('nonexistent')
+        self.assertFound([])
+
+    def test_search_empty(self):
+        organizations = OrganizationFactory.create_batch(2)
+
+        self.search('')
+        self.assertFound(organizations)
+
+    def test_sort_default_name(self):
+        charlie = OrganizationFactory.create(name='charlie')
+        alpha = OrganizationFactory.create(name='Alpha')
+        bravo = OrganizationFactory.create(name='Bravo')
+
+        self.search()
+        self.assertEqual(
+            [item['id'] for item in self.data['data']],
+            [str(alpha.pk), str(bravo.pk), str(charlie.pk)]
+        )
+
+    def test_sort_name_descending(self):
+        charlie = OrganizationFactory.create(name='charlie')
+        alpha = OrganizationFactory.create(name='Alpha')
+        bravo = OrganizationFactory.create(name='Bravo')
+
+        self.search(sort='-name')
+        self.assertEqual(
+            [item['id'] for item in self.data['data']],
+            [str(charlie.pk), str(bravo.pk), str(alpha.pk)]
+        )
+
+    def test_sort_created(self):
+        newest = OrganizationFactory.create(created=now() - timedelta(days=1))
+        oldest = OrganizationFactory.create(created=now() - timedelta(days=10))
+        middle = OrganizationFactory.create(created=now() - timedelta(days=5))
+
+        self.search(sort='created')
+        self.assertEqual(
+            [item['id'] for item in self.data['data']],
+            [str(oldest.pk), str(middle.pk), str(newest.pk)]
+        )
+
+    def test_sort_created_descending(self):
+        newest = OrganizationFactory.create(created=now() - timedelta(days=1))
+        oldest = OrganizationFactory.create(created=now() - timedelta(days=10))
+        middle = OrganizationFactory.create(created=now() - timedelta(days=5))
+
+        self.search(sort='-created')
+        self.assertEqual(
+            [item['id'] for item in self.data['data']],
+            [str(newest.pk), str(middle.pk), str(oldest.pk)]
+        )
+
+    def test_sort_unknown_falls_back_to_default(self):
+        beta = OrganizationFactory.create(name='Beta')
+        alpha = OrganizationFactory.create(name='Alpha')
+
+        self.search(sort='foo')
+        self.assertEqual(
+            [item['id'] for item in self.data['data']],
+            [str(alpha.pk), str(beta.pk)]
+        )
+
+    # Pagination
+
+    def test_pagination(self):
+        organizations = OrganizationFactory.create_batch(10)
+
+        self.search()
+        self.assertEqual(self.data['meta']['pagination']['count'], 10)
+        self.assertEqual(self.data['meta']['pagination']['pages'], 2)
+        self.assertEqual(len(self.data['data']), 8)
+        self.assertIsNotNone(self.data['links']['next'])
+
+        first_page = set(item['id'] for item in self.data['data'])
+
+        self.search(**{'page[number]': 2})
+        self.assertEqual(len(self.data['data']), 2)
+        self.assertIsNone(self.data['links']['next'])
+
+        second_page = set(item['id'] for item in self.data['data'])
+
+        self.assertFalse(first_page & second_page)
+        self.assertEqual(
+            first_page | second_page,
+            set(str(organization.pk) for organization in organizations)
+        )
+
+    def test_pagination_with_search(self):
+        matching = OrganizationFactory.create_batch(9, slogan='Saving the oceans')
+        OrganizationFactory.create_batch(3, slogan='Something else')
+
+        self.search('oceans')
+        self.assertEqual(self.data['meta']['pagination']['count'], len(matching))
+        self.assertEqual(len(self.data['data']), 8)
+
+    def test_facets_empty(self):
+        OrganizationFactory.create()
+
+        self.search()
+        self.assertEqual(self.data['meta']['facets'], {})
+
+
+class OrganizationImageTestCase(OrganizationsEndpointTestCase):
+    """
+    Test the logo and image relationships of an organization and their content endpoints.
+
+    Endpoints:
+      /api/organizations/{pk}/logo/{size}
+      /api/organizations/{pk}/image/{size}
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('organization_detail', kwargs={'pk': self.organization_1.pk})
+
+    def upload_image(self, user):
+        with open(TEST_IMAGE, 'rb') as test_file:
+            response = self.client.post(
+                reverse('image-list'),
+                test_file.read(),
+                content_type='image/png',
+                HTTP_CONTENT_DISPOSITION='attachment; filename="some_file.png"',
+                user=user
+            )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        return response.json()['data']['id']
+
+    def patch(self, relationships, user):
+        data = {
+            'data': {
+                'id': self.organization_1.pk,
+                'type': 'organizations',
+                'relationships': dict(
+                    (name, {'data': {'type': 'images', 'id': image_id} if image_id else None})
+                    for name, image_id in relationships.items()
+                )
+            }
+        }
+        return self.client.patch(
+            self.url,
+            json.dumps(data),
+            content_type='application/vnd.api+json',
+            user=user
+        )
+
+    def test_get_without_images(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        relationships = response.json()['data']['relationships']
+        self.assertIsNone(relationships['logo']['data'])
+        self.assertIsNone(relationships['image']['data'])
+        self.assertNotIn('cover-image', response.json()['data']['attributes'])
+
+    def test_get_with_images(self):
+        self.organization_1.logo = ImageFactory.create(owner=self.user_1)
+        self.organization_1.image = ImageFactory.create(owner=self.user_1)
+        self.organization_1.save()
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        relationships = response.json()['data']['relationships']
+        self.assertEqual(relationships['logo']['data']['id'], str(self.organization_1.logo.pk))
+        self.assertEqual(relationships['image']['data']['id'], str(self.organization_1.image.pk))
+
+        included = dict(
+            (resource['id'], resource) for resource in response.json()['included']
+            if resource['type'] == 'images'
+        )
+
+        logo = included[str(self.organization_1.logo.pk)]
+        self.assertEqual(
+            set(logo['attributes']['links'].keys()),
+            {'original', 'email', 'small', 'square', 'large'}
+        )
+        self.assertTrue(
+            logo['attributes']['links']['large'].startswith(
+                reverse('organization-logo', args=(self.organization_1.pk, '600x337'))
+            )
+        )
+
+        image = included[str(self.organization_1.image.pk)]
+        self.assertEqual(
+            set(image['attributes']['links'].keys()),
+            {'original', 'preview', 'small', 'large', 'cover'}
+        )
+        self.assertTrue(
+            image['attributes']['links']['cover'].startswith(
+                reverse('organization-image', args=(self.organization_1.pk, '1280x720'))
+            )
+        )
+
+    def test_set_images(self):
+        logo_id = self.upload_image(self.user_1)
+        image_id = self.upload_image(self.user_1)
+
+        response = self.patch({'logo': logo_id, 'image': image_id}, self.user_1)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+        relationships = response.json()['data']['relationships']
+        self.assertEqual(relationships['logo']['data']['id'], logo_id)
+        self.assertEqual(relationships['image']['data']['id'], image_id)
+
+        self.organization_1.refresh_from_db()
+        self.assertEqual(str(self.organization_1.logo.pk), logo_id)
+        self.assertEqual(str(self.organization_1.image.pk), image_id)
+
+        logo = get_first_included_by_type(response, 'images')
+        response = self.client.get(logo['attributes']['links']['large'])
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response['Content-Type'], 'image/png')
+
+    def test_remove_images(self):
+        self.organization_1.logo = ImageFactory.create(owner=self.user_1)
+        self.organization_1.image = ImageFactory.create(owner=self.user_1)
+        self.organization_1.save()
+
+        response = self.patch({'logo': None, 'image': None}, self.user_1)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+        self.organization_1.refresh_from_db()
+        self.assertIsNone(self.organization_1.logo)
+        self.assertIsNone(self.organization_1.image)
+
+    def test_set_images_not_owner(self):
+        image_id = self.upload_image(self.user_2)
+
+        response = self.patch({'logo': image_id}, self.user_2)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.organization_1.refresh_from_db()
+        self.assertIsNone(self.organization_1.logo)
+
+    def test_content(self):
+        organization = OrganizationFactory.create(
+            image=ImageFactory.create(file__from_path=TEST_IMAGE),
+            logo=ImageFactory.create(file__from_path=TEST_IMAGE),
+        )
+
+        for name, size in (('organization-image', '600x337'), ('organization-logo', '600x337')):
+            response = self.client.get(reverse(name, args=(organization.pk, size)))
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(response['Content-Type'], 'image/png')
+
+    def test_content_invalid_size(self):
+        organization = OrganizationFactory.create(
+            image=ImageFactory.create(file__from_path=TEST_IMAGE),
+            logo=ImageFactory.create(file__from_path=TEST_IMAGE),
+        )
+
+        for name in ('organization-image', 'organization-logo'):
+            response = self.client.get(reverse(name, args=(organization.pk, '123x456')))
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    @override_settings(RANDOM_IMAGE_PROVIDER=None)
+    def test_content_no_image(self):
+        for name, size in (('organization-image', '600x337'), ('organization-logo', '600x337')):
+            response = self.client.get(reverse(name, args=(self.organization_1.pk, size)))
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

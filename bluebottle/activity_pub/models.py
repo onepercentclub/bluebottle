@@ -130,7 +130,8 @@ class OrganizationManager(ActivityPubManager):
             outbox = Outbox.objects.create()
 
             public_key = PublicKey.objects.create()
-            logo_url = connection.tenant.build_absolute_url(model.logo.url) if model.logo else None
+            logo = model.logo.file if model.logo and model.logo.file else None
+            logo_url = connection.tenant.build_absolute_url(logo.url) if logo else None
 
             story = model.safe_translation_getter('story', any_language=True)
             content = story.html if story else None
@@ -143,7 +144,7 @@ class OrganizationManager(ActivityPubManager):
                 name=model.name,
                 icon=Image.objects.create(
                     url=logo_url,
-                    name=model.logo.name
+                    name=logo.name
                 ) if logo_url else None,
                 summary=model.safe_translation_getter('slogan', any_language=True),
                 content=content,

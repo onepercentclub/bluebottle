@@ -1,7 +1,8 @@
 from adminsortable.fields import SortableForeignKey
 from adminsortable.models import SortableMixin
-from bluebottle.activity_pub.models import Following
+from bluebottle.activity_pub.adapters import adapter
 from bluebottle.categories.models import Category
+from bluebottle.files.models import Image
 from bluebottle.geo.models import Location
 from bluebottle.organizations.models import Organization
 from bluebottle.utils.fields import ImageField
@@ -734,6 +735,8 @@ class SitePlatformSettings(TranslatableModel, BasePlatformSettings):
 
     @property
     def is_linking_activities(self):
+        from bluebottle.activity_pub.models import Following
+
         return Following.objects.filter(adoption_type='link').exists()
 
     platform_name = models.CharField(
@@ -944,13 +947,12 @@ class SitePlatformSettings(TranslatableModel, BasePlatformSettings):
             tenant = connection.tenant
             self.organization = Organization.objects.create(
                 name=tenant.name,
-                logo=self.logo,
+                logo=Image.objects.create(file=self.logo, used=True) if self.logo else None,
                 slogan='',
             )
 
-        if self.organization_id and not hasattr(self.organization, 'activity_pub_organization'):
-            from bluebottle.activity_pub.models import Organization as ActivityPubOrganization
-            ActivityPubOrganization.objects.from_model(self.organization)
+        if self.organization_id and not hasattr(self.organization, 'origin'):
+            adapter.sync(self.organization)
 
         super().save(*args, **kwargs)
 

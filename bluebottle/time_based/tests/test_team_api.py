@@ -1,6 +1,8 @@
 import json
 
 from django.core import mail
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from bluebottle.initiatives.tests.factories import InitiativeFactory
@@ -217,6 +219,53 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.assertEqual(self.response.status_code, 200)
         self.assertEqual(self.team.name, 'The A-team')
         self.assertEqual(self.team.participant_limit, 4)
+
+
+class RelatedTeamListAPIViewTestCase(APITestCase):
+    serializer = TeamSerializer
+    model = Team
+
+    def setUp(self):
+        super().setUp()
+        self.user = BlueBottleUserFactory.create()
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.activity.team_participant_limit = 3
+        self.activity.save()
+        self.teams = TeamFactory.create_batch(3, activity=self.activity)
+        TeamMemberFactory.create_batch(2, team=self.teams[0])
+        withdrawn = TeamMemberFactory.create(team=self.teams[1])
+        withdrawn.states.withdraw(save=True)
+        self.url = reverse('related-teams', args=(self.activity.pk,))
+
+    def get_attributes(self):
+        return {
+            resource['id']: resource['attributes']
+            for resource in self.response.json()['data']
+        }
+
+    def test_capacity(self):
+        self.perform_get(self.user)
+        self.assertStatus(200)
+        attributes = self.get_attributes()
+
+        full = attributes[str(self.teams[0].pk)]
+        self.assertEqual(full['participant-count'], 3)
+        self.assertEqual(full['effective-participant-limit'], 3)
+        self.assertTrue(full['is-full'])
+
+        for team in self.teams[1:]:
+            self.assertEqual(attributes[str(team.pk)]['participant-count'], 1)
+            self.assertFalse(attributes[str(team.pk)]['is-full'])
+
+    def test_counts_participants_in_one_query(self):
+        with CaptureQueriesContext(connection) as queries:
+            self.perform_get(self.user)
+
+        active_member_queries = [
+            query for query in queries.captured_queries
+            if '"time_based_teammember"' in query['sql'] and "'active'" in query['sql']
+        ]
+        self.assertEqual(len(active_member_queries), 1)
 
 
 class TeamListAPIViewTestCase(APITestCase):

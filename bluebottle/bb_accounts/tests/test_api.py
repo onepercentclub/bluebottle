@@ -14,7 +14,7 @@ from django.test.utils import override_settings
 from django.utils.http import int_to_base36
 from rest_framework import status
 
-from bluebottle.members.models import MemberPlatformSettings, UserSegment
+from bluebottle.members.models import MemberPlatformSettings, PasswordAuthentication, UserSegment
 from bluebottle.members.tests.factories import PasswordAuthenticationFactory
 
 from bluebottle.segments.tests.factories import SegmentFactory
@@ -466,6 +466,77 @@ class UserApiIntegrationTest(BluebottleTestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(len(mail.outbox), 0)
 
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_empty_password_account_creation_nobody(self):
+        """Users created without a password, e.g. through SSO, have an empty password"""
+        PasswordAuthentication.objects.update(account_creation_rules='nobody')
+        user = BlueBottleUserFactory.create()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': user.email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_no_password_account_creation_nobody(self):
+        PasswordAuthentication.objects.update(account_creation_rules='nobody')
+        user = BlueBottleUserFactory.create()
+        user.set_unusable_password()
+        user.save()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': user.email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_with_password_account_creation_nobody(self):
+        PasswordAuthentication.objects.update(account_creation_rules='nobody')
+        user = BlueBottleUserFactory.create(password='some-password')
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': user.email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_no_password(self):
+        user = BlueBottleUserFactory.create()
+        user.set_unusable_password()
+        user.save()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': user.email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_password_reset_confirm_no_password_account_creation_nobody(self):
+        PasswordAuthentication.objects.update(account_creation_rules='nobody')
+        user = BlueBottleUserFactory.create()
+        user.set_unusable_password()
+        user.save()
+
+        token = password_reset_token_generator.make_token(user)
+        attributes = {'password': 'test-password', 'token': f'{int_to_base36(user.pk)}-{token}'}
+
+        response = self.client.post(
+            reverse('password-reset-confirm'),
+            {'data': {'attributes': attributes, 'type': 'reset-token-confirmations'}},
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()['errors'][0]['code'], 'account_creation_disabled')
+
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+
     def test_password_reset_validation(self):
         client = JSONAPITestClient()
         token = password_reset_token_generator.make_token(self.user_1)  # Setup: create a user.
@@ -699,7 +770,7 @@ class UserSignupTokenApiTestCase(BluebottleTestCase):
         self.assertIsNotNone(data['data']['id'])
 
     def test_existing__user(self):
-        user = BlueBottleUserFactory.create()
+        user = BlueBottleUserFactory.create(password='some-password')
         self.data['data']['attributes']['email'] = user.email
         expected = {
             'errors': [{

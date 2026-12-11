@@ -239,7 +239,6 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
             str(team.pk)
         )
 
-
     def get_team_links(self):
         self.perform_get(user=BlueBottleUserFactory.create())
         return self.response.json()['data']['relationships']['teams']['links']
@@ -279,6 +278,7 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
         self.assertEqual(self.get_team_ids(links['active']), [str(team.pk)])
         self.assertEqual(links['unscheduled']['meta']['count'], 0)
         self.assertEqual(self.get_team_ids(links['unscheduled']), [])
+
 
 class ScheduleActivityTransitionListAPITestCase(TimeBasedActivityTransitionListAPITestCase, APITestCase):
     url_name = 'schedule-transition-list'

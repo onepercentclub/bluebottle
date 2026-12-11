@@ -29,3 +29,14 @@ class PrintTransitionsTestCase(BluebottleTestCase):
                 [key for key in data.keys()],
                 ['states', 'transitions', 'triggers', 'periodic_tasks']
             )
+
+    def test_print_transitions_team_models_render(self):
+        for model in (
+            'bluebottle.time_based.models.Team',
+            'bluebottle.time_based.models.TeamScheduleSlot',
+        ):
+            data = eval(self.document_transitions(model))
+            self.assertEqual(
+                [key for key in data.keys()],
+                ['states', 'transitions', 'triggers', 'periodic_tasks']
+            )

@@ -325,6 +325,38 @@ class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
         self.assertIsNone(self.team.participant_limit)
 
 
+class TeamAdminFullTeamTest(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity, participant_limit=1)
+        self.url = reverse('admin:time_based_team_change', args=(self.team.pk,))
+
+    def test_staff_adds_team_member_to_full_team(self):
+        user = BlueBottleUserFactory.create()
+        self.assertTrue(self.team.is_full)
+
+        form = self.app.get(self.url).forms['team_form']
+        index = int(form['team_members-TOTAL_FORMS'].value)
+        fields = [
+            (name, str(index + 1) if name == 'team_members-TOTAL_FORMS' else value)
+            for name, value in form.submit_fields('_save')
+        ]
+        fields += [
+            (f'team_members-{index}-team', str(self.team.pk)),
+            (f'team_members-{index}-user', str(user.pk)),
+        ]
+        self.app.post(self.url, fields)
+
+        self.assertTrue(self.team.team_members.filter(user=user, status='active').exists())
+        self.assertTrue(self.team.is_full)
+
+
 class DateActivityAdminTestCase(BluebottleAdminTestCase):
     extra_environ = {}
     csrf_checks = False

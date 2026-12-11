@@ -652,3 +652,23 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
         self.transition(self.team_member.user, 'reapply')
         self.assertStatus(400)
         self.assertEqual(self.team_member.status, 'withdrawn')
+
+    def test_captain_readds_member_to_full_team(self):
+        self.team_member.states.reapply(save=True)
+        self.team_member.states.remove(save=True)
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.transition(self.captain, 'readd')
+        self.assertStatus(400)
+        self.assertEqual(self.team_member.status, 'removed')
+
+    def test_captain_readds_member_to_team_with_place_left(self):
+        self.team_member.states.reapply(save=True)
+        self.team_member.states.remove(save=True)
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.transition(self.captain, 'readd')
+        self.assertStatus(201)
+        self.assertEqual(self.team_member.status, 'active')

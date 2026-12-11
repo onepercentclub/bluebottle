@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django.core import mail
+from django.utils.timezone import now
 
 from bluebottle.initiatives.tests.factories import (
     InitiativeFactory,
@@ -418,6 +421,147 @@ class SecondTeamMemberTriggerTestCase(BluebottleTestCase):
         self.assertEqual(self.other_team.status, "accepted")
         self.assertEqual(self.team_member.status, "active")
         self.assertEqual(self.other_team_member.status, "active")
+
+
+class TeamFullTriggerTestCase(BluebottleTestCase):
+    def setUp(self):
+        initiative = InitiativeFactory.create()
+        self.activity = ScheduleActivityFactory.create(
+            team_activity='teams', initiative=initiative
+        )
+        initiative.states.submit()
+        initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+
+        self.team = TeamFactory.create(activity=self.activity, participant_limit=2)
+
+    def assertTeamStatus(self, status):
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, status)
+
+    def schedule(self):
+        slot = self.team.slots.get()
+        slot.start = now() + timedelta(days=1)
+        slot.duration = timedelta(hours=2)
+        slot.is_online = True
+        slot.save()
+
+    def test_join_fills_team(self):
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertTeamStatus('full')
+
+    def test_join_below_limit(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertTeamStatus('accepted')
+
+    def test_withdraw_reopens_team(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.withdraw(save=True)
+
+        self.assertTeamStatus('accepted')
+
+    def test_reapply_fills_team(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.withdraw(save=True)
+        member.states.reapply(save=True)
+
+        self.assertTeamStatus('full')
+
+    def test_remove_reopens_team(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.remove(save=True)
+
+        self.assertTeamStatus('accepted')
+
+    def test_readd_fills_team(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.remove(save=True)
+        member.states.readd(save=True)
+
+        self.assertTeamStatus('full')
+
+    def test_delete_reopens_team(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.delete()
+
+        self.assertTeamStatus('accepted')
+
+    def test_higher_limit_reopens_team(self):
+        TeamMemberFactory.create(team=self.team)
+        self.team.participant_limit = 3
+        self.team.save()
+
+        self.assertTeamStatus('accepted')
+
+    def test_lower_limit_fills_team(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.assertTeamStatus('full')
+
+    def test_activity_limit_fills_and_reopens_teams(self):
+        self.team.participant_limit = None
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+
+        self.activity.team_participant_limit = 2
+        self.activity.save()
+        self.assertTeamStatus('full')
+
+        self.activity.team_participant_limit = 5
+        self.activity.save()
+        self.assertTeamStatus('accepted')
+
+    def test_scheduled_team_fills_and_reopens(self):
+        self.schedule()
+        self.assertTeamStatus('scheduled')
+
+        member = TeamMemberFactory.create(team=self.team)
+        self.assertTeamStatus('full')
+
+        member.states.withdraw(save=True)
+        self.assertTeamStatus('scheduled')
+
+    def test_full_team_is_scheduled_when_reopened(self):
+        member = TeamMemberFactory.create(team=self.team)
+        self.schedule()
+        self.assertTeamStatus('full')
+
+        member.states.withdraw(save=True)
+        self.assertTeamStatus('scheduled')
+
+    def test_accepted_team_that_is_full_is_locked(self):
+        activity = ScheduleActivityFactory.create(
+            team_activity='teams', initiative=self.activity.initiative, review=True
+        )
+        activity.states.publish(save=True)
+        team = TeamFactory.create(activity=activity, participant_limit=1)
+        self.assertEqual(team.status, 'new')
+
+        team.states.accept(save=True)
+
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+
+    def test_withdraw_full_team(self):
+        TeamMemberFactory.create(team=self.team)
+        self.team.refresh_from_db()
+        self.team.states.withdraw(save=True)
+
+        self.assertTeamStatus('withdrawn')
+
+    def test_cancel_full_team(self):
+        TeamMemberFactory.create(team=self.team)
+        self.activity.states.cancel(save=True)
+
+        self.assertTeamStatus('cancelled')
 
 
 class TeamNotificationTriggerTestCase(TriggerTestCase):

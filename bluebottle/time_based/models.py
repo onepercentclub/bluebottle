@@ -5,7 +5,7 @@ import datetime
 import pytz
 from django.core.validators import MaxValueValidator
 from django.db import connection
-from django.db.models import Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.utils import timezone
 from djchoices.choices import DjangoChoices, ChoiceItem
 from parler.models import TranslatableModel, TranslatedFields
@@ -1670,6 +1670,31 @@ class Team(TriggerMixin, models.Model):
         if self.participant_limit is not None:
             return self.participant_limit
         return getattr(self.activity, 'team_participant_limit', None)
+
+    @property
+    def is_full(self):
+        limit = self.effective_participant_limit
+        if limit is None:
+            return False
+        return self.team_members.filter(status='active').count() >= limit
+
+    @property
+    def has_scheduled_slot(self):
+        return self.slots.filter(status='scheduled').exists()
+
+    @classmethod
+    def status_filter(cls, statuses):
+        scheduled_slot = Exists(
+            cls._meta.get_field('slots').related_model.objects.filter(
+                team=OuterRef('pk'), status='scheduled'
+            )
+        )
+        query = Q(status__in=statuses)
+        if 'scheduled' in statuses:
+            query |= Q(scheduled_slot, status='full')
+        if 'accepted' in statuses:
+            query |= Q(~scheduled_slot, status='full')
+        return query
 
     @property
     def owner(self):

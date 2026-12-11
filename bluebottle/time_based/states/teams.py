@@ -12,6 +12,11 @@ class TeamStateMachine(ModelStateMachine):
     withdrawn = State(_("Withdrawn"), "withdrawn", _("This team has withdrawn."))
 
     scheduled = State(_("Scheduled"), "scheduled", _("This team has been scheduled."))
+    full = State(
+        _("Full"),
+        "full",
+        _("The participant limit of this team is reached and people can no longer join."),
+    )
     succeeded = State(_("Succeeded"), "succeeded", _("This team was successful."))
 
     cancelled = State(_("Cancelled"), "cancelled", _("This team has been cancelled."))
@@ -74,8 +79,44 @@ class TeamStateMachine(ModelStateMachine):
         automatic=True,
     )
 
-    remove = Transition(
+    lock = Transition(
         [accepted, scheduled],
+        full,
+        name=_("Lock"),
+        passed_label=_("locked"),
+        description=_(
+            "People can no longer join the team. "
+            "Triggered when the participant limit of the team is reached."
+        ),
+        automatic=True,
+    )
+
+    unlock = Transition(
+        full,
+        accepted,
+        name=_("Unlock"),
+        passed_label=_("unlocked"),
+        description=_(
+            "People can join the team again. "
+            "Triggered when the number of team members drops below the participant limit."
+        ),
+        automatic=True,
+    )
+
+    unlock_scheduled = Transition(
+        full,
+        scheduled,
+        name=_("Unlock"),
+        passed_label=_("unlocked"),
+        description=_(
+            "People can join the scheduled team again. "
+            "Triggered when the number of team members drops below the participant limit."
+        ),
+        automatic=True,
+    )
+
+    remove = Transition(
+        [accepted, scheduled, full],
         removed,
         name=_("Remove"),
         passed_label=_("removed"),
@@ -95,7 +136,7 @@ class TeamStateMachine(ModelStateMachine):
     )
 
     withdraw = Transition(
-        [scheduled, accepted],
+        [scheduled, accepted, full],
         withdrawn,
         name=_("Withdraw"),
         passed_label=_("withdrawn"),
@@ -123,7 +164,7 @@ class TeamStateMachine(ModelStateMachine):
     )
 
     cancel = Transition(
-        [new, accepted, scheduled, succeeded],
+        [new, accepted, scheduled, full, succeeded],
         cancelled,
         name=_("Cancel"),
         passed_label=_("cancelled"),
@@ -143,7 +184,7 @@ class TeamStateMachine(ModelStateMachine):
     )
 
     succeed = Transition(
-        [cancelled, scheduled, new, accepted],
+        [cancelled, scheduled, new, accepted, full],
         succeeded,
         name=_('Succeed'),
         automatic=True,

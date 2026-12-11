@@ -1,6 +1,13 @@
+from django.utils.functional import cached_property
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
 from bluebottle.fsm.effects import Effect
+from bluebottle.notifications.effects import BaseNotificationEffect, NotificationEffect
+from bluebottle.time_based.messages.teams import (
+    UserTeamMemberScheduledNotification,
+    UserTeamScheduledNotification,
+)
 from bluebottle.time_based.models import ScheduleActivity, TeamScheduleRegistration, TeamMember, TeamScheduleSlot
 
 
@@ -105,3 +112,105 @@ class DeleteTeamMemberSlotParticipantsEffect(Effect):
     def post_save(self, **kwargs):
         team_member = self.instance
         team_member.participants.all().delete()
+
+
+class LockFullTeamEffect(Effect):
+    title = _('Lock the team if it is full')
+    display = False
+
+    def post_save(self, **kwargs):
+        if self.instance.status in ('accepted', 'scheduled') and self.instance.is_full:
+            self.instance.states.lock(save=True)
+
+    def __str__(self):
+        return _('Lock the team if it is full')
+
+
+class LockFullTeamsEffect(Effect):
+    title = _('Lock full teams')
+    template = 'admin/lock_full_teams.html'
+
+    @property
+    def display(self):
+        return len(self.teams)
+
+    @property
+    def teams(self):
+        return [team for team in self.instance.teams.filter(status__in=['accepted', 'scheduled']) if team.is_full]
+
+    def post_save(self, **kwargs):
+        for team in self.teams:
+            team.states.lock(save=True)
+
+    def __str__(self):
+        return _('Lock full teams')
+
+
+class UnlockTeamsEffect(Effect):
+    title = _('Unlock teams')
+    template = 'admin/unlock_teams.html'
+
+    @property
+    def display(self):
+        return len(self.teams)
+
+    @property
+    def teams(self):
+        return [team for team in self.instance.teams.filter(status='full') if not team.is_full]
+
+    def post_save(self, **kwargs):
+        for team in self.teams:
+            if team.has_scheduled_slot:
+                team.states.unlock_scheduled(save=True)
+            else:
+                team.states.unlock(save=True)
+
+    def __str__(self):
+        return _('Unlock teams')
+
+
+def slot_team_is_full(effect):
+    """The team is full"""
+    return effect.instance.team.status == 'full'
+
+
+class SendFullTeamScheduledNotificationsEffect(BaseNotificationEffect):
+    title = _('Tell the members of a full team that it is scheduled')
+    conditions = [slot_team_is_full]
+
+    @cached_property
+    def notifications(self):
+        notifications = [
+            NotificationEffect(message)(self.instance.team, **self.options)
+            for message in (UserTeamScheduledNotification, UserTeamMemberScheduledNotification)
+        ]
+        return [notification for notification in notifications if notification.is_valid]
+
+    @property
+    def is_valid(self):
+        return all(condition(self) for condition in self.conditions) and bool(self.notifications)
+
+    @property
+    def description(self):
+        return self.title
+
+    @classmethod
+    def render(cls, effects):
+        return mark_safe(''.join(
+            notification.render([notification])
+            for effect in effects
+            for notification in effect.notifications
+        ))
+
+    def post_save(self, **kwargs):
+        for notification in self.notifications:
+            notification.post_save()
+
+    def to_html(self):
+        return str(self)
+
+    def __repr__(self):
+        return '<Effect: Tell the members of a full team that it is scheduled>'
+
+    def __str__(self):
+        return _('Tell the members of a full team that it is scheduled')

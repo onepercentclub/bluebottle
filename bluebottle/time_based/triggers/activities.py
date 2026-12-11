@@ -28,6 +28,7 @@ from bluebottle.time_based.effects import RelatedPreparationTimeContributionEffe
 from bluebottle.time_based.effects.contributions import (
     RescheduleActivityDurationsEffect, RescheduleRelatedTimeContributionsEffect,
 )
+from bluebottle.time_based.effects.teams import LockFullTeamsEffect, UnlockTeamsEffect
 from bluebottle.time_based.effects.slots import CancelUpcomingSlotsEffect, ReopenRegistrationClosedSlotsEffect
 from bluebottle.time_based.messages.activity_manager import (
     PastActivityRegisteredNotification,
@@ -661,6 +662,10 @@ class DeadlineActivityTriggers(RegistrationActivityTriggers):
 @register(ScheduleActivity)
 class ScheduleActivityTriggers(RegistrationActivityTriggers):
     triggers = RegistrationActivityTriggers.triggers + [
+        ModelChangedTrigger(
+            "team_participant_limit",
+            effects=[LockFullTeamsEffect, UnlockTeamsEffect],
+        ),
         ModelChangedTrigger(
             "capacity",
             effects=[

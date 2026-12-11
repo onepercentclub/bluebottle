@@ -16,6 +16,7 @@ from bluebottle.time_based.effects.effects import (
     CreatePeriodicParticipantsEffect,
     RescheduleScheduleSlotContributions,
 )
+from bluebottle.time_based.effects.teams import SendFullTeamScheduledNotificationsEffect
 from bluebottle.time_based.effects.slots import (
     CreateTeamSlotParticipantsEffect, SetContributionsStartEffect, LockActivityEffect
 )
@@ -257,6 +258,7 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
             effects=[
                 RelatedTransitionEffect("participants", TeamScheduleParticipantStateMachine.schedule),
                 RelatedTransitionEffect("team", TeamStateMachine.schedule),
+                SendFullTeamScheduledNotificationsEffect,
                 RelatedTransitionEffect(
                     "participants", TeamScheduleParticipantStateMachine.schedule
                 ),

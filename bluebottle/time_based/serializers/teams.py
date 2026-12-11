@@ -14,6 +14,7 @@ from bluebottle.fsm.serializers import (
     CurrentStatusField,
     TransitionSerializer,
 )
+from bluebottle.fsm.state import TransitionNotPossible
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.time_based.models import Team, TeamMember, ScheduleActivity
@@ -232,6 +233,9 @@ class TeamMemberSerializer(ModelSerializer):
             if request_user and request_user.is_authenticated:
                 validated_data["user"] = request_user
 
+        if validated_data['team'].status == 'full':
+            raise ValidationError(_('This team is full'), code="full")
+
         if 'user' in validated_data and self.Meta.model.objects.filter(
             user=validated_data['user'], team=validated_data['team']
         ).exists():
@@ -258,6 +262,18 @@ class TeamTransitionSerializer(TransitionSerializer):
 class TeamMemberTransitionSerializer(TransitionSerializer):
     resource = ResourceRelatedField(queryset=TeamMember.objects.all())
     field = "states"
+
+    def validate(self, data):
+        resource = data['resource']
+        if data['transition'] in ('reapply', 'readd') and resource.team.status == 'full':
+            try:
+                resource.states.transitions[data['transition']].can_execute(
+                    resource.states, user=self.context['request'].user, automatic=False
+                )
+            except TransitionNotPossible:
+                return super().validate(data)
+            raise ValidationError(_('This team is full'), code="full")
+        return super().validate(data)
 
     class JSONAPIMeta:
         resource_name = "contributors/time-based/team-member-transitions"

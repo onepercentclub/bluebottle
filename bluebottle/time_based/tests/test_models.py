@@ -2,10 +2,11 @@ from datetime import timedelta
 
 from django.utils.timezone import now
 
+from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.test.utils import BluebottleTestCase
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateActivitySlotFactory, PeriodicActivityFactory,
-    ScheduleActivityFactory, TeamFactory,
+    ScheduleActivityFactory, TeamFactory, TeamMemberFactory,
 )
 
 
@@ -133,3 +134,96 @@ class TeamParticipantLimitTestCase(BluebottleTestCase):
         other_team.refresh_from_db()
         self.assertEqual(self.team.effective_participant_limit, 10)
         self.assertEqual(other_team.effective_participant_limit, 4)
+
+
+class TeamIsFullTestCase(BluebottleTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity)
+
+    def test_without_limit(self):
+        TeamMemberFactory.create_batch(5, team=self.team)
+
+        self.assertFalse(self.team.is_full)
+
+    def test_below_limit(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertFalse(self.team.is_full)
+
+    def test_limit_reached(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        TeamMemberFactory.create_batch(2, team=self.team)
+
+        self.assertTrue(self.team.is_full)
+
+    def test_limit_reached_with_activity_default(self):
+        self.activity.team_participant_limit = 2
+        self.activity.save()
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertTrue(self.team.is_full)
+
+    def test_limit_of_zero(self):
+        self.team.participant_limit = 0
+        self.team.save()
+
+        self.assertTrue(self.team.is_full)
+
+    def test_reopens_after_withdrawal(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        member = TeamMemberFactory.create(team=self.team)
+        self.assertTrue(self.team.is_full)
+
+        member.states.withdraw(save=True)
+
+        self.assertFalse(self.team.is_full)
+
+    def test_reopens_after_removal(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        member = TeamMemberFactory.create(team=self.team)
+        self.assertTrue(self.team.is_full)
+
+        member.states.remove(save=True)
+
+        self.assertFalse(self.team.is_full)
+
+    def test_reopens_after_higher_limit(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+        self.assertTrue(self.team.is_full)
+
+        self.team.participant_limit = 3
+        self.team.save()
+
+        self.assertFalse(self.team.is_full)
+
+    def test_lower_limit_keeps_participants(self):
+        TeamMemberFactory.create_batch(3, team=self.team)
+
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.assertTrue(self.team.is_full)
+        self.assertEqual(self.team.team_members.filter(status='active').count(), 4)
+
+    def test_does_not_make_activity_full(self):
+        activity = ScheduleActivityFactory.create(
+            team_activity='teams',
+            initiative=InitiativeFactory.create(status='approved'),
+            status='open',
+            capacity=2,
+            review=False,
+        )
+        team = TeamFactory.create(activity=activity, participant_limit=2)
+        TeamMemberFactory.create(team=team)
+
+        activity.refresh_from_db()
+        self.assertTrue(team.is_full)
+        self.assertEqual(activity.status, 'open')

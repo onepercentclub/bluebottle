@@ -349,7 +349,6 @@ class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
         self.team.refresh_from_db()
         self.assertEqual(self.team.status, 'full')
 
-
     def test_staff_schedules_full_team_sees_scheduled_mails(self):
         self.team.participant_limit = 1
         self.team.save()

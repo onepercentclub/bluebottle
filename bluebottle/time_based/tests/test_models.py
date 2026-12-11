@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.utils.timezone import now
 
+from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.test.utils import BluebottleTestCase
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateActivitySlotFactory, PeriodicActivityFactory,
@@ -212,12 +213,17 @@ class TeamIsFullTestCase(BluebottleTestCase):
         self.assertTrue(self.team.is_full)
         self.assertEqual(self.team.team_members.filter(status='active').count(), 4)
 
-    def test_does_not_change_activity_status(self):
-        status = self.activity.status
-        self.team.participant_limit = 2
-        self.team.save()
-        TeamMemberFactory.create(team=self.team)
+    def test_does_not_make_activity_full(self):
+        activity = ScheduleActivityFactory.create(
+            team_activity='teams',
+            initiative=InitiativeFactory.create(status='approved'),
+            status='open',
+            capacity=2,
+            review=False,
+        )
+        team = TeamFactory.create(activity=activity, participant_limit=2)
+        TeamMemberFactory.create(team=team)
 
-        self.activity.refresh_from_db()
-        self.assertTrue(self.team.is_full)
-        self.assertEqual(self.activity.status, status)
+        activity.refresh_from_db()
+        self.assertTrue(team.is_full)
+        self.assertEqual(activity.status, 'open')

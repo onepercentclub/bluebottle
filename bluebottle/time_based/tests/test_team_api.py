@@ -14,6 +14,11 @@ from bluebottle.time_based.tests.factories import (
 )
 
 
+class FullTeamErrorMixin:
+    def assertFullError(self):
+        self.assertIn('full', [error.get('code') for error in self.response.json()['errors']])
+
+
 class TeamDetailAPIViewTestCase(APITestCase):
 
     serializer = TeamSerializer
@@ -63,7 +68,7 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.perform_get(self.user)
         self.assertIs(self.response.json()['data']['attributes']['is-full'], False)
 
-    def test_is_full(self):
+    def test_is_full_with_only_the_captain(self):
         self.team.participant_limit = 1
         self.team.save()
 
@@ -338,7 +343,7 @@ class TeamListAPIViewTestCase(APITestCase):
         self.assertEqual(welcome_mails[0].to, [self.captain.email])
 
 
-class TeamMemberListAPIViewTestCase(APITestCase):
+class TeamMemberListAPIViewTestCase(FullTeamErrorMixin, APITestCase):
     serializer = TeamMemberSerializer
 
     def setUp(self):
@@ -462,6 +467,7 @@ class TeamMemberListAPIViewTestCase(APITestCase):
 
         self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
         self.assertStatus(400)
+        self.assertFullError()
         self.assertFalse(self.team.team_members.filter(user=self.existing_member).exists())
 
     def test_sign_up_full_team_with_activity_default(self):
@@ -470,6 +476,7 @@ class TeamMemberListAPIViewTestCase(APITestCase):
 
         self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
         self.assertStatus(400)
+        self.assertFullError()
 
     def test_sign_up_team_with_place_left(self):
         self.team.participant_limit = 2
@@ -509,6 +516,7 @@ class TeamMemberListAPIViewTestCase(APITestCase):
 
         self.perform_create(user=self.captain, data=data)
         self.assertStatus(400)
+        self.assertFullError()
 
     def test_add_team_member_by_existing_email(self):
         data = {
@@ -637,6 +645,9 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
         )
         self.team_member.refresh_from_db()
 
+    def assertFullError(self):
+        self.assertEqual(self.response.json()['errors']['non_field_errors'], ['This team is full'])
+
     def test_reapply(self):
         self.team.participant_limit = 2
         self.team.save()
@@ -651,6 +662,7 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
 
         self.transition(self.team_member.user, 'reapply')
         self.assertStatus(400)
+        self.assertFullError()
         self.assertEqual(self.team_member.status, 'withdrawn')
 
     def test_captain_readds_member_to_full_team(self):
@@ -661,6 +673,7 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
 
         self.transition(self.captain, 'readd')
         self.assertStatus(400)
+        self.assertFullError()
         self.assertEqual(self.team_member.status, 'removed')
 
     def test_captain_readds_member_to_team_with_place_left(self):
@@ -672,3 +685,23 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
         self.transition(self.captain, 'readd')
         self.assertStatus(201)
         self.assertEqual(self.team_member.status, 'active')
+
+    def test_staff_readds_member_to_full_team(self):
+        self.team_member.states.reapply(save=True)
+        self.team_member.states.remove(save=True)
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.transition(BlueBottleUserFactory.create(is_staff=True), 'readd')
+        self.assertStatus(400)
+        self.assertFullError()
+        self.assertEqual(self.team_member.status, 'removed')
+
+    def test_other_user_reapplies_to_full_team(self):
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.transition(BlueBottleUserFactory.create(), 'reapply')
+        self.assertStatus(400)
+        self.assertIn('Transition is not available', self.response.content.decode())
+        self.assertEqual(self.team_member.status, 'withdrawn')

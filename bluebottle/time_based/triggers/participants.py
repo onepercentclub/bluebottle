@@ -304,12 +304,12 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 FollowActivityEffect,
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
-                    conditions=[activity_has_started],
+                    conditions=[activity_has_completed],
                 ),
                 RelatedTransitionEffect(
                     "contributions",
                     ContributionStateMachine.succeed,
-                    conditions=[activity_has_started],
+                    conditions=[activity_has_completed],
                 ),
                 RelatedTransitionEffect(
                     'activity',

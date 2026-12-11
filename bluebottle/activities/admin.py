@@ -267,8 +267,68 @@ class ContributionInlineChild(StackedPolymorphicInline.Child):
     contributor_link.short_description = _('Edit')
 
 
-class BaseContributorInline(SendMessagesOnAddInlineMixin, TabularInlinePaginated):
-    model = Contributor
+class RemoteUserInlineMixin:
+    remote_user_select_related = (
+        'user',
+        'remote_user',
+        'remote_user__origin',
+        'remote_user__origin__source',
+    )
+
+    def get_activity(self, obj):
+        return getattr(obj, 'activity', None)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(
+            *self.remote_user_select_related
+        )
+
+    def participant(self, obj):
+        if not obj.pk:
+            return '-'
+        if obj.user_id:
+            url = reverse('admin:members_member_change', args=(obj.user_id,))
+            return format_html('<a href="{}">{}</a>', url, obj.user.full_name)
+        if obj.remote_user_id:
+            url = reverse('admin:activities_remotemember_change', args=(obj.remote_user_id,))
+            name = format_html('<a href="{}">{}</a>', url, obj.remote_user)
+            try:
+                platform = obj.remote_user.origin.source.name
+            except AttributeError:
+                platform = None
+            if platform:
+                return format_html(
+                    '{}<br><span style="color:#999;font-size:14px;">{}</span>',
+                    name,
+                    platform,
+                )
+            return name
+        activity = self.get_activity(obj)
+        if activity and activity.has_deleted_data:
+            return format_html('<i>{}</i>', _('Anonymous'))
+        return '-'
+
+    participant.short_description = _('User')
+
+    def edit(self, obj):
+        if not obj.pk:
+            return '-'
+        activity = self.get_activity(obj)
+        if not obj.user_id and activity and activity.has_deleted_data:
+            return format_html('<i>{}</i>', _('Anonymous'))
+        url = reverse(
+            'admin:{}_{}_change'.format(
+                obj._meta.app_label,
+                obj._meta.model_name,
+            ),
+            args=(obj.id,),
+        )
+        return format_html('<a href="{}">{}</a>', url, _('Edit'))
+
+    edit.short_description = _('Edit')
+
+
+class BaseParticipantUserInline(RemoteUserInlineMixin, TabularInlinePaginated):
     raw_id_fields = ['user']
     template = 'admin/participant_list.html'
     extra = 0
@@ -290,7 +350,7 @@ class BaseContributorInline(SendMessagesOnAddInlineMixin, TabularInlinePaginated
         return True
 
 
-class BaseContributorInline(BaseParticipantUserInline):
+class BaseContributorInline(SendMessagesOnAddInlineMixin, BaseParticipantUserInline):
     model = Contributor
     readonly_fields = ['edit', 'created', 'status_label', 'participant']
     fields = ['edit', 'created', 'participant', 'user', 'status_label']

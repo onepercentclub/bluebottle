@@ -1,6 +1,11 @@
 from django.utils.translation import gettext as _
 
 from bluebottle.fsm.effects import Effect
+from bluebottle.notifications.effects import NotificationEffect
+from bluebottle.time_based.messages.teams import (
+    UserTeamMemberScheduledNotification,
+    UserTeamScheduledNotification,
+)
 from bluebottle.time_based.models import ScheduleActivity, TeamScheduleRegistration, TeamMember, TeamScheduleSlot
 
 
@@ -148,3 +153,21 @@ class UnlockTeamsEffect(Effect):
 
     def __str__(self):
         return _('Unlock teams')
+
+
+def team_is_full(effect):
+    """The team is full"""
+    return effect.instance.team.status == 'full'
+
+
+class SendFullTeamScheduledNotificationsEffect(Effect):
+    title = _('Tell the members of a full team that it is scheduled')
+    display = False
+    conditions = [team_is_full]
+
+    def post_save(self, **kwargs):
+        for message in (UserTeamScheduledNotification, UserTeamMemberScheduledNotification):
+            NotificationEffect(message)(self.instance.team, **self.options).post_save()
+
+    def __str__(self):
+        return _('Tell the members of a full team that it is scheduled')

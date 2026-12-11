@@ -648,6 +648,39 @@ class TeamFullTriggerTestCase(BluebottleTestCase):
         team.refresh_from_db()
         self.assertEqual(team.status, 'full')
 
+    def test_readd_full_team(self):
+        TeamMemberFactory.create(team=self.team)
+        self.team.refresh_from_db()
+        self.team.states.remove(save=True)
+        self.assertTeamStatus('removed')
+
+        self.team.states.readd(save=True)
+
+        self.assertTeamStatus('full')
+
+    def test_rejoin_full_team(self):
+        TeamMemberFactory.create(team=self.team)
+        self.team.refresh_from_db()
+        self.team.states.withdraw(save=True)
+        self.assertTeamStatus('withdrawn')
+
+        self.team.states.rejoin(save=True)
+
+        self.assertTeamStatus('full')
+
+    def test_restore_full_team(self):
+        TeamMemberFactory.create(team=self.team)
+        self.activity.states.cancel(save=True)
+        self.assertTeamStatus('cancelled')
+
+        self.activity.states.restore(save=True)
+
+        self.assertTeamStatus('new')
+
+        self.team.states.accept(save=True)
+
+        self.assertTeamStatus('full')
+
     def test_withdraw_full_team(self):
         TeamMemberFactory.create(team=self.team)
         self.team.refresh_from_db()

@@ -236,6 +236,14 @@ class DateActivity(TimeBasedActivity):
         ).order_by('start', 'id')
 
     @property
+    def upcoming_slots(self):
+        if not self.pk:
+            return DateActivitySlot.objects.none()
+        return self.slots.filter(
+            models.Q(start__gt=timezone.now()) | models.Q(start__isnull=True)
+        )
+
+    @property
     def active_durations(self):
         # Avoid the effects of activity setting duration status directly, participants should do that
         return []
@@ -1031,6 +1039,15 @@ class DateParticipant(Participant):
     document = PrivateDocumentField(
         blank=True, null=True, view_name="date-participant-document"
     )
+
+    @property
+    def slot_contributions(self):
+        if self.pk:
+            return self.contributions.filter(
+                timecontribution__contribution_type=ContributionTypeChoices.date
+            )
+        else:
+            return []
 
     @property
     def answer(self):

@@ -189,6 +189,106 @@ class DateActivityTriggerTestCase(TimeBasedActivityTriggerTestCase, BluebottleTe
 
         self.assertEqual(self.activity.status, "open")
 
+    def test_cancel_cancels_upcoming_slots(self):
+        self.initiative.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+        self.activity.refresh_from_db()
+
+        upcoming_slot = self.activity.slots.get()
+        past_slot = DateActivitySlotFactory.create(
+            activity=self.activity,
+            start=now() - timedelta(days=2)
+        )
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+        participant = DateParticipantFactory.create(registration=registration, slot=upcoming_slot)
+
+        self.activity.states.cancel(save=True)
+
+        upcoming_slot.refresh_from_db()
+        past_slot.refresh_from_db()
+        participant.refresh_from_db()
+        self.assertEqual(upcoming_slot.status, 'cancelled')
+        self.assertEqual(past_slot.status, 'finished')
+        self.assertEqual(participant.status, 'cancelled')
+        self.assertEqual(participant.contributions.get().status, 'failed')
+
+    def test_cancel_cancels_pending_participants_on_upcoming_slots(self):
+        self.activity.review = True
+        self.activity.save()
+        self.initiative.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+        self.activity.refresh_from_db()
+
+        slot = self.activity.slots.get()
+        user = BlueBottleUserFactory.create()
+        registration = DateRegistrationFactory.create(
+            activity=self.activity, user=user, as_user=user
+        )
+        participant = DateParticipantFactory.create(registration=registration, slot=slot)
+        self.assertEqual(participant.status, 'new')
+
+        self.activity.states.cancel(save=True)
+
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, 'cancelled')
+        self.assertEqual(participant.contributions.get().status, 'failed')
+
+    def test_cancel_cancels_accepted_and_pending_participants_on_one_slot(self):
+        self.activity.review = True
+        self.activity.save()
+        self.initiative.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+        self.activity.refresh_from_db()
+
+        slot = self.activity.slots.get()
+        accepted_user = BlueBottleUserFactory.create()
+        accepted_registration = DateRegistrationFactory.create(
+            activity=self.activity, user=accepted_user, as_user=accepted_user
+        )
+        accepted = DateParticipantFactory.create(registration=accepted_registration, slot=slot)
+        accepted_registration.states.accept(save=True)
+        accepted.refresh_from_db()
+        user = BlueBottleUserFactory.create()
+        pending_registration = DateRegistrationFactory.create(
+            activity=self.activity, user=user, as_user=user
+        )
+        pending = DateParticipantFactory.create(registration=pending_registration, slot=slot)
+        self.assertEqual(accepted.status, 'accepted')
+        self.assertEqual(pending.status, 'new')
+
+        self.activity.states.cancel(save=True)
+
+        for participant in [accepted, pending]:
+            participant.refresh_from_db()
+            self.assertEqual(participant.status, 'cancelled')
+            self.assertEqual(participant.contributions.get().status, 'failed')
+
+    def test_cancel_cancels_pending_participants_on_running_slot(self):
+        self.activity.review = True
+        self.activity.save()
+        self.initiative.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+        self.activity.refresh_from_db()
+
+        slot = self.activity.slots.get()
+        user = BlueBottleUserFactory.create()
+        registration = DateRegistrationFactory.create(
+            activity=self.activity, user=user, as_user=user
+        )
+        participant = DateParticipantFactory.create(registration=registration, slot=slot)
+        slot.start = now() - timedelta(minutes=30)
+        slot.save()
+        slot.refresh_from_db()
+        self.assertEqual(slot.status, 'running')
+
+        self.activity.states.cancel(save=True)
+
+        slot.refresh_from_db()
+        participant.refresh_from_db()
+        self.assertEqual(slot.status, 'running')
+        self.assertEqual(participant.status, 'cancelled')
+        self.assertEqual(participant.contributions.get().status, 'failed')
+
     def test_registration_deadline_closes_slots(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
@@ -473,6 +573,75 @@ class DateActivitySlotTriggerTestCase(BluebottleTestCase):
         self.participant.states.reapply(save=True)
 
         self.assertStatus(self.slot, "full")
+
+    def test_reject_and_accept_participant(self):
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+        participant = DateParticipantFactory.create(registration=registration, slot=self.slot)
+        contribution = participant.contributions.exclude(
+            timecontribution__contribution_type='preparation'
+        ).get()
+
+        participant.states.reject(save=True)
+        self.assertStatus(contribution, 'failed')
+
+        participant.states.accept(save=True)
+        self.assertStatus(participant, 'accepted')
+        self.assertStatus(contribution, 'new')
+
+    def test_reject_and_accept_participant_running_slot(self):
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+        participant = DateParticipantFactory.create(registration=registration, slot=self.slot)
+        contribution = participant.contributions.get()
+
+        participant.states.reject(save=True)
+        self.slot.start = now() - timedelta(minutes=30)
+        self.slot.save()
+        self.assertStatus(self.slot, 'running')
+
+        participant.states.accept(save=True)
+        self.assertStatus(participant, 'accepted')
+        self.assertStatus(contribution, 'new')
+
+    def test_reject_and_accept_participant_slot_without_start(self):
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+        participant = DateParticipantFactory.create(registration=registration, slot=self.slot)
+        contribution = participant.contributions.get()
+
+        participant.states.reject(save=True)
+        self.slot.start = None
+        self.slot.save()
+
+        participant.states.accept(save=True)
+        self.assertStatus(participant, 'accepted')
+        self.assertStatus(contribution, 'new')
+
+    def test_withdraw_and_accept_participant(self):
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+        participant = DateParticipantFactory.create(registration=registration, slot=self.slot)
+        contribution = participant.contributions.get()
+
+        participant.states.withdraw(save=True)
+        self.assertStatus(contribution, 'failed')
+
+        participant.states.accept(save=True)
+        self.assertStatus(participant, 'accepted')
+        self.assertStatus(contribution, 'new')
+
+    def test_reject_and_accept_participant_finished_slot(self):
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+        participant = DateParticipantFactory.create(registration=registration, slot=self.slot)
+        contribution = participant.contributions.exclude(
+            timecontribution__contribution_type='preparation'
+        ).get()
+
+        participant.states.reject(save=True)
+        self.slot.start = now() - timedelta(days=1)
+        self.slot.save()
+        self.assertStatus(contribution, 'failed')
+
+        participant.states.accept(save=True)
+        self.assertStatus(participant, 'succeeded')
+        self.assertStatus(contribution, 'succeeded')
 
     def add_participant(self, user, as_user, slot=None):
         return DateParticipantFactory.create(
@@ -1137,6 +1306,8 @@ class DateActivitySlotTriggerTestCase(BluebottleTestCase):
         )
 
         self.assertTrue("Session 1" in mail.outbox[1].body)
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.title, "Session 1")
 
     def test_cancel_multiple_slots(self):
         self.slot2 = DateActivitySlotFactory.create(activity=self.activity)

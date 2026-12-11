@@ -17,7 +17,7 @@ changes = ''
 
 install_requires = [
     'Babel==2.16.0',
-    'Django==5.2.15',
+    'Django==5.2.20',
     'Pillow==13.0.0',
     'PyLD==2.0.4',
     'South==1.0.2',
@@ -48,11 +48,11 @@ install_requires = [
     'django-fluent-contents==3.1',
     'django-fluent-dashboard==1.0a1',
     'django-fsm==2.5.0',
+    'django-hijack==3.7.6',
     'django-ipware==3.0.2',
     'django-jet-reboot==1.3.10',
     'django-localflavor==3.0.1',
     'django-lockdown==1.4.2',
-    'django-loginas==0.3.2',
     'django-map-widgets==0.5.1',
     'django-memoize==2.3.1',
     'django-money==3.6.0',

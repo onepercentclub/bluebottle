@@ -239,6 +239,46 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
             str(team.pk)
         )
 
+    def get_team_links(self):
+        self.perform_get(user=BlueBottleUserFactory.create())
+        return self.response.json()['data']['relationships']['teams']['links']
+
+    def get_team_ids(self, link):
+        return [team['id'] for team in self.client.get(link['href']).json()['data']]
+
+    def test_get_unscheduled_full_team(self):
+        team = TeamFactory.create(activity=self.model, participant_limit=1)
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+
+        links = self.get_team_links()
+
+        self.assertEqual(links['unscheduled']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['unscheduled']), [str(team.pk)])
+        self.assertEqual(links['scheduled']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['scheduled']), [])
+        self.assertEqual(links['active']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['active']), [])
+
+    def test_get_scheduled_full_team(self):
+        team = TeamFactory.create(activity=self.model, participant_limit=1)
+        slot = team.slots.get()
+        slot.start = now() + timedelta(days=1)
+        slot.duration = timedelta(hours=2)
+        slot.is_online = True
+        slot.save()
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+
+        links = self.get_team_links()
+
+        self.assertEqual(links['scheduled']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['scheduled']), [str(team.pk)])
+        self.assertEqual(links['active']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['active']), [str(team.pk)])
+        self.assertEqual(links['unscheduled']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['unscheduled']), [])
+
 
 class ScheduleActivityTransitionListAPITestCase(TimeBasedActivityTransitionListAPITestCase, APITestCase):
     url_name = 'schedule-transition-list'

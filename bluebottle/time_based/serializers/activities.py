@@ -29,7 +29,8 @@ from bluebottle.time_based.models import (
     DateParticipant,
     DateActivity,
     RegisteredDateActivity,
-    Interest
+    Interest,
+    Team,
 )
 from bluebottle.time_based.permissions import CanExportParticipantsPermission
 from bluebottle.time_based.serializers.interest_link_field import (
@@ -343,6 +344,10 @@ class RegisteredDateActivitySerializer(TimeBasedBaseSerializer):
 class RelatedTeamsLinkField(RelatedLinkFieldByStatus):
     def get_links(self, obj=None, lookup_field="pk"):
         links = super().get_links(obj, lookup_field)
+
+        teams = getattr(obj, self.source or self.field_name or self.parent.field_name)
+        for name, statuses in self.statuses.items():
+            links[name]['meta']['count'] = teams.filter(Team.status_filter(statuses)).count()
 
         url = self.reverse(
             self.related_link_view_name, args=(getattr(obj, lookup_field),)

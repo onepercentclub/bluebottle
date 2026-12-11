@@ -66,16 +66,16 @@ class TeamDetailAPIViewTestCase(APITestCase):
         )
         self.team.refresh_from_db()
 
-    def test_is_full_without_limit(self):
+    def test_status_without_limit(self):
         self.perform_get(self.user)
-        self.assertIs(self.response.json()['data']['attributes']['is-full'], False)
+        self.assertEqual(self.response.json()['data']['meta']['current-status']['value'], 'accepted')
 
-    def test_is_full_with_only_the_captain(self):
+    def test_status_full_with_only_the_captain(self):
         self.team.participant_limit = 1
         self.team.save()
 
         self.perform_get(self.user)
-        self.assertAttribute('is-full', True)
+        self.assertEqual(self.response.json()['data']['meta']['current-status']['value'], 'full')
 
     def test_capacity_without_limit(self):
         self.perform_get(self.user)
@@ -90,7 +90,6 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.perform_get(self.user)
         self.assertAttribute('participant-count', 2)
         self.assertAttribute('effective-participant-limit', 3)
-        self.assertAttribute('is-full', False)
 
     def test_capacity_with_activity_default(self):
         self.activity.team_participant_limit = 2
@@ -100,7 +99,6 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.perform_get(self.user)
         self.assertAttribute('participant-count', 2)
         self.assertAttribute('effective-participant-limit', 2)
-        self.assertAttribute('is-full', True)
 
     def test_capacity_ignores_withdrawn_members(self):
         self.team.participant_limit = 2
@@ -110,7 +108,6 @@ class TeamDetailAPIViewTestCase(APITestCase):
 
         self.perform_get(self.user)
         self.assertAttribute('participant-count', 1)
-        self.assertAttribute('is-full', False)
 
     def test_participant_limit_defaults_to_none(self):
         self.perform_get(self.manager)
@@ -251,11 +248,9 @@ class RelatedTeamListAPIViewTestCase(APITestCase):
         full = attributes[str(self.teams[0].pk)]
         self.assertEqual(full['participant-count'], 3)
         self.assertEqual(full['effective-participant-limit'], 3)
-        self.assertTrue(full['is-full'])
 
         for team in self.teams[1:]:
             self.assertEqual(attributes[str(team.pk)]['participant-count'], 1)
-            self.assertFalse(attributes[str(team.pk)]['is-full'])
 
     def test_counts_participants_in_one_query(self):
         with CaptureQueriesContext(connection) as queries:
@@ -554,6 +549,13 @@ class TeamMemberListAPIViewTestCase(FullTeamErrorMixin, APITestCase):
         self.assertFullError()
         self.assertFalse(self.team.team_members.filter(user=self.existing_member).exists())
 
+    def test_sign_up_team_with_full_status(self):
+        Team.objects.filter(pk=self.team.pk).update(status='full')
+
+        self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
+        self.assertStatus(400)
+        self.assertFullError()
+
     def test_sign_up_full_team_with_activity_default(self):
         self.activity.team_participant_limit = 1
         self.activity.save()
@@ -748,6 +750,13 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
         self.assertStatus(400)
         self.assertFullError()
         self.assertEqual(self.team_member.status, 'withdrawn')
+
+    def test_reapply_to_team_with_full_status(self):
+        Team.objects.filter(pk=self.team.pk).update(status='full')
+
+        self.transition(self.team_member.user, 'reapply')
+        self.assertStatus(400)
+        self.assertFullError()
 
     def test_captain_readds_member_to_full_team(self):
         self.team_member.states.reapply(save=True)

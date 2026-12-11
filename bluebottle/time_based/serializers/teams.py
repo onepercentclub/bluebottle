@@ -90,7 +90,6 @@ class TeamSerializer(ModelSerializer):
     )
 
     can_set_participant_limit = serializers.SerializerMethodField()
-    is_full = serializers.BooleanField(read_only=True)
     participant_count = serializers.IntegerField(read_only=True)
     effective_participant_limit = serializers.IntegerField(read_only=True)
 
@@ -142,7 +141,6 @@ class TeamSerializer(ModelSerializer):
             "description",
             "captain_email",
             "participant_limit",
-            "is_full",
             "participant_count",
             "effective_participant_limit",
         )
@@ -239,7 +237,7 @@ class TeamMemberSerializer(ModelSerializer):
             if request_user and request_user.is_authenticated:
                 validated_data["user"] = request_user
 
-        if validated_data['team'].is_full:
+        if validated_data['team'].status == 'full':
             raise ValidationError(_('This team is full'), code="full")
 
         if 'user' in validated_data and self.Meta.model.objects.filter(
@@ -271,7 +269,7 @@ class TeamMemberTransitionSerializer(TransitionSerializer):
 
     def validate(self, data):
         resource = data['resource']
-        if data['transition'] in ('reapply', 'readd') and resource.team.is_full:
+        if data['transition'] in ('reapply', 'readd') and resource.team.status == 'full':
             try:
                 resource.states.transitions[data['transition']].can_execute(
                     resource.states, user=self.context['request'].user, automatic=False

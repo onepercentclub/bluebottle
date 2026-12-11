@@ -17,10 +17,9 @@
         {% csrf_token %}
         <fieldset class="module aligned module_0 initialized selected">
             <div class="description warning">
-                <h3 class="warning">{% trans "Warning" %}</h3>
                 <p>
                 {% blocktrans with model=opts.verbose_name %}
-                    Merging a {{ model }}, deletes the {{ model}}. All activities and user related to the {{ model }} will be updated
+                    Merging a {{ model }}, deletes the selected {{ model}}. All objects related to the selected {{ model }} will be updated
                   {% endblocktrans %}
                 </p>
             </div>

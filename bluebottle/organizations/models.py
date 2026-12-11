@@ -3,6 +3,12 @@ from __future__ import absolute_import
 from builtins import object
 from builtins import str
 
+from bluebottle.cms.utils.color_contrast import choose_on_color
+from bluebottle.cms.utils.color_contrast import ensure_readable_fill
+from bluebottle.fsm.triggers import TriggerMixin
+from bluebottle.utils.fields import ImageField
+from bluebottle.utils.models import ValidatedModelMixin, MergeableModel
+from bluebottle.utils.utils import get_current_host, get_current_language
 from colorfield.fields import ColorField
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -13,16 +19,9 @@ from django_quill.fields import QuillField
 from future.utils import python_2_unicode_compatible
 from parler.models import TranslatableModel, TranslatedFields
 
-from bluebottle.cms.utils.color_contrast import choose_on_color
-from bluebottle.cms.utils.color_contrast import ensure_readable_fill
-from bluebottle.files.fields import ImageField
-from bluebottle.fsm.triggers import TriggerMixin
-from bluebottle.utils.models import ValidatedModelMixin
-from bluebottle.utils.utils import get_current_host, get_current_language
-
 
 @python_2_unicode_compatible
-class Organization(TriggerMixin, ValidatedModelMixin, TranslatableModel, models.Model):
+class Organization(MergeableModel, TriggerMixin, ValidatedModelMixin, TranslatableModel, models.Model):
     """
     Organizations can run Projects. An organization has one or more members.
     """
@@ -84,6 +83,8 @@ class Organization(TriggerMixin, ValidatedModelMixin, TranslatableModel, models.
 
     required_fields = ['name']
 
+    merge_fields = ('website', 'logo', 'image', 'color')
+
     def __str__(self):
         if self.verified:
             return f'{self.name} (verified)'
@@ -127,6 +128,15 @@ class Organization(TriggerMixin, ValidatedModelMixin, TranslatableModel, models.
             return self.activity_pub_organization.iri
         except ActivityPubOrganization.DoesNotExist:
             return None
+
+    def merge(self, sources):
+        if hasattr(self, 'activity_pub_model'):
+            ap_organizations = [
+                source.activity_pub_model for source in sources if hasattr(source, 'activity_pub_model')
+            ]
+            self.activity_pub_model.merge(ap_organizations)
+
+        super().merge(sources)
 
     class Meta(object):
         ordering = ['name']

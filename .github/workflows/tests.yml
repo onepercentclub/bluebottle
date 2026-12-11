@@ -99,6 +99,14 @@ jobs:
           ALTER ROLE testuser WITH SUPERUSER CREATEDB CREATEROLE;
           SQL
 
+          # Throwaway database: trade durability for speed
+          PGPASSWORD=postgres pg_run psql -h 127.0.0.1 -p "$PGPORT" -U postgres -d postgres <<'SQL'
+          ALTER SYSTEM SET fsync = off;
+          ALTER SYSTEM SET synchronous_commit = off;
+          ALTER SYSTEM SET full_page_writes = off;
+          SELECT pg_reload_conf();
+          SQL
+
           # Drop test database if it exists
           PGPASSWORD=postgres pg_run psql -h 127.0.0.1 -p "$PGPORT" -U postgres -d postgres <<'SQL'
           SELECT pg_terminate_backend(pid)
@@ -183,7 +191,7 @@ jobs:
             --keepdb \
             --exclude-tag=elasticsearch \
             --settings bluebottle.settings.runner \
-            -v3
+            -v2
 
   test-elasticsearch:
     name: Tests (Elasticsearch)
@@ -275,6 +283,14 @@ jobs:
           ALTER ROLE testuser WITH SUPERUSER CREATEDB CREATEROLE;
           SQL
 
+          # Throwaway database: trade durability for speed
+          PGPASSWORD=postgres pg_run psql -h 127.0.0.1 -p "$PGPORT" -U postgres -d postgres <<'SQL'
+          ALTER SYSTEM SET fsync = off;
+          ALTER SYSTEM SET synchronous_commit = off;
+          ALTER SYSTEM SET full_page_writes = off;
+          SELECT pg_reload_conf();
+          SQL
+
           # Drop test database if it exists
           PGPASSWORD=postgres pg_run psql -h 127.0.0.1 -p "$PGPORT" -U postgres -d postgres <<'SQL'
           SELECT pg_terminate_backend(pid)
@@ -359,4 +375,4 @@ jobs:
             --keepdb \
             --tag=elasticsearch \
             --settings bluebottle.settings.runner \
-            -v3
+            -v2

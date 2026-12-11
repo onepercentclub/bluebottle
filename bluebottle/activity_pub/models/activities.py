@@ -453,3 +453,21 @@ class Update(Activity):
                 yield recipient
         else:
             raise TypeError(f'Cannot create Update for {self.object}')
+
+
+class Move(Activity):
+    object = models.ForeignKey('activity_pub.ActivityPubModel', on_delete=models.CASCADE)
+    target = models.ForeignKey('activity_pub.ActivityPubModel', on_delete=models.CASCADE)
+
+    @property
+    def default_recipients(self):
+        for follow in Follow.objects.all():
+            yield follow.actor
+
+    def save(self, *args, **kwargs):
+        creating = self._state.adding
+
+        super().save(*args, **kwargs)
+
+        if not self.is_local and creating:
+            __import__('ipdb').set_trace()

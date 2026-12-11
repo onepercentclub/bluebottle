@@ -9,23 +9,22 @@ from bluebottle.deeds.serializers import (
     DeedParticipantTransitionSerializer
 )
 from bluebottle.transitions.views import TransitionList
-from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
-    OneOf, ResourcePermission, ResourceOwnerPermission
+    OneOf, ResourcePermission, ResourceOwnerPermission, TenantConditionalOpenClose
 )
 from bluebottle.utils.views import (
-    ListCreateAPIView, RetrieveUpdateAPIView,
+    ListCreateAPIView, CreateAPIView, RetrieveUpdateAPIView,
     JsonApiViewMixin, ExportView, IcalView
 )
 
 
-class DeedListView(JsonApiViewMixin, ListCreateAPIView):
+class DeedListView(JsonApiViewMixin, CreateAPIView):
     queryset = Deed.objects.all()
     serializer_class = DeedSerializer
 
     permission_classes = (
         ActivityTypePermission,
-        OneOf(ResourcePermission, ActivityOwnerPermission, IsStaffMember),
+        OneOf(ResourcePermission, ActivityOwnerPermission),
     )
 
 
@@ -57,6 +56,7 @@ class DeedRelatedParticipantList(RelatedContributorListView):
 
 class ParticipantList(JsonApiViewMixin, ListCreateAPIView):
     permission_classes = (
+        TenantConditionalOpenClose,
         OneOf(ResourcePermission, ResourceOwnerPermission, ActivityManagerPermission),
     )
     queryset = DeedParticipant.objects.all()

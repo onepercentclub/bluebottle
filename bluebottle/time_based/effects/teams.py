@@ -105,3 +105,46 @@ class DeleteTeamMemberSlotParticipantsEffect(Effect):
     def post_save(self, **kwargs):
         team_member = self.instance
         team_member.participants.all().delete()
+
+
+class LockFullTeamsEffect(Effect):
+    title = _('Lock full teams')
+    template = 'admin/lock_full_teams.html'
+
+    @property
+    def display(self):
+        return len(self.teams)
+
+    @property
+    def teams(self):
+        return [team for team in self.instance.teams.filter(status__in=['accepted', 'scheduled']) if team.is_full]
+
+    def post_save(self, **kwargs):
+        for team in self.teams:
+            team.states.lock(save=True)
+
+    def __str__(self):
+        return _('Lock full teams')
+
+
+class UnlockTeamsEffect(Effect):
+    title = _('Unlock teams')
+    template = 'admin/unlock_teams.html'
+
+    @property
+    def display(self):
+        return len(self.teams)
+
+    @property
+    def teams(self):
+        return [team for team in self.instance.teams.filter(status='full') if not team.is_full]
+
+    def post_save(self, **kwargs):
+        for team in self.teams:
+            if team.has_scheduled_slot:
+                team.states.unlock_scheduled(save=True)
+            else:
+                team.states.unlock(save=True)
+
+    def __str__(self):
+        return _('Unlock teams')

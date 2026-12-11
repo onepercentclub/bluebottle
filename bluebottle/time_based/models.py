@@ -1679,6 +1679,10 @@ class Team(TriggerMixin, models.Model):
         return self.team_members.filter(status='active').count() >= limit
 
     @property
+    def has_scheduled_slot(self):
+        return self.slots.filter(status='scheduled').exists()
+
+    @property
     def owner(self):
         return self.user
 

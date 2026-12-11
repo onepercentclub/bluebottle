@@ -417,7 +417,7 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
         related_link_url_kwarg="activity_id",
         statuses={
             "unscheduled": ["accepted"],
-            "active": ["scheduled", "succeeded"],
+            "active": ["scheduled", "full", "succeeded"],
             "scheduled": ["scheduled"],
             "succeeded": ["succeeded"],
             "failed": ["rejected", "withdrawn", "removed", "cancelled"],

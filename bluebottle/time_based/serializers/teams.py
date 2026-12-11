@@ -90,7 +90,6 @@ class TeamSerializer(ModelSerializer):
     )
 
     can_set_participant_limit = serializers.SerializerMethodField()
-    is_full = serializers.BooleanField(read_only=True)
 
     def _can_set_participant_limit(self, activity):
         user = self.context['request'].user
@@ -140,7 +139,6 @@ class TeamSerializer(ModelSerializer):
             "description",
             "captain_email",
             "participant_limit",
-            "is_full",
         )
         meta_fields = (
             "permissions",

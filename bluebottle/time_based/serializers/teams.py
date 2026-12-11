@@ -265,7 +265,15 @@ class TeamMemberTransitionSerializer(TransitionSerializer):
     field = "states"
 
     def validate(self, data):
-        if data['transition'] in ('reapply', 'readd') and data['resource'].team.is_full:
+        resource = data['resource']
+        transition = resource.states.transitions.get(data['transition'])
+        if (
+            data['transition'] in ('reapply', 'readd') and
+            transition in resource.states.possible_transitions(
+                user=self.context['request'].user, automatic=False
+            ) and
+            resource.team.is_full
+        ):
             raise ValidationError(_('This team is full'), code="full")
         return super().validate(data)
 

@@ -113,6 +113,18 @@ class DeleteTeamMemberSlotParticipantsEffect(Effect):
         team_member.participants.all().delete()
 
 
+class LockFullTeamEffect(Effect):
+    title = _('Lock the team if it is full')
+    display = False
+
+    def post_save(self, **kwargs):
+        if self.instance.status in ('accepted', 'scheduled') and self.instance.is_full:
+            self.instance.states.lock(save=True)
+
+    def __str__(self):
+        return _('Lock the team if it is full')
+
+
 class LockFullTeamsEffect(Effect):
     title = _('Lock full teams')
     template = 'admin/lock_full_teams.html'

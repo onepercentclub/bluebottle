@@ -227,3 +227,29 @@ class TeamIsFullTestCase(BluebottleTestCase):
         activity.refresh_from_db()
         self.assertTrue(team.is_full)
         self.assertEqual(activity.status, 'open')
+
+
+class TeamParticipantCountTestCase(BluebottleTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity)
+
+    def test_counts_the_captain(self):
+        self.assertEqual(self.team.participant_count, 1)
+
+    def test_counts_active_members(self):
+        TeamMemberFactory.create_batch(2, team=self.team)
+
+        self.assertEqual(self.team.participant_count, 3)
+
+    def test_ignores_withdrawn_members(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.withdraw(save=True)
+
+        self.assertEqual(self.team.participant_count, 1)
+
+    def test_ignores_removed_members(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.remove(save=True)
+
+        self.assertEqual(self.team.participant_count, 1)

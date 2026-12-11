@@ -1652,8 +1652,24 @@ class Team(TriggerMixin, models.Model):
         blank=True
     )
 
+    participant_limit = models.PositiveIntegerField(
+        _('participant limit for this team'),
+        help_text=_(
+            'Number of participants that can join this team. '
+            'Leave empty to use the participant limit per team of the activity.'
+        ),
+        null=True,
+        blank=True,
+    )
+
     status = models.CharField(max_length=40)
     created = models.DateTimeField(default=timezone.now)
+
+    @property
+    def effective_participant_limit(self):
+        if self.participant_limit is not None:
+            return self.participant_limit
+        return getattr(self.activity, 'team_participant_limit', None)
 
     @property
     def owner(self):

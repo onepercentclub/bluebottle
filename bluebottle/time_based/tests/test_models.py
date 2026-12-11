@@ -4,7 +4,8 @@ from django.utils.timezone import now
 
 from bluebottle.test.utils import BluebottleTestCase
 from bluebottle.time_based.tests.factories import (
-    DateActivityFactory, DateActivitySlotFactory, PeriodicActivityFactory
+    DateActivityFactory, DateActivitySlotFactory, PeriodicActivityFactory,
+    ScheduleActivityFactory, TeamFactory,
 )
 
 
@@ -88,3 +89,47 @@ class DateActivityModelTestCase(BluebottleTestCase):
         self.assertEqual(self.slotB.sequence, 1)
         self.assertEqual(self.slotC.sequence, 2)
         self.assertEqual(self.slotD.sequence, 3)
+
+
+class TeamParticipantLimitTestCase(BluebottleTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity)
+
+    def test_no_limit(self):
+        self.assertIsNone(self.team.effective_participant_limit)
+
+    def test_activity_default(self):
+        self.activity.team_participant_limit = 10
+        self.activity.save()
+
+        self.assertEqual(self.team.effective_participant_limit, 10)
+
+    def test_own_limit_without_activity_default(self):
+        self.team.participant_limit = 4
+
+        self.assertEqual(self.team.effective_participant_limit, 4)
+
+    def test_own_limit_replaces_activity_default(self):
+        self.activity.team_participant_limit = 10
+        self.activity.save()
+        self.team.participant_limit = 4
+
+        self.assertEqual(self.team.effective_participant_limit, 4)
+
+    def test_own_limit_of_zero_replaces_activity_default(self):
+        self.activity.team_participant_limit = 10
+        self.activity.save()
+        self.team.participant_limit = 0
+
+        self.assertEqual(self.team.effective_participant_limit, 0)
+
+    def test_changed_activity_default_applies_to_team_without_own_limit(self):
+        other_team = TeamFactory.create(activity=self.activity, participant_limit=4)
+        self.activity.team_participant_limit = 10
+        self.activity.save()
+
+        self.team.refresh_from_db()
+        other_team.refresh_from_db()
+        self.assertEqual(self.team.effective_participant_limit, 10)
+        self.assertEqual(other_team.effective_participant_limit, 4)

@@ -444,7 +444,7 @@ class TeamAdmin(
     fields = (
         'activity',
         'user',
-        'name', 'description', 'registration_info',
+        'name', 'description', 'participant_limit', 'registration_info',
         'status', 'states', 'created', 'invite_code'
     )
     raw_id_fields = ('user', 'registration', 'activity')

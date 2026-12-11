@@ -15327,3 +15327,11 @@ msgstr ""
 msgid "Number of participants that can join each team. Leave empty for no limit."
 msgstr ""
 
+
+#: bluebottle/time_based/models.py:1658
+msgid "participant limit for this team"
+msgstr ""
+
+#: bluebottle/time_based/models.py:1659
+msgid "Number of participants that can join this team. Leave empty to use the participant limit per team of the activity."
+msgstr ""

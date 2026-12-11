@@ -24,16 +24,6 @@ urlpatterns = [
         name='organization_member_detail'
     ),
     path(
-        '/<int:pk>/logo',
-        OrganizationLogo.as_view(),
-        name='organization_logo'
-    ),
-    path(
-        '/<int:pk>/image',
-        OrganizationImage.as_view(),
-        name='organization_image'
-    ),
-    path(
         '/<int:pk>',
         OrganizationDetail.as_view(),
         name='organization_detail'

@@ -3,11 +3,7 @@ from bluebottle.bluebottle_drf2.renderers import ElasticSearchJSONAPIRenderer
 from bluebottle.files.views import ImageContentView
 from bluebottle.organizations.filters import OrganizationSearchFilter
 from bluebottle.organizations.models import (
-    Organization, OrganizationMember
-    Organization,
-)
-from bluebottle.organizations.models import (
-    OrganizationContact
+    Organization, OrganizationContact, OrganizationMember
 )
 from bluebottle.organizations.permissions import IsOrganizationMember, IsOrganizationManagerOrStaff
 from bluebottle.organizations.serializers import (
@@ -27,7 +23,6 @@ from rest_framework import filters
 from rest_framework import generics
 from rest_framework import response
 from rest_framework.exceptions import ValidationError
-from rest_framework.parsers import MultiPartParser
 from rest_framework_json_api.pagination import JsonApiPageNumberPagination
 from rest_framework_json_api.parsers import JSONParser
 from rest_framework_json_api.views import AutoPrefetchMixin
@@ -142,29 +137,3 @@ class OrganizationMemberDetail(JsonApiViewMixin, generics.DestroyAPIView):
         if is_last_manager:
             raise ValidationError('The last manager of an organisation cannot be removed.')
         instance.delete()
-
-
-class OrganizationLogo(JsonApiViewMixin, generics.GenericAPIView):
-    model = Organization
-    queryset = Organization.objects.all()
-    serializer_class = OrganizationDetailSerializer
-    parser_classes = (MultiPartParser,)
-    permission_classes = (
-        TenantConditionalOpenClose,
-        OneOf(IsOwnerOrReadOnly, IsStaffMember, IsOrganizationMember),
-    )
-
-    upload_serializer_class = OrganizationLogoSerializer
-
-    def post(self, request, *args, **kwargs):
-        organization = self.get_object()
-        upload = self.upload_serializer_class(
-            organization, data=request.data, context=self.get_serializer_context()
-        )
-        upload.is_valid(raise_exception=True)
-        upload.save()
-        return response.Response(self.get_serializer(organization).data)
-
-
-class OrganizationImage(OrganizationLogo):
-    upload_serializer_class = OrganizationImageSerializer

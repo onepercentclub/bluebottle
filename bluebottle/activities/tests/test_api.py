@@ -1666,6 +1666,76 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         )
         self.assertFound(matching)
 
+    def _setup_matching_online(self, show_online_activities):
+        user = BlueBottleUserFactory.create(
+            show_online_activities=show_online_activities,
+            any_search_distance=True,
+        )
+        online = DeadlineActivityFactory.create_batch(
+            2, status="open", is_online=True, location=None
+        )
+        in_person = DeadlineActivityFactory.create_batch(
+            3, status="open", is_online=False
+        )
+        return user, online, in_person
+
+    def test_filter_matching_show_online_activities_both(self):
+        user, online, in_person = self._setup_matching_online('both')
+
+        self.search({'matching': '1'}, user=user)
+        self.assertFound(online + in_person)
+
+    def test_filter_matching_show_online_activities_online(self):
+        user, online, in_person = self._setup_matching_online('online')
+
+        self.search({'matching': '1'}, user=user)
+        self.assertFound(online)
+
+    def test_filter_matching_show_online_activities_in_person(self):
+        user, online, in_person = self._setup_matching_online('in-person')
+
+        self.search({'matching': '1'}, user=user)
+        self.assertFound(in_person)
+
+    def test_filter_matching_show_online_activities_in_person_with_distance(self):
+        amsterdam = Point(x=4.8981734, y=52.3790565)
+        rotterdam = Point(x=4.4207882, y=51.9280712)
+        user = BlueBottleUserFactory.create(
+            show_online_activities='in-person',
+            any_search_distance=False,
+            search_distance='10km',
+            place=PlaceFactory.create(position=amsterdam),
+        )
+        close = DeadlineActivityFactory.create(
+            status="open", is_online=False,
+            location=GeolocationFactory.create(position=amsterdam)
+        )
+        DeadlineActivityFactory.create(
+            status="open", is_online=False,
+            location=GeolocationFactory.create(position=rotterdam)
+        )
+        DeadlineActivityFactory.create(status="open", is_online=True, location=None)
+
+        self.search({'matching': '1'}, user=user)
+        self.assertFound([close])
+
+    def test_filter_matching_show_online_activities_online_with_distance(self):
+        amsterdam = Point(x=4.8981734, y=52.3790565)
+        user = BlueBottleUserFactory.create(
+            show_online_activities='online',
+            any_search_distance=False,
+            search_distance='10km',
+            place=PlaceFactory.create(position=amsterdam),
+        )
+        DeadlineActivityFactory.create(
+            status="open", is_online=False,
+            location=GeolocationFactory.create(position=amsterdam)
+        )
+        online = DeadlineActivityFactory.create(status="open", is_online=True, location=None)
+
+        self.search({'matching': '1'}, user=user)
+        self.assertFound([online])
+
     def test_filter_category(self):
         settings = InitiativePlatformSettings.objects.create()
         ActivitySearchFilter.objects.create(settings=settings, type="category")

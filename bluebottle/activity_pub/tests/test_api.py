@@ -32,6 +32,34 @@ class APITestMixin:
             )
         )
 
+    def test_get_deleted(self):
+        url = self.model.pub_url
+        self.model.delete()
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 410)
+
+        self.assertEqual(
+            response.json(),
+            {
+                '@context': [
+                    'https://www.w3.org/ns/activitystreams',
+                    'https://w3id.org/security/v1',
+                    'https://goodup.com/json-ld'
+                ],
+                'formerType': 'Person',
+                'id': url,
+                'type': 'Tombstone'
+            }
+        )
+
+    def test_get_moved(self):
+        url = self.model.pub_url
+        self.model.delete(also_known_as='http://example.com')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response.url, 'http://example.com')
+
 
 class OrganizationAPITestCase(APITestMixin, BluebottleTestCase):
     factory = OrganizationFactory

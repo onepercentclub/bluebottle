@@ -1,4 +1,3 @@
-from django import forms
 from django.contrib import admin
 from django.contrib.gis.db.models import PointField
 from django.template.loader import render_to_string
@@ -10,7 +9,7 @@ from django_better_admin_arrayfield.admin.mixins import DynamicArrayMixin
 from parler.admin import TranslatableAdmin
 
 from bluebottle.activities.models import Activity
-from bluebottle.bluebottle_dashboard.admin import AdminMergeMixin
+from bluebottle.bluebottle_dashboard.admin import AdminMergeMixin, AdminMergeForm
 from bluebottle.geo.models import (
     Location, Country, Place,
     Geolocation, GeoFeature)
@@ -69,19 +68,9 @@ class CountryAdmin(TranslatableAdminOrderingMixin, TranslatableAdmin):
         return False
 
 
-class LocationMergeForm(forms.Form):
-    to = forms.ModelChoiceField(
-        label=_("Merge with"),
-        help_text=_("Choose location to merge with"),
-        queryset=Location.objects.all(),
-    )
-
-    title = _("Merge")
-
-    def __init__(self, obj, *args, **kwargs):
-        super(LocationMergeForm, self).__init__(*args, **kwargs)
-
-        self.fields["to"].queryset = self.fields["to"].queryset.exclude(pk=obj.pk)
+class LocationMergeForm(AdminMergeForm):
+    help_text = _("Choose location to merge with")
+    queryset = Location.objects.all()
 
 
 @admin.register(Location)

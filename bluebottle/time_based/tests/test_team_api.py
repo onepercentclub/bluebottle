@@ -75,6 +75,41 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.perform_get(self.user)
         self.assertAttribute('is-full', True)
 
+    def test_capacity_without_limit(self):
+        self.perform_get(self.user)
+        self.assertAttribute('participant-count', 1)
+        self.assertAttribute('effective-participant-limit', None)
+
+    def test_capacity_with_team_limit(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+
+        self.perform_get(self.user)
+        self.assertAttribute('participant-count', 2)
+        self.assertAttribute('effective-participant-limit', 3)
+        self.assertAttribute('is-full', False)
+
+    def test_capacity_with_activity_default(self):
+        self.activity.team_participant_limit = 2
+        self.activity.save()
+        TeamMemberFactory.create(team=self.team)
+
+        self.perform_get(self.user)
+        self.assertAttribute('participant-count', 2)
+        self.assertAttribute('effective-participant-limit', 2)
+        self.assertAttribute('is-full', True)
+
+    def test_capacity_ignores_withdrawn_members(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.withdraw(save=True)
+
+        self.perform_get(self.user)
+        self.assertAttribute('participant-count', 1)
+        self.assertAttribute('is-full', False)
+
     def test_participant_limit_defaults_to_none(self):
         self.perform_get(self.manager)
         self.assertAttribute('participant-limit', None)

@@ -590,6 +590,17 @@ class TeamFullTriggerTestCase(BluebottleTestCase):
         member.states.withdraw(save=True)
         self.assertTeamStatus('scheduled')
 
+    def test_scheduling_full_team_sends_schedule_mail(self):
+        member = TeamMemberFactory.create(team=self.team)
+        mail.outbox = []
+
+        self.schedule()
+
+        self.assertTeamStatus('full')
+        subject = f'Your team has been scheduled for the activity "{self.activity.title}"'
+        recipients = [message.to[0] for message in mail.outbox if message.subject == subject]
+        self.assertEqual(sorted(recipients), sorted([self.team.user.email, member.user.email]))
+
     def test_reopening_scheduled_team_sends_no_schedule_mail(self):
         self.schedule()
         member = TeamMemberFactory.create(team=self.team)

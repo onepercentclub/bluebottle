@@ -1,3 +1,4 @@
+from django.utils.functional import cached_property
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
@@ -177,7 +178,7 @@ class SendFullTeamScheduledNotificationsEffect(BaseNotificationEffect):
     title = _('Tell the members of a full team that it is scheduled')
     conditions = [slot_team_is_full]
 
-    @property
+    @cached_property
     def notifications(self):
         notifications = [
             NotificationEffect(message)(self.instance.team, **self.options)
@@ -204,6 +205,9 @@ class SendFullTeamScheduledNotificationsEffect(BaseNotificationEffect):
     def post_save(self, **kwargs):
         for notification in self.notifications:
             notification.post_save()
+
+    def to_html(self):
+        return str(self)
 
     def __repr__(self):
         return '<Effect: Tell the members of a full team that it is scheduled>'

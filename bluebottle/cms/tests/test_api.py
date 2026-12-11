@@ -99,6 +99,73 @@ class NewsItemTestCase(BluebottleTestCase):
         )
 
 
+class CMSOpenClosedPlatformTestsMixin(object):
+    """
+    CMS endpoints should be readable on open platforms. On closed platforms
+    only logged in users are allowed to read them.
+
+    Subclasses set `self.url` in `setUp`.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.user = BlueBottleUserFactory.create()
+
+    def get(self, user=None):
+        extra = {'HTTP_ACCEPT_LANGUAGE': 'en'}
+        if user:
+            extra['HTTP_AUTHORIZATION'] = "JWT {0}".format(user.get_jwt_token())
+        return self.client.get(self.url, **extra)
+
+    def close_platform(self):
+        settings = MemberPlatformSettings.load()
+        settings.closed = True
+        settings.save()
+
+    def test_open_anonymous(self):
+        self.assertEqual(self.get().status_code, 200)
+
+    def test_open_user(self):
+        self.assertEqual(self.get(self.user).status_code, 200)
+
+    def test_closed_anonymous(self):
+        self.close_platform()
+        self.assertEqual(self.get().status_code, 401)
+
+    def test_closed_user(self):
+        self.close_platform()
+        self.assertEqual(self.get(self.user).status_code, 200)
+
+
+class NewsListOpenClosedPlatformTestCase(CMSOpenClosedPlatformTestsMixin, BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        NewsItemFactory.create(language='en')
+        self.url = reverse('news-list')
+
+
+class NewsDetailOpenClosedPlatformTestCase(CMSOpenClosedPlatformTestsMixin, BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        news_item = NewsItemFactory.create(language='en', slug='some-news')
+        self.url = reverse('news-detail', args=(news_item.slug, ))
+
+
+class PageOpenClosedPlatformTestCase(CMSOpenClosedPlatformTestsMixin, BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        page = PageFactory.create(language='en', slug='about')
+        self.url = reverse('page-detail', args=(page.slug, ))
+
+
+class HomeOpenClosedPlatformTestCase(CMSOpenClosedPlatformTestsMixin, BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        HomePage.objects.all().delete()
+        HomePageFactory(pk=1)
+        self.url = reverse('home-detail')
+
+
 class HomeTestCase(APITestCase):
     """
     Integration tests for the Home API.

@@ -20,19 +20,18 @@ from bluebottle.time_based.serializers import (
 )
 from bluebottle.time_based.views.mixins import CreatePermissionMixin, prefetch_my_interests
 from bluebottle.transitions.views import TransitionList
-from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
     OneOf, ResourcePermission
 )
 from bluebottle.utils.views import (
-    ListCreateAPIView, JsonApiViewMixin,
+    CreateAPIView, JsonApiViewMixin,
 )
 
 
-class TimeBasedActivityListView(JsonApiViewMixin, ListCreateAPIView, CreatePermissionMixin):
+class TimeBasedActivityListView(JsonApiViewMixin, CreateAPIView, CreatePermissionMixin):
     permission_classes = (
         ActivityTypePermission,
-        OneOf(ResourcePermission, ActivityOwnerPermission, IsStaffMember),
+        OneOf(ResourcePermission, ActivityOwnerPermission),
     )
 
     def get_queryset(self, *args, **kwargs):

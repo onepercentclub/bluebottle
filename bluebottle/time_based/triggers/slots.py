@@ -292,8 +292,7 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
 
                 NotificationEffect(
                     UserTeamDetailsChangedNotification,
-                    conditions=[slot_is_not_finished],
-
+                    conditions=[slot_is_not_finished, slot_was_already_scheduled],
                 ),
                 NotificationEffect(
                     CaptainTeamDetailsChangedNotification,

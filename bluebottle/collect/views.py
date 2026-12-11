@@ -13,13 +13,13 @@ from bluebottle.utils.permissions import (
     OneOf, ResourcePermission, ResourceOwnerPermission, TenantConditionalOpenClose
 )
 from bluebottle.utils.views import (
-    ListAPIView, ListCreateAPIView, RetrieveUpdateAPIView,
+    ListAPIView, ListCreateAPIView, CreateAPIView, RetrieveUpdateAPIView,
     JsonApiViewMixin, ExportView, TranslatedApiViewMixin, RetrieveAPIView, NoPagination,
     IcalView
 )
 
 
-class CollectActivityListView(JsonApiViewMixin, ListCreateAPIView):
+class CollectActivityListView(JsonApiViewMixin, CreateAPIView):
     queryset = CollectActivity.objects.all()
     serializer_class = CollectActivitySerializer
 
@@ -57,6 +57,7 @@ class CollectActivityRelatedCollectContributorList(RelatedContributorListView):
 
 class CollectContributorList(JsonApiViewMixin, ListCreateAPIView):
     permission_classes = (
+        TenantConditionalOpenClose,
         OneOf(ResourcePermission, ResourceOwnerPermission, ActivityManagerPermission),
     )
     queryset = CollectContributor.objects.all()

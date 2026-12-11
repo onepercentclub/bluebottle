@@ -485,7 +485,7 @@ class FundingSerializer(BaseActivitySerializer):
     def get_partner_organization(self, obj):
         organization = super().get_partner_organization(obj)
         if organization:
-            return obj.initiative.organization
+            return organization
         elif (
             obj.bank_account
             and obj.bank_account.connect_account

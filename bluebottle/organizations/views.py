@@ -16,8 +16,9 @@ from bluebottle.organizations.serializers import (
     OrganizationPreviewSerializer, OrganizationImageSerializer, OrganizationLogoSerializer
 )
 from bluebottle.updates.permissions import IsStaffMember
+
 from bluebottle.utils.permissions import (
-    IsAuthenticated, IsOwnerOrReadOnly, OneOf, TenantConditionalOpenClose
+    OneOf, IsAuthenticated, IsOwnerOrReadOnly, IsOwner, TenantConditionalOpenClose
 )
 from bluebottle.utils.views import (
     CreateAPIView, ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination, RetrieveUpdateAPIView,
@@ -100,7 +101,7 @@ class OrganizationDetail(JsonApiViewMixin, RetrieveUpdateAPIView):
     serializer_class = OrganizationDetailSerializer
     permission_classes = (
         TenantConditionalOpenClose,
-        OneOf(IsOwnerOrReadOnly, IsStaffMember),
+        IsOwnerOrReadOnly,
     )
 
 

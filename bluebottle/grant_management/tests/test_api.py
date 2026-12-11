@@ -7,6 +7,17 @@ from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import APITestCase
 
 
+class GrantApplicationListApiTestCase(APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.serializer = GrantApplicationSerializer
+        self.url = reverse('grant-application-list')
+
+    def test_get_not_allowed(self):
+        self.perform_get()
+        self.assertStatus(status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
 class GrantApplicationApiTestCase(APITestCase):
     factory = GrantApplicationFactory
 

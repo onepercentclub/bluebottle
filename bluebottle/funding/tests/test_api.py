@@ -67,6 +67,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.segments.tests.factories import SegmentTypeFactory, SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
 
@@ -501,6 +502,61 @@ class FundingDetailTestCase(BluebottleTestCase):
         self.assertEqual(geolocation['attributes']['locality'], 'Barranquilla')
         self.assertIsNotNone(data['data']['attributes']['supporters-export-url'])
 
+    def test_partner_organization_none(self):
+        response = self.client.get(self.funding_url, user=self.user)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.json()['data']['relationships']['partner-organization']['data'])
+
+    def test_partner_organization_from_activity(self):
+        organization = OrganizationFactory.create()
+        self.funding.organization = organization
+        self.funding.save()
+
+        response = self.client.get(self.funding_url, user=self.user)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json()['data']['relationships']['partner-organization']['data'],
+            {'type': 'organizations', 'id': str(organization.pk)}
+        )
+        included = self.included_by_type(response, 'organizations')
+        self.assertEqual(
+            [resource['id'] for resource in included], [str(organization.pk)]
+        )
+
+    def test_partner_organization_from_payout_account(self):
+        organization = OrganizationFactory.create()
+        connect_account = self.funding.bank_account.connect_account
+        type(connect_account).objects.filter(pk=connect_account.pk).update(
+            partner_organization=organization
+        )
+
+        response = self.client.get(self.funding_url, user=self.user)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json()['data']['relationships']['partner-organization']['data'],
+            {'type': 'organizations', 'id': str(organization.pk)}
+        )
+
+    def test_partner_organization_activity_takes_precedence_over_payout_account(self):
+        activity_organization = OrganizationFactory.create()
+        self.funding.organization = activity_organization
+        self.funding.save()
+        connect_account = self.funding.bank_account.connect_account
+        type(connect_account).objects.filter(pk=connect_account.pk).update(
+            partner_organization=OrganizationFactory.create()
+        )
+
+        response = self.client.get(self.funding_url, user=self.user)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json()['data']['relationships']['partner-organization']['data'],
+            {'type': 'organizations', 'id': str(activity_organization.pk)}
+        )
+
     def test_get_owner_export_disabled(self):
         initiative_settings = InitiativePlatformSettings.load()
         initiative_settings.enable_participant_exports = False
@@ -881,6 +937,10 @@ class FundingTestCase(BluebottleTestCase):
                 }
             }
         }
+
+    def test_get_not_allowed(self):
+        response = self.client.get(self.create_url)
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
     def test_create(self):
         response = self.client.post(self.create_url, json.dumps(self.data), user=self.user)

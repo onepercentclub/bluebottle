@@ -349,7 +349,7 @@ class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
         self.team.refresh_from_db()
         self.assertEqual(self.team.status, 'full')
 
-    def test_staff_schedules_full_team_sees_scheduled_mails(self):
+    def schedule_full_team_slot(self):
         self.team.participant_limit = 1
         self.team.save()
         self.team.refresh_from_db()
@@ -365,13 +365,27 @@ class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
         form['duration_0'] = 2
         form['duration_1'] = 0
         form['is_online'] = True
-        confirmation = form.submit()
+        return form.submit()
+
+    def test_staff_schedules_full_team_sees_scheduled_mails(self):
+        confirmation = self.schedule_full_team_slot()
 
         self.assertIn(
             f'Your team has been scheduled for the activity &quot;{self.activity.title}&quot;',
             confirmation.text
         )
         self.assertNotIn('To &quot;&quot;', confirmation.text)
+
+    def test_staff_schedules_full_team_sends_scheduled_mails(self):
+        confirmation = self.schedule_full_team_slot()
+        mail.outbox = []
+
+        confirmation.forms['confirm'].submit('confirm')
+
+        self.assertIn(
+            (self.team.user.email, f'Your team has been scheduled for the activity "{self.activity.title}"'),
+            [(message.to[0], message.subject) for message in mail.outbox]
+        )
 
 
 class DateActivityAdminTestCase(BluebottleAdminTestCase):

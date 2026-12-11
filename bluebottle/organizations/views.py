@@ -1,9 +1,8 @@
 from rest_framework import generics
 from rest_framework import filters
 
-from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
-    IsAuthenticated, IsOwnerOrReadOnly, IsOwner, OneOf, TenantConditionalOpenClose
+    IsAuthenticated, IsOwnerOrReadOnly, IsOwner, TenantConditionalOpenClose
 )
 
 from rest_framework_json_api.pagination import JsonApiPageNumberPagination
@@ -85,7 +84,7 @@ class OrganizationDetail(AutoPrefetchMixin, generics.RetrieveUpdateAPIView):
     serializer_class = OrganizationDetailSerializer
     permission_classes = (
         TenantConditionalOpenClose,
-        OneOf(IsOwnerOrReadOnly, IsStaffMember),
+        IsOwnerOrReadOnly,
     )
     renderer_classes = (BluebottleJSONAPIRenderer, )
     parser_classes = (JSONParser, )

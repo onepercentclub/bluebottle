@@ -8,7 +8,7 @@ from bluebottle.activities.periodic_tasks import UnpublishedActivitiesReminderTa
 from bluebottle.fsm.effects import TransitionEffect, RelatedTransitionEffect
 from bluebottle.fsm.periodic_tasks import ModelPeriodicTask
 from bluebottle.notifications.effects import NotificationEffect
-from bluebottle.time_based.messages import ReminderSlotNotification
+from bluebottle.time_based.messages import ReminderSlotNotification, ReminderTeamSlotNotification
 from bluebottle.time_based.models import (
     DateActivity,
     DeadlineActivity,
@@ -21,7 +21,7 @@ from bluebottle.time_based.models import (
     DateActivitySlot,
     ScheduleSlot,
     TeamScheduleSlot,
-    RegisteredDateActivity
+    RegisteredDateActivity,
 )
 from bluebottle.time_based.states import (
     TimeBasedStateMachine,
@@ -267,6 +267,26 @@ class ScheduleSlotFinishedTask(ModelPeriodicTask):
         return str(_("Start a new slot when the current one is finished"))
 
 
+class TeamSlotReminderTask(ModelPeriodicTask):
+
+    def get_queryset(self):
+        return TeamScheduleSlot.objects.filter(
+            start__lte=timezone.now() + timedelta(days=3),
+            start__gt=timezone.now(),
+            status__in=['scheduled'],
+            activity__status__in=['open', 'full']
+        )
+
+    effects = [
+        NotificationEffect(
+            ReminderTeamSlotNotification,
+        ),
+    ]
+
+    def __str__(self):
+        return str(_("Send a reminder 3 days before the team activity slot."))
+
+
 DateActivity.periodic_tasks = [
     TimeBasedActivityRegistrationDeadlinePassedTask,
     DateActivityFinishedTask,
@@ -302,4 +322,4 @@ RegisteredDateActivity.periodic_tasks = [
 
 PeriodicSlot.periodic_tasks = [PeriodicSlotStartedTask, PeriodicSlotFinishedTask]
 ScheduleSlot.periodic_tasks = [ScheduleSlotStartedTask, ScheduleSlotFinishedTask]
-TeamScheduleSlot.periodic_tasks = [ScheduleSlotStartedTask, ScheduleSlotFinishedTask]
+TeamScheduleSlot.periodic_tasks = [ScheduleSlotStartedTask, ScheduleSlotFinishedTask, TeamSlotReminderTask]

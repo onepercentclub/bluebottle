@@ -26,6 +26,7 @@ from bluebottle.time_based.messages.teams import (
     UserTeamMemberScheduledNotification,
     CaptainTeamMemberWithdrewNotification,
     UserTeamMemberWithdrewNotification,
+    UserTeamMemberTeamWithdrewNotification,
     CaptainTeamMemberRemovedNotification,
     UserTeamMemberRemovedNotification,
 )
@@ -244,7 +245,7 @@ class TeamTriggers(TriggerManager):
                 ),
                 RelatedTransitionEffect(
                     "team_members",
-                    TeamMemberStateMachine.withdraw,
+                    TeamMemberStateMachine.auto_withdraw,
                 ),
                 NotificationEffect(UserTeamWithdrewNotification),
                 NotificationEffect(ManagerTeamWithdrewNotification),
@@ -259,7 +260,7 @@ class TeamTriggers(TriggerManager):
                 ),
                 RelatedTransitionEffect(
                     'team_members',
-                    TeamMemberStateMachine.reapply,
+                    TeamMemberStateMachine.auto_reapply,
                 ),
             ]
         ),
@@ -372,6 +373,28 @@ class TeamMemberTriggers(TriggerManager):
         ),
         TransitionTrigger(
             TeamMemberStateMachine.reapply,
+            effects=[
+                RelatedTransitionEffect(
+                    "participants",
+                    TeamScheduleParticipantStateMachine.reapply,
+                ),
+            ],
+        ),
+        TransitionTrigger(
+            TeamMemberStateMachine.auto_withdraw,
+            effects=[
+                RelatedTransitionEffect(
+                    "participants",
+                    TeamScheduleParticipantStateMachine.withdraw,
+                ),
+                NotificationEffect(
+                    UserTeamMemberTeamWithdrewNotification,
+                    conditions=[is_not_captain],
+                ),
+            ],
+        ),
+        TransitionTrigger(
+            TeamMemberStateMachine.auto_reapply,
             effects=[
                 RelatedTransitionEffect(
                     "participants",

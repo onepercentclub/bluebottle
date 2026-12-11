@@ -147,7 +147,10 @@ class TeamTriggerTestCase(BluebottleTestCase):
 
         self.assertEqual(self.team.registration.status, "accepted")
 
-        self.assertEqual(self.team.team_members.get().status, "withdrawn")
+        self.assertEqual(self.team.team_members.get().status, "auto_withdrawn")
+        self.assertEqual(
+            self.team.team_members.get().participants.get().status, "withdrawn"
+        )
 
         self.assertEqual(
             mail.outbox[-1].subject,
@@ -163,6 +166,56 @@ class TeamTriggerTestCase(BluebottleTestCase):
         self.assertEqual(self.team.registration.status, "accepted")
 
         self.assertEqual(self.team.team_members.get().status, "active")
+        self.assertEqual(
+            self.team.team_members.get().participants.get().status, "accepted"
+        )
+
+    def test_withdraw_notifies_active_members(self):
+        active_member = TeamMemberFactory.create(team=self.team)
+        withdrawn_member = TeamMemberFactory.create(team=self.team)
+        withdrawn_member.states.withdraw(save=True)
+
+        mail.outbox = []
+        self.team.states.withdraw(save=True)
+
+        title = self.team.activity.title
+        member_subject = f'Your team has withdrawn from the activity "{title}"'
+
+        member_mails = [m for m in mail.outbox if m.subject == member_subject]
+        self.assertEqual(
+            [m.to[0] for m in member_mails], [active_member.user.email]
+        )
+        self.assertTrue(
+            self.captain.full_name in member_mails[0].body
+        )
+
+        self.assertFalse(
+            any(withdrawn_member.user.email in m.to for m in mail.outbox)
+        )
+        self.assertFalse(
+            any(
+                m.subject.startswith('You have withdrawn from')
+                for m in mail.outbox
+            )
+        )
+
+    def test_reapply_member_withdrawn_before_team(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.withdraw(save=True)
+
+        self.team.states.withdraw(save=True)
+        member.refresh_from_db()
+        self.assertEqual(member.status, "withdrawn")
+        self.assertEqual(member.participants.get().status, "withdrawn")
+
+        self.team.states.rejoin(save=True)
+        member.refresh_from_db()
+        self.assertEqual(member.status, "withdrawn")
+        self.assertEqual(member.participants.get().status, "withdrawn")
+
+        captain = self.team.team_members.get(user=self.captain)
+        self.assertEqual(captain.status, "active")
+        self.assertEqual(captain.participants.get().status, "accepted")
 
     def test_remove(self):
         mail.outbox = []

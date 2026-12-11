@@ -266,9 +266,12 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
         )
 
     def activity_has_completed(effect):
-        """ Activity has started """
-        if effect.instance.activity.start:
-            return effect.instance.activity.start <= date.today()
+        """ Activity has completed: deadline has passed, or started when there is no deadline """
+        activity = effect.instance.activity
+        if activity.deadline:
+            return activity.deadline < date.today()
+        if activity.start:
+            return activity.start <= date.today()
         return True
 
     def is_not_self(self):

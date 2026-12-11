@@ -15,7 +15,6 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('files', '0018_rename_origin_image_old_origin'),
-        ('geo', '0046_alter_place_mapbox_id'),
         ('initiatives', '0074_merge_20260819_1215'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

@@ -8,6 +8,8 @@ import os
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test.client import MULTIPART_CONTENT
 from django.test import tag
 from django.test.utils import override_settings
 from django.urls import reverse
@@ -21,7 +23,7 @@ from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
 from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.funding.tests.factories import DonorFactory, FundingFactory
 from bluebottle.initiatives.tests.factories import InitiativeFactory
-from bluebottle.members.models import MemberPlatformSettings
+from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.organizations.models import Organization
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
@@ -540,6 +542,242 @@ class ManageOrganizationDetailTestCase(OrganizationsEndpointTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('stats', response.json()['data']['meta'])
+
+
+class OrganizationManageTestCase(OrganizationsEndpointTestCase):
+    def setUp(self):
+        super().setUp()
+        self.manager = OrganizationMemberFactory.create(
+            organization=self.organization_1, role='manager'
+        )
+        self.colleague = OrganizationMemberFactory.create(organization=self.organization_1)
+        self.outsider = BlueBottleUserFactory.create()
+        self.staff = BlueBottleUserFactory.create(is_staff=True)
+
+        self.detail_url = reverse('organization_detail', kwargs={'pk': self.organization_1.pk})
+        self.list_url = reverse('organization_member_list')
+
+    def add(self, email, user=None, organization=None):
+        organization = organization or self.organization_1
+        data = {
+            'data': {
+                'type': 'organization-members',
+                'attributes': {'email': email},
+                'relationships': {
+                    'organization': {
+                        'data': {'type': 'organizations', 'id': organization.pk}
+                    }
+                },
+            }
+        }
+        return self.client.post(self.list_url, json.dumps(data), user=user)
+
+    def remove(self, membership, user=None):
+        return self.client.delete(
+            reverse('organization_member_detail', kwargs={'pk': membership.pk}), user=user
+        )
+
+    def patch(self, user=None):
+        data = {
+            'data': {
+                'type': 'organizations',
+                'id': self.organization_1.pk,
+                'attributes': {'name': 'New name', 'story': '<p>Our story</p>'},
+            }
+        }
+        return self.client.patch(self.detail_url, json.dumps(data), user=user)
+
+    def test_manager_can_update_organization(self):
+        response = self.patch(self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.organization_1.refresh_from_db()
+        self.assertEqual(self.organization_1.name, 'New name')
+
+    def test_manager_has_patch_permission(self):
+        response = self.client.get(self.detail_url, user=self.manager.member)
+        self.assertTrue(response.json()['data']['meta']['permissions']['PATCH'])
+
+    def test_member_can_update_organization(self):
+        response = self.patch(self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.organization_1.refresh_from_db()
+        self.assertEqual(self.organization_1.name, 'New name')
+
+    def test_member_has_patch_permission(self):
+        response = self.client.get(self.detail_url, user=self.colleague.member)
+        self.assertTrue(response.json()['data']['meta']['permissions']['PATCH'])
+
+    def test_outsider_cannot_update_organization(self):
+        response = self.patch(self.outsider)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def upload(self, user=None, path=None, name='logo.png', field='logo'):
+        with open(path or TEST_IMAGE, 'rb') as image:
+            data = {field: SimpleUploadedFile(name, image.read(), content_type='image/png')}
+        return self.client.post(
+            reverse(f'organization_{field}', kwargs={'pk': self.organization_1.pk}),
+            data,
+            content_type=MULTIPART_CONTENT,
+            user=user,
+        )
+
+    def test_manager_can_upload_logo(self):
+        response = self.upload(self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.organization_1.refresh_from_db()
+        self.assertTrue(self.organization_1.logo.name.startswith('organizations/'))
+        self.assertTrue(response.json()['data']['attributes']['logo'])
+
+    def test_member_can_upload_logo(self):
+        response = self.upload(self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+    def test_outsider_cannot_upload_logo(self):
+        response = self.upload(self.outsider)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_anonymous_cannot_upload_logo(self):
+        response = self.upload()
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_upload_logo_that_is_not_an_image(self):
+        response = self.upload(self.manager.member, path=__file__, name='logo.png')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_manager_can_upload_image(self):
+        response = self.upload(self.manager.member, name='image.png', field='image')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.organization_1.refresh_from_db()
+        self.assertTrue(self.organization_1.image.name.startswith('organizations/'))
+        self.assertTrue(response.json()['data']['attributes']['cover-image'])
+
+    def test_anonymous_cannot_upload_image(self):
+        response = self.upload(name='image.png', field='image')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_upload_image_that_is_not_an_image(self):
+        response = self.upload(self.manager.member, path=__file__, name='image.png', field='image')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_add_existing_user(self):
+        response = self.add(self.outsider.email, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        membership = self.organization_1.members.get(member=self.outsider)
+        self.assertEqual(membership.role, 'member')
+        self.assertEqual(
+            response.json()['data']['relationships']['member']['data']['id'],
+            str(self.outsider.pk)
+        )
+
+    def test_add_email_is_case_insensitive(self):
+        response = self.add(self.outsider.email.upper(), self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_add_as_staff(self):
+        response = self.add(self.outsider.email, self.staff)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_add_new_email_on_closed_platform(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        response = self.add('new.person@example.com', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        membership = self.organization_1.members.get(member__email='new.person@example.com')
+        self.assertFalse(membership.member.is_active)
+
+    def test_add_unknown_email_on_open_platform(self):
+        MemberPlatformSettings.objects.update(closed=False, confirm_signup=False)
+        response = self.add('new.person@example.com', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['detail'], 'User with email address not found'
+        )
+
+    def test_add_invalid_email(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        response = self.add('not-an-email', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()['errors'][0]['detail'], 'Not a valid email address')
+
+    def test_add_already_member(self):
+        response = self.add(self.colleague.member.email, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['detail'], 'Already a member of this organisation'
+        )
+
+    def test_add_member_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2)
+        response = self.add(other.member.email, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(self.organization_1.members.filter(member=other.member).exists())
+
+    def test_add_as_member(self):
+        response = self.add(self.outsider.email, self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(self.organization_1.members.filter(member=self.outsider).exists())
+
+    def test_add_new_email_as_member(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        response = self.add('new.person@example.com', self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Member.objects.filter(email='new.person@example.com').exists())
+
+    def test_add_as_outsider(self):
+        response = self.add(self.outsider.email, BlueBottleUserFactory.create())
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_add_as_manager_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2, role='manager')
+        response = self.add(self.outsider.email, other.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_add_anonymous(self):
+        response = self.add(self.outsider.email)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_remove_member(self):
+        response = self.remove(self.colleague, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(self.organization_1.members.filter(pk=self.colleague.pk).exists())
+
+    def test_remove_member_as_staff(self):
+        response = self.remove(self.colleague, self.staff)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_remove_member_as_member(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_1)
+        response = self.remove(other, self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(self.organization_1.members.filter(pk=other.pk).exists())
+
+    def test_remove_manager_as_member(self):
+        response = self.remove(self.manager, self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(self.organization_1.members.filter(pk=self.manager.pk).exists())
+
+    def test_remove_manager_as_manager_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2, role='manager')
+        response = self.remove(self.colleague, other.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_remove_member_as_outsider(self):
+        response = self.remove(self.colleague, self.outsider)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(self.organization_1.members.filter(pk=self.colleague.pk).exists())
+
+    def test_remove_member_anonymous(self):
+        response = self.remove(self.colleague)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_remove_last_manager(self):
+        response = self.remove(self.manager, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(self.organization_1.members.filter(pk=self.manager.pk).exists())
+
+    def test_remove_manager_when_another_manager_remains(self):
+        OrganizationMemberFactory.create(organization=self.organization_1, role='manager')
+        response = self.remove(self.manager, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
 
 
 TEST_IMAGE = os.path.join(

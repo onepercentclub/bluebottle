@@ -265,6 +265,11 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
             effect.instance.activity.accepted_participants, effect.instance
         )
 
+    def activity_has_started(effect):
+        """ Activity has started """
+        if effect.instance.activity.start:
+            return effect.instance.activity.start <= date.today()
+
     def activity_has_completed(effect):
         """ Activity has completed: deadline has passed, or started when there is no deadline """
         activity = effect.instance.activity
@@ -338,7 +343,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
-                        activity_has_completed
+                        activity_has_started
                     ]
                 ),
                 RelatedTransitionEffect(
@@ -364,7 +369,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
-                        activity_has_completed
+                        activity_has_started
                     ]
                 ),
                 RelatedTransitionEffect(
@@ -419,7 +424,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
-                        registration_is_accepted, activity_has_completed
+                        registration_is_accepted, activity_has_started
                     ],
                 ),
                 RelatedTransitionEffect(
@@ -444,7 +449,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
                         registration_is_accepted,
-                        activity_has_completed
+                        activity_has_started
                     ]
                 ),
                 RelatedTransitionEffect(
@@ -464,7 +469,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
                         registration_is_accepted,
-                        activity_has_completed
+                        activity_has_started
                     ],
                 ),
                 RelatedTransitionEffect(

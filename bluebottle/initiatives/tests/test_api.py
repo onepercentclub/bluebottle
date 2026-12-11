@@ -540,6 +540,21 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(data['attributes']['title'], self.initiative.title)
 
+    def test_get_migrated_to_organization(self):
+        self.initiative.migrated_to_organization = True
+        self.initiative.save()
+
+        response = self.client.get(self.url, user=self.owner)
+        data = json.loads(response.content)
+        self.assertTrue(data['data']['attributes']['migrated-to-organization'])
+
+    def test_patch_migrated_to_organization_is_read_only(self):
+        self.data['data']['attributes']['migrated_to_organization'] = True
+        self.client.patch(self.url, json.dumps(self.data), user=self.owner)
+
+        self.initiative.refresh_from_db()
+        self.assertFalse(self.initiative.migrated_to_organization)
+
     def test_get_no_image(self):
         self.initiative.image = None
         self.initiative.save()
@@ -1074,6 +1089,53 @@ class InitiativeListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         InitiativeFactory.create_batch(2, status='approved')
 
         self.search({'organization': 999999})
+        self.assertFound([])
+
+    def test_filter_managing_as_organization_member(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+        member = OrganizationMemberFactory.create(organization=organization).member
+
+        drafts = InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=other_organization
+        )
+
+        self.search(
+            {'managing': '1', 'organization': organization.pk, 'status': 'draft'},
+            user=member
+        )
+        self.assertFound(drafts)
+
+    def test_filter_managing_as_non_member(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search(
+            {'managing': '1', 'organization': organization.pk, 'status': 'draft'},
+            user=BlueBottleUserFactory.create()
+        )
+        self.assertFound([])
+
+    def test_filter_managing_anonymous(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'})
+        self.assertFound([])
+
+    def test_draft_initiatives_are_not_public(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search({'organization': organization.pk, 'status': 'draft'})
         self.assertFound([])
 
     def test_filter_theme(self):

@@ -425,12 +425,14 @@ class InitiativeSerializer(NoCommitMixin, ModelSerializer):
         fields = (
             'id', 'title', 'pitch', 'categories',
             'owner', 'reviewer', 'promoter', 'activity_managers',
-            'slug', 'has_organization', 'organization',
+            'slug', 'has_organization', 'migrated_to_organization', 'organization',
             'organization_contact', 'story', 'video_url', 'image',
             'theme', 'place', 'activities', 'segments',
             'errors', 'required', 'stats', 'is_open', 'status', 'is_global',
             'translations', 'admin_url'
         )
+
+        read_only_fields = ('migrated_to_organization',)
 
         meta_fields = (
             'permissions', 'transitions', 'status', 'created', 'required',

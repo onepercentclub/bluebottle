@@ -1673,6 +1673,9 @@ class Team(TriggerMixin, models.Model):
 
     @property
     def participant_count(self):
+        annotated = getattr(self, 'annotated_participant_count', None)
+        if annotated is not None:
+            return annotated
         return self.team_members.filter(status='active').count()
 
     @property

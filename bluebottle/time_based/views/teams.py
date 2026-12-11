@@ -1,4 +1,5 @@
-from django.db.models import Sum, Q
+from django.db.models import Count, OuterRef, Q, Subquery, Sum
+from django.db.models.functions import Coalesce
 
 from bluebottle.activities.models import Activity
 from bluebottle.activities.permissions import (
@@ -31,6 +32,15 @@ from bluebottle.utils.views import (
 )
 
 
+def with_participant_count(queryset):
+    active_members = TeamMember.objects.filter(
+        team=OuterRef('pk'), status='active'
+    ).order_by().values('team').annotate(count=Count('pk')).values('count')
+    return queryset.annotate(
+        annotated_participant_count=Coalesce(Subquery(active_members), 0)
+    )
+
+
 class TeamList(JsonApiViewMixin, CreateAPIView, CreatePermissionMixin):
 
     def get_queryset(self):
@@ -50,7 +60,7 @@ class TeamList(JsonApiViewMixin, CreateAPIView, CreatePermissionMixin):
                 queryset = queryset.filter(user=self.request.user)
             else:
                 queryset = queryset.none()
-        return queryset.order_by('-created', 'pk')
+        return with_participant_count(queryset).order_by('-created', 'pk')
 
     permission_classes = (OneOf(ResourcePermission, ResourceOwnerPermission),)
     queryset = Team.objects.prefetch_related("activity", "owner", "registration")
@@ -92,7 +102,9 @@ class RelatedTeamList(JsonApiViewMixin, ListAPIView, FilterRelatedUserMixin):
         if sort == "-start":
             queryset = queryset.order_by("-slots__start")
 
-        return queryset.filter(activity_id=self.kwargs["activity_id"])
+        return with_participant_count(
+            queryset.filter(activity_id=self.kwargs["activity_id"])
+        )
 
     queryset = Team.objects.prefetch_related("activity", "registration")
     serializer_class = TeamSerializer
@@ -143,6 +155,9 @@ class TeamDetail(JsonApiViewMixin, RetrieveUpdateAPIView):
     )
     queryset = Team.objects.prefetch_related("activity", "user")
     serializer_class = TeamSerializer
+
+    def get_queryset(self):
+        return with_participant_count(super().get_queryset())
 
 
 class TeamTransitionList(TransitionList):

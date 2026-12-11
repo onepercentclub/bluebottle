@@ -66,12 +66,17 @@ class StateMachineAdminMixin(object):
                 for form in formset:
                     if isinstance(form.instance, TriggerMixin):
                         if form.is_valid():
+                            if not form.instance.pk and (
+                                not form.has_changed() or form.cleaned_data.get('DELETE')
+                            ):
+                                # Empty extra inline form, or one that will not be saved
+                                continue
+
                             form.save(commit=False)
-                            if form.instance and form.instance.pk:
-                                effects += form.instance.execute_triggers(
-                                    user=request.user,
-                                    send_messages=send_messages
-                                )
+                            effects += form.instance.execute_triggers(
+                                user=request.user,
+                                send_messages=send_messages
+                            )
             rendered_effects = get_effects(effects)
             if rendered_effects:
 

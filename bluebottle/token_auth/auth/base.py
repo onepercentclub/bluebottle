@@ -152,4 +152,9 @@ class BaseTokenAuthentication():
         user, created = self.get_or_create_user(data)
         self.finalize(user, data)
 
+        # Users that log in with SSO should not be able to log in with a password
+        if user.has_usable_password():
+            user.set_unusable_password()
+            user.save(update_fields=['password'])
+
         return user, created

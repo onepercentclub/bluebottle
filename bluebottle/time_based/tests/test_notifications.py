@@ -20,6 +20,11 @@ from bluebottle.time_based.messages import (
     SpotOpenedNotification,
     InterestRegisteredNotification,
 )
+from bluebottle.time_based.messages.messages import (
+    TeamAddedNotification, ManagerTeamAddedOwnerNotification,
+    ReminderTeamSlotNotification,
+)
+from bluebottle.time_based.messages.thank_you import TeamThankYouNotification
 from bluebottle.time_based.messages.activity_manager import PastActivityRegisteredNotification
 from bluebottle.time_based.messages.messages import TeamParticipantRemovedNotification
 from bluebottle.time_based.messages.participants import RegisteredActivityParticipantAddedNotification
@@ -28,7 +33,6 @@ from bluebottle.time_based.messages.registrations import (
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification,
     ManagerTeamRegistrationCreatedNotification, ManagerTeamRegistrationCreatedReviewNotification,
     TeamAppliedNotification, TeamJoinedNotification, UserTeamRegistrationAcceptedNotification,
-    TeamScheduleUserAppliedNotification, TeamScheduleUserJoinedNotification
 )
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
 from bluebottle.time_based.messages.teams import (
@@ -792,21 +796,19 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         )
         self.assertActionTitle('View team')
 
-    def test_team_schedule_user_applied(self):
-        self.message_class = TeamScheduleUserAppliedNotification
+    def test_team_added(self):
+        self.message_class = TeamAddedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('Your team\'s application for "Save the world!" is being reviewed')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
         self.assertActionTitle('View team')
 
-    def test_team_schedule_user_joined(self):
-        self.message_class = TeamScheduleUserJoinedNotification
+    def test_manager_team_added(self):
+        self.message_class = ManagerTeamAddedOwnerNotification
         self.create()
-        self.assertRecipients([self.captain])
-        self.assertSubject('You have joined the activity "Save the world!"')
+        self.assertRecipients([self.activity.owner])
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
@@ -895,6 +897,13 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         self.create()
         self.assertRecipients([self.captain])
         self.assertSubject('Your team has been scheduled for the activity "Save the world!"')
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('View team')
+
+    def test_team_thank_you(self):
+        self.message_class = TeamThankYouNotification
+        self.create()
+        self.assertRecipients([self.captain])
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
 
@@ -996,6 +1005,12 @@ class TeamSlotMessagesNotificationTestCase(TeamNotificationTestCase):
         self.assertSubject(
             'The date or location for your team has been changed for the activity "Save the world!"'
         )
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('View team')
+
+    def test_reminder_team_slot(self):
+        self.message_class = ReminderTeamSlotNotification
+        self.create()
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
 

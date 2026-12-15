@@ -2,7 +2,7 @@ from django.utils.translation import pgettext_lazy as pgettext
 
 from bluebottle.activities.messages.base import ThankYouMessageMixin
 from bluebottle.notifications.messages import TransitionMessage
-from bluebottle.time_based.messages.messages import get_slot_info
+from bluebottle.time_based.messages.messages import TeamActionLinkMixin, get_slot_info
 
 
 class ThankYouNotification(ThankYouMessageMixin, TransitionMessage):
@@ -40,7 +40,7 @@ class ScheduleParticipantThankYouNotification(ThankYouNotification):
         return [self.obj.user]
 
 
-class TeamThankYouNotification(ThankYouNotification):
+class TeamThankYouNotification(TeamActionLinkMixin, ThankYouNotification):
     """
     Sent to the team captain only. Team members don't get a thank you email.
     """

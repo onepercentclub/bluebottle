@@ -652,6 +652,24 @@ class DateActivitySlotTriggerTestCase(BluebottleTestCase):
             as_user=as_user,
         )
 
+    def test_add_participant_to_finished_slot(self):
+        self.slot.start = now() - timedelta(days=1)
+        self.slot.save()
+        self.assertStatus(self.slot, 'finished')
+        DateActivitySlotFactory.create(
+            activity=self.activity, start=now() + timedelta(days=3), capacity=1
+        )
+        self.activity.registration_deadline = date.today() - timedelta(days=1)
+        self.activity.save()
+        self.assertStatus(self.activity, 'registration_closed')
+        admin = BlueBottleUserFactory.create(is_staff=True)
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+
+        participant = self.add_participant(registration.user, admin)
+
+        self.assertStatus(participant, 'succeeded')
+        self.assertStatus(participant.contributions.get(), 'succeeded')
+
     def test_add_participant_accepts_withdrawn_registration(self):
         self.activity.review = True
         self.activity.save()

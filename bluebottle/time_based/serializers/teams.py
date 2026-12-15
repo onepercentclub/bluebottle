@@ -1,4 +1,5 @@
 from django.core.validators import validate_email
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from rest_framework import serializers
@@ -233,16 +234,20 @@ class TeamMemberSerializer(ModelSerializer):
             if request_user and request_user.is_authenticated:
                 validated_data["user"] = request_user
 
-        if validated_data['team'].status == 'full':
-            raise ValidationError(_('This team is full'), code="full")
-
-        if 'user' in validated_data and self.Meta.model.objects.filter(
-            user=validated_data['user'], team=validated_data['team']
-        ).exists():
-            raise ValidationError('Already participating')
-
         validated_data['send_messages'] = send_messages
-        return super().create(validated_data)
+
+        with transaction.atomic():
+            team = Team.objects.select_for_update().get(pk=validated_data['team'].pk)
+            if team.status == 'full' or team.is_full:
+                raise ValidationError(_('This team is full'), code="full")
+
+            if 'user' in validated_data and self.Meta.model.objects.filter(
+                user=validated_data['user'], team=team
+            ).exists():
+                raise ValidationError('Already participating')
+
+            validated_data['team'] = team
+            return super().create(validated_data)
 
 
 class TeamTransitionSerializer(TransitionSerializer):

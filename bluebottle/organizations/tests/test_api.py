@@ -29,7 +29,9 @@ from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
     OrganizationContactFactory, OrganizationFactory, OrganizationMemberFactory
 )
+from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient, get_first_included_by_type
+from bluebottle.time_based.models import Registration, TimeContribution
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateActivitySlotFactory,
@@ -37,6 +39,8 @@ from bluebottle.time_based.tests.factories import (
     DateRegistrationFactory,
     DeadlineActivityFactory,
     DeadlineParticipantFactory,
+    DeadlineRegistrationFactory,
+    TimeContributionFactory,
 )
 
 
@@ -1290,3 +1294,153 @@ class OrganizationImageTestCase(OrganizationsEndpointTestCase):
         for name, size in (('organization-image', '600x337'), ('organization-logo', '600x337')):
             response = self.client.get(reverse(name, args=(self.organization_1.pk, size)))
             self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class OrganizationDashboardTestCase(OrganizationsEndpointTestCase):
+    """
+    Endpoint: /api/organizations/{pk}/dashboard
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('organization_dashboard', kwargs={'pk': self.organization_1.pk})
+        self.member = BlueBottleUserFactory.create()
+        OrganizationMemberFactory.create(
+            organization=self.organization_1, member=self.member, role='member'
+        )
+
+    def test_anonymous(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_non_member(self):
+        response = self.client.get(self.url, user=self.user_2)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_member_of_other_organization(self):
+        response = self.client.get(
+            reverse('organization_dashboard', kwargs={'pk': self.organization_2.pk}),
+            user=self.member
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_staff(self):
+        staff = BlueBottleUserFactory.create(is_staff=True)
+        response = self.client.get(self.url, user=staff)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_empty(self):
+        response = self.client.get(self.url, user=self.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(
+            data['status_counts'],
+            {'draft': 0, 'open': 0, 'full': 0, 'succeeded': 0, 'other': 0}
+        )
+        self.assertEqual(data['pending_registrations'], 0)
+        self.assertEqual(len(data['hours_by_month']), 12)
+        self.assertTrue(all(item['hours'] == 0 for item in data['hours_by_month']))
+        self.assertEqual(data['themes'], [])
+        self.assertEqual(data['partners'], [])
+
+    def test_status_counts(self):
+        for activity_status, count in (
+            ('draft', 2), ('needs_work', 1), ('open', 3), ('running', 1),
+            ('full', 1), ('succeeded', 2), ('partially_funded', 1), ('failed', 1),
+        ):
+            for _i in range(count):
+                DeedFactory.create(organization=self.organization_1, status=activity_status)
+        DeedFactory.create(organization=self.organization_2, status='open')
+
+        response = self.client.get(self.url, user=self.member)
+
+        self.assertEqual(
+            response.json()['status_counts'],
+            {'draft': 3, 'open': 4, 'full': 1, 'succeeded': 3, 'other': 1}
+        )
+
+    def test_pending_registrations(self):
+        activity = DeadlineActivityFactory.create(organization=self.organization_1, status='open')
+        other_activity = DeadlineActivityFactory.create(
+            organization=self.organization_2, status='open'
+        )
+        for target, registration_status in (
+            (activity, 'new'), (activity, 'new'), (activity, 'accepted'), (other_activity, 'new')
+        ):
+            registration = DeadlineRegistrationFactory.create(activity=target)
+            Registration.objects.filter(pk=registration.pk).update(status=registration_status)
+
+        response = self.client.get(self.url, user=self.member)
+
+        self.assertEqual(response.json()['pending_registrations'], 2)
+
+    def test_hours_by_month(self):
+        activity = DeadlineActivityFactory.create(organization=self.organization_1, status='open')
+        other_activity = DeadlineActivityFactory.create(
+            organization=self.organization_2, status='open'
+        )
+        participant = DeadlineParticipantFactory.create(activity=activity)
+        other_participant = DeadlineParticipantFactory.create(activity=other_activity)
+        TimeContribution.objects.all().delete()
+        current = now()
+        last_year = current - timedelta(days=400)
+        for contributor, contribution_status, value, start in (
+            (participant, 'succeeded', 3, current),
+            (participant, 'succeeded', 2, current),
+            (participant, 'failed', 5, current),
+            (participant, 'succeeded', 7, last_year),
+            (other_participant, 'succeeded', 11, current),
+        ):
+            contribution = TimeContributionFactory.create(
+                contributor=contributor, value=timedelta(hours=value), start=start
+            )
+            TimeContribution.objects.filter(pk=contribution.pk).update(status=contribution_status)
+
+        response = self.client.get(self.url, user=self.member)
+
+        hours = response.json()['hours_by_month']
+        self.assertEqual(len(hours), 12)
+        self.assertEqual(hours[-1], {'month': current.strftime('%Y-%m'), 'hours': 5.0})
+        self.assertEqual(sum(item['hours'] for item in hours), 5.0)
+        self.assertEqual(hours, sorted(hours, key=lambda item: item['month']))
+
+    def test_themes(self):
+        theme = ThemeFactory.create(name='Education')
+        other_theme = ThemeFactory.create(name='Health')
+        DeedFactory.create(organization=self.organization_1, theme=theme)
+        DeedFactory.create(organization=self.organization_1, theme=theme)
+        DeedFactory.create(organization=self.organization_1, theme=other_theme)
+        DeedFactory.create(organization=self.organization_2, theme=other_theme)
+
+        response = self.client.get(self.url, user=self.member)
+
+        self.assertEqual(
+            response.json()['themes'],
+            [{'name': 'Education', 'count': 2}, {'name': 'Health', 'count': 1}]
+        )
+
+    def test_partners(self):
+        host = self.organization_3
+        host.logo = ImageFactory.create(file__from_path=TEST_IMAGE)
+        host.save()
+        DeedFactory.create(organization=self.organization_1, host_organization=host)
+        DeedFactory.create(organization=self.organization_1, host_organization=host)
+        DeedFactory.create(organization=self.organization_4, host_organization=self.organization_1)
+        DeedFactory.create(organization=self.organization_1)
+
+        response = self.client.get(self.url, user=self.member)
+
+        partners = response.json()['partners']
+        self.assertEqual(len(partners), 2)
+        host_data, hosted_data = partners
+        self.assertEqual(host_data['id'], host.pk)
+        self.assertEqual(host_data['name'], host.name)
+        self.assertEqual(host_data['shared_activities'], 2)
+        self.assertEqual(host_data['hosted_activities'], 0)
+        self.assertTrue(
+            host_data['logo'].startswith(reverse('organization-logo', args=(host.pk, '600x337')))
+        )
+        self.assertEqual(hosted_data['id'], self.organization_4.pk)
+        self.assertEqual(hosted_data['shared_activities'], 0)
+        self.assertEqual(hosted_data['hosted_activities'], 1)
+        self.assertIsNone(hosted_data['logo'])

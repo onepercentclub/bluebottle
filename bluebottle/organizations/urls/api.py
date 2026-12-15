@@ -2,7 +2,7 @@ from django.urls import path, re_path
 
 from bluebottle.organizations.views import (
     OrganizationList, OrganizationPreviewList, OrganizationDetail,
-    OrganizationContactList, OrganizationContactDetail,
+    OrganizationContactList, OrganizationContactDetail, OrganizationDashboard,
     OrganizationImage, OrganizationLogo, OrganizationMemberList, OrganizationMemberDetail
 )
 
@@ -37,6 +37,11 @@ urlpatterns = [
         '/<int:pk>',
         OrganizationDetail.as_view(),
         name='organization_detail'
+    ),
+    path(
+        '/<int:pk>/dashboard',
+        OrganizationDashboard.as_view(),
+        name='organization_dashboard'
     ),
     re_path(
         r'^/(?P<pk>\d+)/image/(?P<size>\d+(x\d+)?)$',

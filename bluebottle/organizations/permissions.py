@@ -22,6 +22,13 @@ class IsOrganizationMember(BasePermission):
         return members.exists()
 
 
+class IsOrganizationMemberOrStaff(IsOrganizationMember):
+    def has_object_action_permission(self, action, user, obj):
+        if user.is_authenticated and (user.is_staff or user.is_superuser):
+            return True
+        return super().has_object_action_permission(action, user, obj)
+
+
 class IsOrganizationManager(IsOrganizationMember):
     """The user is a manager of the organization (or of the membership's organization)."""
 

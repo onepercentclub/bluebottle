@@ -556,6 +556,31 @@ class TeamMemberListAPIViewTestCase(FullTeamErrorMixin, APITestCase):
         self.assertFullError()
         self.assertFalse(self.team.team_members.filter(user=self.existing_member).exists())
 
+    def test_captain_adds_more_team_members_than_fit(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        members = BlueBottleUserFactory.create_batch(3)
+
+        statuses = []
+        for member in members:
+            self.perform_create(user=self.captain, data=self.add_by_email_data(member.email))
+            statuses.append(self.response.status_code)
+
+        self.assertEqual(statuses, [201, 201, 400])
+        self.assertFullError()
+        self.assertEqual(
+            set(self.team.team_members.exclude(user=self.captain).values_list('user', flat=True)),
+            {members[0].pk, members[1].pk}
+        )
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+
+    def test_captain_adds_team_member_to_team_without_limit(self):
+        self.perform_create(user=self.captain, data=self.add_by_email_data(self.existing_member.email))
+        self.assertStatus(201)
+        self.team.refresh_from_db()
+        self.assertNotEqual(self.team.status, 'full')
+
     def test_captain_adds_team_member_locks_the_team(self):
         self.team.participant_limit = 3
         self.team.save()

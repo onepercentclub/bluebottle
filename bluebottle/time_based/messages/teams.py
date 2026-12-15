@@ -6,10 +6,9 @@ from bluebottle.notifications.messages import TransitionMessage
 from bluebottle.time_based.messages import get_slot_info
 
 
-class ManagerTeamNotification(TransitionMessage):
+class TeamNotification(TransitionMessage):
     context = {
         "title": "activity.title",
-        "name": "user.full_name",
     }
 
     @property
@@ -17,6 +16,16 @@ class ManagerTeamNotification(TransitionMessage):
         return self.obj.activity.get_absolute_url() + f"?teamId={self.obj.pk}"
 
     action_title = pgettext("platform-email", "Open your team")
+
+    class Meta:
+        abstract = True
+
+
+class ManagerTeamNotification(TeamNotification):
+    context = {
+        "title": "activity.title",
+        "name": "user.full_name",
+    }
 
     def get_recipients(self):
         """manager"""
@@ -44,7 +53,7 @@ class ManagerTeamWithdrewNotification(ManagerTeamNotification):
     template = "messages/teams/manager_team_withdrew"
 
 
-class CaptainTeamNotification(ManagerTeamNotification):
+class CaptainTeamNotification(TeamNotification):
     def get_recipients(self):
         """team captain"""
         return [self.obj.user]

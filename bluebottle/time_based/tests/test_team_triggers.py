@@ -851,6 +851,47 @@ class TeamFullNotificationTriggerTestCase(BluebottleTestCase):
 
         self.assertFullSent()
 
+    def test_join_fills_scheduled_team(self):
+        self.schedule()
+        mail.outbox = []
+
+        TeamMemberFactory.create(team=self.team)
+
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+        self.assertFullSent()
+
+    def test_accept_full_team(self):
+        activity = ScheduleActivityFactory.create(
+            team_activity='teams', initiative=self.activity.initiative, review=True
+        )
+        activity.states.publish(save=True)
+        self.team = TeamFactory.create(activity=activity, participant_limit=1)
+        self.full_subject = f'Your team for the activity "{activity.title}" is full'
+        mail.outbox = []
+
+        self.team.states.accept(save=True)
+
+        self.assertFullSent()
+
+    def test_rejoin_full_team(self):
+        self.fill()
+        self.team.states.withdraw(save=True)
+        mail.outbox = []
+
+        self.team.states.rejoin(save=True)
+
+        self.assertFullSent()
+
+    def test_readd_full_team(self):
+        self.fill()
+        self.team.states.remove(save=True)
+        mail.outbox = []
+
+        self.team.states.readd(save=True)
+
+        self.assertFullSent()
+
 
 class TeamNotificationTriggerTestCase(TriggerTestCase):
     def setUp(self):

@@ -207,39 +207,39 @@ class TeamMemberSerializer(ModelSerializer):
         request = self.context.get("request")
         request_user = request.user if request else None
 
-        if email:
-            validated_data['user'] = Member.objects.filter(email__iexact=email).first()
-            if not validated_data['user']:
-                try:
-                    validate_email(email)
-                except Exception:
-                    raise ValidationError(_('Not a valid email address'), code="invalid")
-
-                member_settings = MemberPlatformSettings.load()
-                scim_settings = SCIMPlatformSettings.load()
-
-                if (
-                    (member_settings.closed or member_settings.confirm_signup) and
-                    not scim_settings.enabled
-                ):
-                    try:
-                        validated_data['user'] = Member.create_by_email(email.strip())
-                    except Exception:
-                        raise ValidationError(_('Not a valid email address'), code="invalid")
-                else:
-                    raise ValidationError(_('User with email address not found'), code="not_found")
-        else:
-            if invite_code:
-                validated_data["invite_code"] = invite_code
-            if request_user and request_user.is_authenticated:
-                validated_data["user"] = request_user
-
         validated_data['send_messages'] = send_messages
 
         with transaction.atomic():
             team = Team.objects.select_for_update().get(pk=validated_data['team'].pk)
             if team.status == 'full' or team.is_full:
                 raise ValidationError(_('This team is full'), code="full")
+
+            if email:
+                validated_data['user'] = Member.objects.filter(email__iexact=email).first()
+                if not validated_data['user']:
+                    try:
+                        validate_email(email)
+                    except Exception:
+                        raise ValidationError(_('Not a valid email address'), code="invalid")
+
+                    member_settings = MemberPlatformSettings.load()
+                    scim_settings = SCIMPlatformSettings.load()
+
+                    if (
+                        (member_settings.closed or member_settings.confirm_signup) and
+                        not scim_settings.enabled
+                    ):
+                        try:
+                            validated_data['user'] = Member.create_by_email(email.strip())
+                        except Exception:
+                            raise ValidationError(_('Not a valid email address'), code="invalid")
+                    else:
+                        raise ValidationError(_('User with email address not found'), code="not_found")
+            else:
+                if invite_code:
+                    validated_data["invite_code"] = invite_code
+                if request_user and request_user.is_authenticated:
+                    validated_data["user"] = request_user
 
             if 'user' in validated_data and self.Meta.model.objects.filter(
                 user=validated_data['user'], team=team

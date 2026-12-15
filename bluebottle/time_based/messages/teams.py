@@ -23,7 +23,7 @@ class TeamNotification(TransitionMessage):
 
 class ManagerTeamNotification(TeamNotification):
     context = {
-        "title": "activity.title",
+        **TeamNotification.context,
         "name": "user.full_name",
     }
 

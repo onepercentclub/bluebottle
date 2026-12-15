@@ -1,6 +1,8 @@
 import json
 
 from django.core import mail
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from bluebottle.initiatives.tests.factories import InitiativeFactory
@@ -524,6 +526,50 @@ class TeamMemberListAPIViewTestCase(FullTeamErrorMixin, APITestCase):
         self.perform_create(user=self.captain, data=data)
         self.assertStatus(400)
         self.assertFullError()
+
+    def add_by_email_data(self, email):
+        return {
+            'data': {
+                'type': 'contributors/time-based/team-members',
+                'attributes': {
+                    'email': email
+                },
+                'relationships': {
+                    'team': {
+                        'data': {
+                            'id': str(self.team.pk),
+                            'type': 'contributors/time-based/teams'
+                        }
+                    }
+                }
+            }
+        }
+
+    def test_captain_adds_team_member_to_team_full_before_its_status_changed(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+        Team.objects.filter(pk=self.team.pk).update(status='accepted')
+
+        self.perform_create(user=self.captain, data=self.add_by_email_data(self.existing_member.email))
+        self.assertStatus(400)
+        self.assertFullError()
+        self.assertFalse(self.team.team_members.filter(user=self.existing_member).exists())
+
+    def test_captain_adds_team_member_locks_the_team(self):
+        self.team.participant_limit = 3
+        self.team.save()
+
+        with CaptureQueriesContext(connection) as queries:
+            self.perform_create(user=self.captain, data=self.add_by_email_data(self.existing_member.email))
+
+        self.assertStatus(201)
+        self.assertTrue(
+            any(
+                'FOR UPDATE' in query['sql'] and Team._meta.db_table in query['sql']
+                for query in queries.captured_queries
+            )
+        )
 
     def test_add_team_member_by_existing_email(self):
         data = {

@@ -6,6 +6,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from bluebottle.initiatives.tests.factories import InitiativeFactory
+from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.notifications.models import ActivityMessageTemplate, Message
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import APITestCase
@@ -580,6 +581,27 @@ class TeamMemberListAPIViewTestCase(FullTeamErrorMixin, APITestCase):
         self.assertStatus(201)
         self.team.refresh_from_db()
         self.assertNotEqual(self.team.status, 'full')
+
+    def test_captain_adds_unknown_email_to_full_team_on_closed_platform(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.perform_create(user=self.captain, data=self.add_by_email_data('new.member@example.com'))
+
+        self.assertStatus(400)
+        self.assertFullError()
+        self.assertFalse(Member.objects.filter(email='new.member@example.com').exists())
+
+    def test_captain_adds_unknown_email_to_team_with_room_on_closed_platform(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.perform_create(user=self.captain, data=self.add_by_email_data('new.member@example.com'))
+
+        self.assertStatus(201)
+        self.assertEqual(self.model.user.email, 'new.member@example.com')
 
     def test_captain_adds_team_member_locks_the_team(self):
         self.team.participant_limit = 3

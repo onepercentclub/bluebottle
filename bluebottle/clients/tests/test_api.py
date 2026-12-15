@@ -302,7 +302,6 @@ class TestPlatformSettingsApi(BluebottleTestCase):
             'login_methods': ['password'],
             'session_only': False,
             'consent_link': 'example.com',
-            'email_domains': [],
             'confirm_signup': False,
             'request_access_email': None,
             'request_access_instructions': None,

@@ -44,6 +44,33 @@ class ManagerTeamWithdrewNotification(ManagerTeamNotification):
     template = "messages/teams/manager_team_withdrew"
 
 
+class CaptainTeamNotification(ManagerTeamNotification):
+    def get_recipients(self):
+        """team captain"""
+        return [self.obj.user]
+
+    class Meta:
+        abstract = True
+
+
+class CaptainTeamFullNotification(CaptainTeamNotification):
+    """
+    The team reached its participant limit
+    """
+
+    subject = pgettext("platform-email", 'Your team for the activity "{title}" is full')
+    template = "messages/teams/captain_team_full"
+
+
+class CaptainTeamReopenedNotification(CaptainTeamNotification):
+    """
+    A place opened up in the team
+    """
+
+    subject = pgettext("platform-email", 'Your team for the activity "{title}" is open again')
+    template = "messages/teams/captain_team_reopened"
+
+
 class UserTeamNotification(BaseParticipantNotification):
     context = {
         "title": "activity.title",

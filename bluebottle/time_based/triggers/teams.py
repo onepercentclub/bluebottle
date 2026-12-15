@@ -17,6 +17,8 @@ from bluebottle.time_based.effects.teams import (
 )
 from bluebottle.time_based.messages.registrations import TeamJoinedNotification
 from bluebottle.time_based.messages.teams import (
+    CaptainTeamFullNotification,
+    CaptainTeamReopenedNotification,
     CaptainTeamMemberJoinedNotification,
     ManagerTeamRemovedNotification,
     UserTeamMemberJoinedNotification,
@@ -181,6 +183,24 @@ class TeamTriggers(TriggerManager):
                 TransitionEffect(
                     TeamStateMachine.unlock_scheduled, conditions=[team_is_not_full, has_scheduled_slot]
                 ),
+            ],
+        ),
+        TransitionTrigger(
+            TeamStateMachine.lock,
+            effects=[
+                NotificationEffect(CaptainTeamFullNotification),
+            ],
+        ),
+        TransitionTrigger(
+            TeamStateMachine.unlock,
+            effects=[
+                NotificationEffect(CaptainTeamReopenedNotification),
+            ],
+        ),
+        TransitionTrigger(
+            TeamStateMachine.unlock_scheduled,
+            effects=[
+                NotificationEffect(CaptainTeamReopenedNotification),
             ],
         ),
         TransitionTrigger(

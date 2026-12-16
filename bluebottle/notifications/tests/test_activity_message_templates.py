@@ -680,6 +680,22 @@ class AcceptedWelcomeEmailTestCase(BluebottleTestCase):
         self.assertIn('If you would like to stop contributing', message.body)
         self.assertNotIn('You can always stop your contributions', message.body)
 
+    def test_periodic_one_hour(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=1), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertIn('Expect to spend around 1 hour every week', message.body)
+
+    def test_periodic_multiple_hours(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertIn('Expect to spend around 2 hours every week', message.body)
+
     def test_schedule_participant(self):
         activity = ScheduleActivityFactory.create()
         registration = ScheduleRegistrationFactory.create(activity=activity, user=self.user)
@@ -1304,6 +1320,22 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         self.assertIn('Expect to spend around 2 hour(s) every week', body)
         self.assertIn('stop your participation from the activity detail page', body)
         self.assertNotIn('You can always stop your contributions', body)
+
+    def test_periodic_accept_one_hour(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=1), period='weeks'
+        )
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertIn('Expect to spend around 1 hour every week', body)
+
+    def test_periodic_accept_multiple_hours(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=2), period='weeks'
+        )
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertIn('Expect to spend around 2 hours every week', body)
 
     def test_schedule_accept_whats_next(self):
         activity = ScheduleActivityFactory.create(owner=self.owner)

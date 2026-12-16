@@ -13,7 +13,6 @@ from bluebottle.time_based.effects.teams import (
     CreateTeamSlotEffect,
     CreateTeamMemberSlotParticipantsEffect,
     DeleteTeamMemberSlotParticipantsEffect,
-    LockFullTeamEffect,
 )
 from bluebottle.time_based.messages.registrations import TeamJoinedNotification
 from bluebottle.time_based.messages.teams import (
@@ -209,7 +208,9 @@ class TeamTriggers(TriggerManager):
                     "slots",
                     TeamScheduleSlotStateMachine.restore,
                 ),
-                LockFullTeamEffect,
+                TransitionEffect(
+                    TeamStateMachine.lock, conditions=[team_is_full], post_save=True, display=False
+                ),
             ],
         ),
         TransitionTrigger(
@@ -264,7 +265,9 @@ class TeamTriggers(TriggerManager):
                     'team_members',
                     TeamMemberStateMachine.auto_reapply,
                 ),
-                LockFullTeamEffect,
+                TransitionEffect(
+                    TeamStateMachine.lock, conditions=[team_is_full], post_save=True, display=False
+                ),
             ]
         ),
     ]

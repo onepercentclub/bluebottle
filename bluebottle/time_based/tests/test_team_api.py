@@ -745,8 +745,8 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
         )
         self.team_member.refresh_from_db()
 
-    def assertFullError(self):
-        self.assertEqual(self.response.json()['errors']['non_field_errors'], ['This team is full'])
+    def assertNotAvailable(self):
+        self.assertIn('Transition is not available', self.response.content.decode())
 
     def test_reapply(self):
         self.team.participant_limit = 2
@@ -762,7 +762,7 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
 
         self.transition(self.team_member.user, 'reapply')
         self.assertStatus(400)
-        self.assertFullError()
+        self.assertNotAvailable()
         self.assertEqual(self.team_member.status, 'withdrawn')
 
     def test_reapply_to_team_with_full_status(self):
@@ -770,7 +770,7 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
 
         self.transition(self.team_member.user, 'reapply')
         self.assertStatus(400)
-        self.assertFullError()
+        self.assertNotAvailable()
 
     def test_captain_readds_member_to_full_team(self):
         self.team_member.states.reapply(save=True)
@@ -780,7 +780,7 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
 
         self.transition(self.captain, 'readd')
         self.assertStatus(400)
-        self.assertFullError()
+        self.assertNotAvailable()
         self.assertEqual(self.team_member.status, 'removed')
 
     def test_captain_readds_member_to_team_with_place_left(self):
@@ -801,7 +801,7 @@ class TeamMemberTransitionAPIViewTestCase(APITestCase):
 
         self.transition(BlueBottleUserFactory.create(is_staff=True), 'readd')
         self.assertStatus(400)
-        self.assertFullError()
+        self.assertNotAvailable()
         self.assertEqual(self.team_member.status, 'removed')
 
     def test_other_user_reapplies_to_full_team(self):

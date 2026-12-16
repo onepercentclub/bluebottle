@@ -396,3 +396,45 @@ class TeamIsFullTestCase(BluebottleTestCase):
         activity.refresh_from_db()
         self.assertTrue(team.is_full)
         self.assertEqual(activity.status, 'open')
+
+
+class TeamMemberFullTeamStatesTestCase(BluebottleTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity, participant_limit=2)
+        self.team_member = TeamMemberFactory.create(team=self.team)
+
+    def fill_team(self):
+        TeamMemberFactory.create(team=self.team)
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+
+    def assertTransitionPossible(self, transition, possible=True):
+        self.team_member.refresh_from_db()
+        transitions = [t.field for t in self.team_member.states.possible_transitions()]
+        if possible:
+            self.assertIn(transition, transitions)
+        else:
+            self.assertNotIn(transition, transitions)
+
+    def test_reapply_with_place_left(self):
+        self.team_member.states.withdraw(save=True)
+
+        self.assertTransitionPossible('reapply')
+
+    def test_reapply_to_full_team(self):
+        self.team_member.states.withdraw(save=True)
+        self.fill_team()
+
+        self.assertTransitionPossible('reapply', possible=False)
+
+    def test_readd_with_place_left(self):
+        self.team_member.states.remove(save=True)
+
+        self.assertTransitionPossible('readd')
+
+    def test_readd_to_full_team(self):
+        self.team_member.states.remove(save=True)
+        self.fill_team()
+
+        self.assertTransitionPossible('readd', possible=False)

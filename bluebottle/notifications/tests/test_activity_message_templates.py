@@ -587,6 +587,15 @@ class TimeBasedMessageTemplateSendTestCase(BluebottleTestCase):
 
         self.assertIn('Hi there, see you soon!', mail.outbox[0].body)
 
+    def test_periodic_joined_one_hour(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=1), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        PeriodicUserJoinedNotification(registration).compose_and_send()
+
+        self.assertIn('Expect to spend around 1 hour every week', mail.outbox[0].body)
+
     def test_date_joined(self):
         activity = DateActivityFactory.create(slots=[])
         slot = DateActivitySlotFactory.create(activity=activity)
@@ -688,13 +697,13 @@ class AcceptedWelcomeEmailTestCase(BluebottleTestCase):
 
         self.assertIn('Expect to spend around 1 hour every week', message.body)
 
-    def test_periodic_multiple_hours(self):
-        activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='weeks')
+    def test_periodic_rounded_to_one_hour(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(minutes=80), period='weeks')
         registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
 
         message = self.send(UserRegistrationAcceptedNotification, registration)
 
-        self.assertIn('Expect to spend around 2 hours every week', message.body)
+        self.assertIn('Expect to spend around 1 hour every week', message.body)
 
     def test_schedule_participant(self):
         activity = ScheduleActivityFactory.create()
@@ -1235,6 +1244,22 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
 
         self.assertIn('around 1 hour every month', body)
 
+    def test_periodic_apply_one_hour(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=1), period='weeks', review=True
+        )
+        body = self.previews(self.get(activity))['apply']['body']
+
+        self.assertIn('expected to spend around 1 hour every week', body)
+
+    def test_periodic_apply_multiple_hours(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=2), period='weeks', review=True
+        )
+        body = self.previews(self.get(activity))['apply']['body']
+
+        self.assertIn('expected to spend around 2 hours every week', body)
+
     def test_periodic_accept_without_duration_and_period(self):
         activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)
         body = self.previews(self.get(activity))['accept']['body']
@@ -1336,14 +1361,6 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         body = self.previews(self.get(activity))['accept']['body']
 
         self.assertIn('Expect to spend around 1 hour every week', body)
-
-    def test_periodic_accept_multiple_hours(self):
-        activity = PeriodicActivityFactory.create(
-            owner=self.owner, duration=timedelta(hours=2), period='weeks'
-        )
-        body = self.previews(self.get(activity))['accept']['body']
-
-        self.assertIn('Expect to spend around 2 hours every week', body)
 
     def test_schedule_accept_whats_next(self):
         activity = ScheduleActivityFactory.create(owner=self.owner)

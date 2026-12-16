@@ -1,9 +1,11 @@
+from django.db import transaction
 from django.db.models import Q
 
 from bluebottle.activities.permissions import ContributorPermission, ActivityManagerPermission
 from bluebottle.time_based.models import (
     DateActivity,
     DateParticipant,
+    DateRegistration,
     DeadlineParticipant,
     PeriodicParticipant,
     ScheduleParticipant,
@@ -58,11 +60,23 @@ class ParticipantList(JsonApiViewMixin, CreateAPIView, CreatePermissionMixin):
     )
 
 
+def lock_date_registration(activity_id, user):
+    list(DateRegistration.objects.select_for_update().filter(activity_id=activity_id, user=user))
+
+
 class DateParticipantList(ParticipantList):
     queryset = DateParticipant.objects.prefetch_related(
         'user', 'activity', 'slot',
     ).order_by('-created', 'pk')
     serializer_class = DateParticipantSerializer
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            lock_date_registration(
+                serializer.validated_data['slot'].activity_id,
+                serializer.validated_data.get('user')
+            )
+            super().perform_create(serializer)
 
 
 class DeadlineParticipantList(ParticipantList):
@@ -331,6 +345,12 @@ class PeriodicRelatedParticipantList(RelatedParticipantListView):
 class DateParticipantTransitionList(TransitionList):
     serializer_class = DateParticipantTransitionSerializer
     queryset = DateParticipant.objects.all()
+
+    def perform_create(self, serializer):
+        participant = serializer.validated_data['resource']
+        with transaction.atomic():
+            lock_date_registration(participant.activity_id, participant.user)
+            super().perform_create(serializer)
 
 
 class DeadlineParticipantTransitionList(TransitionList):

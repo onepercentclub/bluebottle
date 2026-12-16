@@ -837,7 +837,6 @@ class PasswordAuthenticationSerializer(BaseAuthenticationMethodSerializer):
         fields = BaseAuthenticationMethodSerializer.Meta.fields + (
             'confirm_signup',
             'account_creation_rules',
-            'email_domains',
             'request_access_email',
             'request_access_instructions',
         )

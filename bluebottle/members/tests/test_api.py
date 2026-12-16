@@ -1647,8 +1647,6 @@ class AuthenticationMethodListAPITestCase(BluebottleTestCase):
         password = data['authentication-methods/password']
         self.assertEqual(password['id'], str(self.password.pk))
         self.assertEqual(password['attributes']['account-creation-rules'], 'whitelist')
-        self.assertEqual(password['attributes']['email-domains'], ['example.com'])
-
         self.assertEqual(data['authentication-methods/facebook']['attributes']['client-id'], self.facebook.client_id)
 
         self.assertEqual(password['attributes']['secondary'], False)

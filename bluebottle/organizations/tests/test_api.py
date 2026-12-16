@@ -8,8 +8,6 @@ import os
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test.client import MULTIPART_CONTENT
 from django.test import tag
 from django.test.utils import override_settings
 from django.urls import reverse
@@ -615,53 +613,45 @@ class OrganizationManageTestCase(OrganizationsEndpointTestCase):
         response = self.patch(self.outsider)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def upload(self, user=None, path=None, name='logo.png', field='logo'):
-        with open(path or TEST_IMAGE, 'rb') as image:
-            data = {field: SimpleUploadedFile(name, image.read(), content_type='image/png')}
-        return self.client.post(
-            reverse(f'organization_{field}', kwargs={'pk': self.organization_1.pk}),
-            data,
-            content_type=MULTIPART_CONTENT,
-            user=user,
+    def set_image(self, user=None, field='logo', owner=None):
+        image = ImageFactory.create(owner=owner or user, file__from_path=TEST_IMAGE)
+        data = {
+            'data': {
+                'type': 'organizations',
+                'id': self.organization_1.pk,
+                'relationships': {
+                    field: {'data': {'type': 'images', 'id': str(image.pk)}}
+                },
+            }
+        }
+        return image, self.client.patch(self.detail_url, json.dumps(data), user=user)
+
+    def test_manager_can_set_logo(self):
+        image, response = self.set_image(self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.organization_1.refresh_from_db()
+        self.assertEqual(self.organization_1.logo, image)
+        self.assertEqual(
+            response.json()['data']['relationships']['logo']['data']['id'], str(image.pk)
         )
 
-    def test_manager_can_upload_logo(self):
-        response = self.upload(self.manager.member)
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
-        self.organization_1.refresh_from_db()
-        self.assertTrue(self.organization_1.logo.name.startswith('organizations/'))
-        self.assertTrue(response.json()['data']['attributes']['logo'])
-
-    def test_member_can_upload_logo(self):
-        response = self.upload(self.colleague.member)
+    def test_member_can_set_logo(self):
+        _, response = self.set_image(self.colleague.member)
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
 
-    def test_outsider_cannot_upload_logo(self):
-        response = self.upload(self.outsider)
+    def test_outsider_cannot_set_logo(self):
+        _, response = self.set_image(self.outsider)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_anonymous_cannot_upload_logo(self):
-        response = self.upload()
+    def test_anonymous_cannot_set_logo(self):
+        _, response = self.set_image(owner=self.outsider)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_upload_logo_that_is_not_an_image(self):
-        response = self.upload(self.manager.member, path=__file__, name='logo.png')
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def test_manager_can_upload_image(self):
-        response = self.upload(self.manager.member, name='image.png', field='image')
+    def test_manager_can_set_image(self):
+        image, response = self.set_image(self.manager.member, field='image')
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         self.organization_1.refresh_from_db()
-        self.assertTrue(self.organization_1.image.name.startswith('organizations/'))
-        self.assertTrue(response.json()['data']['attributes']['cover-image'])
-
-    def test_anonymous_cannot_upload_image(self):
-        response = self.upload(name='image.png', field='image')
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_upload_image_that_is_not_an_image(self):
-        response = self.upload(self.manager.member, path=__file__, name='image.png', field='image')
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.organization_1.image, image)
 
     def test_add_existing_user(self):
         response = self.add(self.outsider.email, self.manager.member)
@@ -1444,3 +1434,62 @@ class OrganizationDashboardTestCase(OrganizationsEndpointTestCase):
         self.assertEqual(hosted_data['shared_activities'], 0)
         self.assertEqual(hosted_data['hosted_activities'], 1)
         self.assertIsNone(hosted_data['logo'])
+
+
+class OrganizationMemberActivityPermissionsTestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client = JSONAPITestClient()
+        self.organization = OrganizationFactory.create()
+        self.member = BlueBottleUserFactory.create()
+        OrganizationMemberFactory.create(
+            organization=self.organization, member=self.member, role='member'
+        )
+        self.outsider = BlueBottleUserFactory.create()
+        self.activity = DateActivityFactory.create(
+            owner=BlueBottleUserFactory.create(),
+            organization=self.organization,
+        )
+        self.url = reverse('date-detail', args=(self.activity.pk,))
+        self.data = {
+            'data': {
+                'type': 'activities/time-based/dates',
+                'id': str(self.activity.pk),
+                'attributes': {'title': 'Updated by the organisation'},
+            }
+        }
+
+    def test_member_can_update_activity_of_organization(self):
+        response = self.client.patch(self.url, data=self.data, user=self.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.title, 'Updated by the organisation')
+
+    def test_member_can_update_activity_of_initiative_organization(self):
+        initiative = InitiativeFactory.create(organization=self.organization, has_organization=True)
+        activity = DateActivityFactory.create(
+            owner=BlueBottleUserFactory.create(), initiative=initiative, organization=None
+        )
+        data = {
+            'data': {
+                'type': 'activities/time-based/dates',
+                'id': str(activity.pk),
+                'attributes': {'title': 'Updated via initiative'},
+            }
+        }
+        response = self.client.patch(
+            reverse('date-detail', args=(activity.pk,)), data=data, user=self.member
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_outsider_cannot_update_activity(self):
+        response = self.client.patch(self.url, data=self.data, user=self.outsider)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_member_of_other_organization_cannot_update_activity(self):
+        other = BlueBottleUserFactory.create()
+        OrganizationMemberFactory.create(
+            organization=OrganizationFactory.create(), member=other, role='manager'
+        )
+        response = self.client.patch(self.url, data=self.data, user=other)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

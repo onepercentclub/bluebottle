@@ -1,3 +1,4 @@
+import csv
 import datetime
 import json
 from datetime import timedelta
@@ -238,6 +239,27 @@ class TeamAdminListTestCase(BluebottleAdminTestCase):
 
         obj = model_admin.get_queryset(request).get(pk=team.pk)
         self.assertIn(TeamScheduleSlotAdminInline, model_admin.get_inlines(request, obj))
+
+    def test_export_as_csv(self):
+        captain = BlueBottleUserFactory.create(email='captain@example.com')
+        team = TeamFactory.create(activity=self.activity, user=captain, name='The A-team')
+        TeamMemberFactory.create(team=team, status='active')
+
+        response = self.app.post(
+            self.url,
+            {
+                'action': 'export_as_csv',
+                '_selected_action': [team.pk],
+                'index': 0,
+            },
+        )
+        rows = list(csv.reader(response.text.splitlines(), delimiter=';'))
+
+        self.assertEqual(rows[0][2:4], ['Captain', 'Captain email'])
+        self.assertEqual(rows[1][1], 'The A-team')
+        self.assertEqual(rows[1][3], 'captain@example.com')
+        self.assertEqual(rows[1][6], '2')
+        self.assertEqual(rows[1][8], self.activity.title)
 
     def test_sort_by_member_count(self):
         small = TeamFactory.create(activity=self.activity)

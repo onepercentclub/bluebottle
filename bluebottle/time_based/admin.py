@@ -456,6 +456,19 @@ class TeamAdmin(
 
     bulk_add_form = TeamBulkAddForm
 
+    export_as_csv_fields = (
+        ('id', 'ID'),
+        ('name', 'Name'),
+        ('user__full_name', 'Captain'),
+        ('user__email', 'Captain email'),
+        ('status', 'Status'),
+        ('created', 'Created'),
+        ('members_count', 'Members'),
+        ('activity__id', 'Activity ID'),
+        ('activity__title', 'Activity'),
+    )
+    actions = [export_as_csv_action(fields=export_as_csv_fields)]
+
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('user').annotate(
             members_count=Count('team_members', filter=Q(team_members__status='active'))

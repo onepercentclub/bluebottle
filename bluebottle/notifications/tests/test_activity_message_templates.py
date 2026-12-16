@@ -676,7 +676,7 @@ class AcceptedWelcomeEmailTestCase(BluebottleTestCase):
 
         self.assertSubject(message, activity)
         self.assertIn("What's next", message.body)
-        self.assertIn('Expect to spend around 2 hour(s) every week', message.body)
+        self.assertIn('Expect to spend around 2 hours every week', message.body)
         self.assertIn('If you would like to stop contributing', message.body)
         self.assertNotIn('You can always stop your contributions', message.body)
 
@@ -1217,7 +1217,7 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)
         body = self.previews(self.get(activity))['join']['body']
 
-        self.assertIn('around (x) hour(s) every (period)', body)
+        self.assertIn('around (x) hours every (period)', body)
 
     def test_periodic_with_duration_and_period(self):
         activity = PeriodicActivityFactory.create(
@@ -1225,13 +1225,13 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         )
         body = self.previews(self.get(activity))['join']['body']
 
-        self.assertIn('around 2 hour(s) every week', body)
+        self.assertIn('around 2 hours every week', body)
 
     def test_periodic_accept_without_duration_and_period(self):
         activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)
         body = self.previews(self.get(activity))['accept']['body']
 
-        self.assertIn('Expect to spend around (x) hour(s) every (period)', body)
+        self.assertIn('Expect to spend around (x) hours every (period)', body)
 
     def test_periodic_accept_with_duration_and_period(self):
         activity = PeriodicActivityFactory.create(
@@ -1239,7 +1239,7 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         )
         body = self.previews(self.get(activity))['accept']['body']
 
-        self.assertIn('Expect to spend around 2 hour(s) every week', body)
+        self.assertIn('Expect to spend around 2 hours every week', body)
 
     def test_date_single_slot(self):
         activity = DateActivityFactory.create(owner=self.owner, slots=[])
@@ -1317,7 +1317,7 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         body = self.previews(self.get(activity))['accept']['body']
 
         self.assertAcceptIntro(body)
-        self.assertIn('Expect to spend around 2 hour(s) every week', body)
+        self.assertIn('Expect to spend around 2 hours every week', body)
         self.assertIn('stop your participation from the activity detail page', body)
         self.assertNotIn('You can always stop your contributions', body)
 

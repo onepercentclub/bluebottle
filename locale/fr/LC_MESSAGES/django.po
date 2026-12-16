@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 13:35+0100\n"
-"PO-Revision-Date: 2026-12-16 12:36\n"
+"POT-Creation-Date: 2026-12-16 14:28+0100\n"
+"PO-Revision-Date: 2026-12-16 13:34\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -33,6 +33,11 @@ msgstr "statuts"
 #: bluebottle/time_based/admin.py:1165 bluebottle/time_based/admin.py:1504
 msgid "Edit"
 msgstr "Editer"
+
+#: bluebottle/activities/admin.py:171 bluebottle/activities/models.py:410
+#: bluebottle/activities/models.py:508 bluebottle/time_based/admin.py:596
+msgid "Anonymous"
+msgstr "Anonyme"
 
 #: bluebottle/activities/admin.py:223 bluebottle/activities/admin.py:361
 #: bluebottle/activity_links/admin.py:20 bluebottle/funding_stripe/admin.py:203
@@ -785,10 +790,6 @@ msgstr "Contribution"
 #: bluebottle/funding/models.py:602 bluebottle/time_based/models.py:1146
 msgid "Contributions"
 msgstr "Contributions"
-
-#: bluebottle/activities/models.py:410 bluebottle/activities/models.py:508
-msgid "Anonymous"
-msgstr "Anonyme"
 
 #: bluebottle/activities/models.py:416
 msgid "Activity owner"
@@ -10725,87 +10726,35 @@ msgstr "Réglages"
 msgid "Manage Reporting"
 msgstr "Gérer les rapports"
 
-#: bluebottle/settings/local.py:341 bluebottle/settings/testing.py:443
-#: tenants/action-against-corona/settings.py:25 tenants/apg/settings.py:27
-#: tenants/bedrijven-voor-amsterdam/settings.py:27
-#: tenants/booking-community/settings.py:27 tenants/booking/settings.py:31
-#: tenants/boost-your-business/settings.py:26
-#: tenants/bright-future-afghanistan/settings.py:26
-#: tenants/bugaboo/settings.py:26 tenants/close-the-gap/settings.py:26
-#: tenants/corona/settings.py:26
-#: tenants/deloitte-impact-foundation/settings.py:30
-#: tenants/deloitte-uk/settings.py:29 tenants/do-good-up/settings.py:27
-#: tenants/dsm/settings.py:26 tenants/ey/settings.py:26
-#: tenants/gasunie/settings.py:27 tenants/good-growth-in-action/settings.py:27
-#: tenants/impact-booster/settings.py:28
-#: tenants/innovating-justice/settings.py:25
-#: tenants/join-rabo-foundation/settings.py:27
-#: tenants/jong-ondernemen/settings.py:27 tenants/leap2/settings.py:26
-#: tenants/mars-demo/settings.py:25 tenants/maximising-potential/settings.py:27
-#: tenants/navara/settings.py:27 tenants/nexteconomy/settings.py:29
-#: tenants/nlmtd/settings.py:30 tenants/nn/settings.py:27
-#: tenants/nola-connects/settings.py:26 tenants/nordea/settings.py:27
-#: tenants/onepercent/settings.py:26 tenants/partos/settings.py:26
-#: tenants/pggm/settings.py:27 tenants/purpose-in-action/settings.py:27
-#: tenants/rhi-magnesia/settings.py:25 tenants/rhi-magnesita/settings.py:25
-#: tenants/shell-grant-management/settings.py:26
-#: tenants/shell-uk/settings.py:26 tenants/studentbattle/settings.py:27
-#: tenants/twoscale/settings.py:26 tenants/voor-je-buurt-belgie/settings.py:27
+#: bluebottle/settings/testing.py:443
 msgid "English"
 msgstr "Anglais"
 
-#: bluebottle/settings/local.py:342 bluebottle/settings/testing.py:444
-#: tenants/abn/settings.py:26 tenants/achmea-voor-elkaar/settings.py:26
-#: tenants/almelo/settings.py:25 tenants/apg/settings.py:26
-#: tenants/athlon/settings.py:26
-#: tenants/bedrijven-voor-amsterdam/settings.py:26
-#: tenants/brabant/settings.py:25 tenants/buurt-aed/settings.py:26
-#: tenants/corona/settings.py:25 tenants/crowdfunding-010/settings.py:26
-#: tenants/crowdfunding-voornatuur/settings.py:26 tenants/essent/settings.py:26
-#: tenants/gasunie/settings.py:26 tenants/geef-om-zorg/settings.py:26
-#: tenants/gent/settings.py:25 tenants/goes/settings.py:25
-#: tenants/haarlemmermeer/settings.py:25 tenants/hollandskroon/settings.py:25
-#: tenants/join-rabo-foundation/settings.py:26
-#: tenants/jong-ondernemen/settings.py:26 tenants/kerstactie/settings.py:25
-#: tenants/kwf/settings.py:26 tenants/maximising-potential/settings.py:26
-#: tenants/navara/settings.py:26 tenants/nl2025/settings.py:25
-#: tenants/nlmtd/settings.py:29 tenants/nn/settings.py:26
-#: tenants/onepercent/settings.py:25 tenants/ouderenfonds/settings.py:26
-#: tenants/peer/settings.py:26 tenants/pggm/settings.py:26
-#: tenants/purpose-in-action/settings.py:26
-#: tenants/rabobank-cooperatief/settings.py:25
-#: tenants/rabobank-noordwest/settings.py:26 tenants/rabobank/settings.py:28
-#: tenants/rooftop-revolution/settings.py:25
-#: tenants/shell-grant-management/settings.py:25
-#: tenants/studentbattle/settings.py:26 tenants/tilburg/settings.py:25
-#: tenants/transavia/settings.py:26 tenants/utrecht/settings.py:25
-#: tenants/venlo/settings.py:26 tenants/voor-je-buurt-belgie/settings.py:26
-#: tenants/voor-leeuwarden/settings.py:26 tenants/west-friesland/settings.py:25
+#: bluebottle/settings/testing.py:444
 msgid "Dutch"
 msgstr "Néerlandais"
 
-#: bluebottle/settings/local.py:343 bluebottle/settings/testing.py:445
-#: tenants/nexteconomy/settings.py:30 tenants/twoscale/settings.py:27
+#: bluebottle/settings/testing.py:445
 msgid "French"
 msgstr "Français"
 
-#: bluebottle/settings/local.py:344 bluebottle/settings/testing.py:446
+#: bluebottle/settings/testing.py:446
 msgid "Spanish"
 msgstr "Espagnol"
 
-#: bluebottle/settings/local.py:345 bluebottle/settings/testing.py:447
+#: bluebottle/settings/testing.py:447
 msgid "German"
 msgstr "Allemand"
 
-#: bluebottle/settings/local.py:346 bluebottle/settings/testing.py:448
+#: bluebottle/settings/testing.py:448
 msgid "Portuguese"
 msgstr "Portugais"
 
-#: bluebottle/settings/local.py:347 bluebottle/settings/testing.py:449
+#: bluebottle/settings/testing.py:449
 msgid "Hungarian"
 msgstr "Hongrois"
 
-#: bluebottle/settings/local.py:348 bluebottle/settings/testing.py:450
+#: bluebottle/settings/testing.py:450
 msgid "Bulgarian"
 msgstr "Bulgare"
 
@@ -12208,11 +12157,6 @@ msgstr "Participants au créneau"
 #: bluebottle/time_based/models.py:2015
 msgid "end date and time"
 msgstr "date et heure de fin"
-
-#: bluebottle/time_based/models.py:2069
-#, python-brace-format
-msgid "Slot {start}"
-msgstr "Emplacement {start}"
 
 #: bluebottle/time_based/models.py:2114
 msgid "Team duration"
@@ -13857,14 +13801,14 @@ msgstr "\n"
 "                    "
 
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:19
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:17
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:23
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_schedule.html:11
 msgctxt "platform-email"
 msgid "Hour registration"
 msgstr "Enregistrement d'heures"
 
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:20
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:18
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:24
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_schedule.html:12
 msgctxt "platform-email"
 msgid "\n"
@@ -13874,24 +13818,32 @@ msgstr "\n"
 "            Assurez-vous d’enregistrer vos heures en utilisant le code ou l’URL disponible sur la page d’informations de l’activité.\n"
 "                    "
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:7
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:8
 #, python-format
 msgctxt "platform-email"
 msgid "\n"
-"                    Expect to spend around %(duration)s hour(s) every %(period)s, although the actual time may vary.\n"
-"                "
+"                        Expect to spend around %(duration)s hour every %(period)s, although the actual time may vary.\n"
+"                    "
 msgstr "\n"
-"                    Vous devez contribuer pendant environ %(duration)s heure(s) par %(period)s, bien que la durée réelle puisse varier.\n"
-"                "
+"Vous devez contribuer pendant environ %(duration)s heure par %(period)s, bien que la durée réelle puisse varier.                                                            "
 
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:12
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:29
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"                        Expect to spend around %(duration)s hours every %(period)s, although the actual time may vary.\n"
+"                    "
+msgstr "\n"
+"Vous devez contribuer pendant environ %(duration)s heures par %(period)s, bien que la durée réelle puisse varier.                                                            "
+
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:18
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:35
 msgctxt "platform-email"
 msgid "Update"
 msgstr "Mise à jour"
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:13
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:30
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:19
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:36
 msgctxt "platform-email"
 msgid "If you would like to stop contributing to the activity, make sure you stop your participation from the activity detail page."
 msgstr "Si vous souhaitez arrêter de contribuer à l’activité, assurez-vous de mettre fin à votre participation depuis sa page d’informations."
@@ -14346,15 +14298,23 @@ msgstr "\n"
 "      Coordonnées du capitaine de l’équipe :\n"
 "    "
 
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:24
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:25
 #, python-format
 msgctxt "platform-email"
 msgid "\n"
-"                    Once accepted, you are expected to spend around %(duration)s hour(s) every %(period)s, although the actual time may vary.\n"
-"                "
+"                        Once accepted, you are expected to spend around %(duration)s hour every %(period)s, although the actual time may vary.\n"
+"                    "
 msgstr "\n"
-"                    Après acceptation, vous devez contribuer pendant environ %(duration)s heure(s) par %(period)s, bien que la durée réelle puisse varier.\n"
-"                "
+"Après acceptation, vous devez contribuer pendant environ %(duration)s heure par %(period)s, bien que la durée réelle puisse varier.                                                            "
+
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:29
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"                        Once accepted, you are expected to spend around %(duration)s hours every %(period)s, although the actual time may vary.\n"
+"                    "
+msgstr "\n"
+"Après acceptation, vous devez contribuer pendant environ %(duration)s heures par %(period)s, bien que la durée réelle puisse varier.                                                            "
 
 #: bluebottle/time_based/templates/mails/messages/registrations/schedule/team_accepted.html:6
 #, python-format
@@ -15225,8 +15185,4 @@ msgstr "Rouvrez le sondage pour le vote."
 #: bluebottle/voting/views.py:54
 msgid "You have already voted in this poll"
 msgstr "Vous avez déjà voté dans ce sondage"
-
-#: tenants/goodup-nl/settings.py:27
-msgid "Nederlands"
-msgstr "Néerlandais"
 

@@ -457,7 +457,7 @@ class TeamAdmin(
     bulk_add_form = TeamBulkAddForm
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('user', 'activity').annotate(
+        return super().get_queryset(request).select_related('user').annotate(
             members_count=Count('team_members', filter=Q(team_members__status='active'))
         )
 
@@ -552,7 +552,7 @@ class TeamAdminInline(TabularInlinePaginated):
         return True
 
     def team_members_count(self, obj):
-        return obj.team_members.filter(status='active').count()
+        return obj.team_members.filter(status=TeamMemberStateMachine.active.value).count()
     team_members_count.short_description = _('Members')
 
 

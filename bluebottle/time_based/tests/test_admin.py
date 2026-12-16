@@ -21,8 +21,9 @@ from bluebottle.time_based.admin import (
     SkillAdmin,
     SlotInterestAdminInline,
     TeamAdmin,
+    TeamScheduleSlotAdminInline,
 )
-from bluebottle.time_based.models import DateActivity, DateParticipant, ScheduleActivity, Skill
+from bluebottle.time_based.models import DateActivity, DateParticipant, ScheduleActivity, Skill, Team
 from bluebottle.time_based.models import TimeContribution
 from bluebottle.time_based.states import TimeContributionStateMachine
 from bluebottle.time_based.tests.factories import (
@@ -224,10 +225,19 @@ class TeamAdminListTestCase(BluebottleAdminTestCase):
         TeamFactory.create(activity=self.activity)
         page = self.app.get(self.url)
 
-        link = reverse('admin:activities_activity_change', args=(self.activity.pk,))
+        link = reverse('admin:time_based_scheduleactivity_change', args=(self.activity.pk,))
         self.assertIn(link, page.text)
         self.assertIn('An activity with a title that…', page.text)
         self.assertNotIn(self.activity.title, page.text)
+
+    def test_change_view_has_schedule_slot_inline(self):
+        team = TeamFactory.create(activity=self.activity)
+        request = RequestFactory().get('/')
+        request.user = self.staff_member
+        model_admin = TeamAdmin(Team, AdminSite())
+
+        obj = model_admin.get_queryset(request).get(pk=team.pk)
+        self.assertIn(TeamScheduleSlotAdminInline, model_admin.get_inlines(request, obj))
 
     def test_sort_by_member_count(self):
         small = TeamFactory.create(activity=self.activity)

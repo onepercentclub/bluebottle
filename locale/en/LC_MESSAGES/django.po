@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 11:29+0100\n"
+"POT-Creation-Date: 2026-12-16 11:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -11903,7 +11903,7 @@ msgstr ""
 
 #: bluebottle/time_based/messages/registrations.py:176
 msgctxt "platform-email"
-msgid "months"
+msgid "month"
 msgstr ""
 
 #: bluebottle/time_based/messages/registrations.py:242
@@ -14748,15 +14748,26 @@ msgid ""
 "</p>\n"
 msgstr ""
 
-#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:5
+#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:6
 #, python-format
 msgctxt "platform-email"
 msgid ""
 "\n"
-"      <p>You have restarted your contribution to \"%(title)s\".</p>\n"
-"      <p>Good to have you on board again! You are expected to contribute "
+"          <p>You have restarted your contribution to \"%(title)s\".</p>\n"
+"          <p>Good to have you on board again! You are expected to contribute "
+"approximately <b>%(duration)s hour every %(period)s</b>.</p>\n"
+"        "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:11
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"          <p>You have restarted your contribution to \"%(title)s\".</p>\n"
+"          <p>Good to have you on board again! You are expected to contribute "
 "approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
-"    "
+"        "
 msgstr ""
 
 #: bluebottle/time_based/templates/mails/messages/registrations/user_stopped.html:5

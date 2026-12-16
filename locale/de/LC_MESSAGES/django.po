@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 11:29+0100\n"
-"PO-Revision-Date: 2026-12-16 10:35\n"
+"POT-Creation-Date: 2026-12-16 11:53+0100\n"
+"PO-Revision-Date: 2026-12-16 10:59\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
 "Language: de_DE\n"
@@ -11623,8 +11623,8 @@ msgstr "woche"
 
 #: bluebottle/time_based/messages/registrations.py:176
 msgctxt "platform-email"
-msgid "months"
-msgstr "Monate"
+msgid "month"
+msgstr "monat"
 
 #: bluebottle/time_based/messages/registrations.py:242
 #, python-brace-format
@@ -14391,17 +14391,29 @@ msgstr "\n"
 "    auf der Aktivitätsübersichtsseite nach, um zu sehen, ob etwas für dich dabei ist.\n"
 "</p>\n"
 
-#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:5
+#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:6
 #, python-format
 msgctxt "platform-email"
 msgid "\n"
-"      <p>You have restarted your contribution to \"%(title)s\".</p>\n"
-"      <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
-"    "
+"          <p>You have restarted your contribution to \"%(title)s\".</p>\n"
+"          <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hour every %(period)s</b>.</p>\n"
+"        "
 msgstr "\n"
-"      <p>Du hast deinen Beitrag zu „%(title)s“ neu gestartet.</p>\n"
-"      <p>Gut, dass du wieder an Bord bist! Es wird erwartet, dass du ungefähr <b>%(duration)s Stunden pro %(period)s</b> beiträgst.</p>\n"
-"    "
+"          <p>Du hast deinen Beitrag zu „%(title)s“ neu gestartet.</p>\n"
+"          <p>Gut, dass du wieder an Bord bist! Es wird erwartet, dass du ungefähr <b>%(duration)s Stunde pro %(period)s</b> beiträgst.</p>\n"
+"        "
+
+#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:11
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"          <p>You have restarted your contribution to \"%(title)s\".</p>\n"
+"          <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
+"        "
+msgstr "\n"
+"          <p>Du hast deinen Beitrag zu „%(title)s“ neu gestartet.</p>\n"
+"          <p>Gut, dass du wieder an Bord bist! Es wird erwartet, dass du ungefähr <b>%(duration)s Stunden pro %(period)s</b> beiträgst.</p>\n"
+"        "
 
 #: bluebottle/time_based/templates/mails/messages/registrations/user_stopped.html:5
 #, python-format

@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 11:29+0100\n"
-"PO-Revision-Date: 2026-12-16 10:35\n"
+"POT-Creation-Date: 2026-12-16 11:53+0100\n"
+"PO-Revision-Date: 2026-12-16 10:59\n"
 "Last-Translator: \n"
 "Language-Team: Dutch\n"
 "Language: nl_NL\n"
@@ -11608,8 +11608,8 @@ msgstr "week"
 
 #: bluebottle/time_based/messages/registrations.py:176
 msgctxt "platform-email"
-msgid "months"
-msgstr "maanden"
+msgid "month"
+msgstr "maand"
 
 #: bluebottle/time_based/messages/registrations.py:242
 #, python-brace-format
@@ -14367,17 +14367,29 @@ msgstr "\n"
 "    naar de overzichtspagina van activiteiten om te zien of er iets voor je is.\n"
 "</p>\n"
 
-#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:5
+#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:6
 #, python-format
 msgctxt "platform-email"
 msgid "\n"
-"      <p>You have restarted your contribution to \"%(title)s\".</p>\n"
-"      <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
-"    "
+"          <p>You have restarted your contribution to \"%(title)s\".</p>\n"
+"          <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hour every %(period)s</b>.</p>\n"
+"        "
 msgstr "\n"
-"      <p>Je hebt je bijdrage aan \"%(title)s\" hervat.</p>\n"
-"      <p>Fijn dat je weer deelneemt! Er wordt van je verwacht dat je ongeveer <b>%(duration)s uur bijdraagt per %(period)s</b>.</p>\n"
-"    "
+"          <p>Je hebt je bijdrage aan \"%(title)s\" hervat.</p>\n"
+"          <p>Fijn dat je weer deelneemt! Er wordt van je verwacht dat je ongeveer <b>%(duration)s uur bijdraagt per %(period)s</b>.</p>\n"
+"        "
+
+#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:11
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"          <p>You have restarted your contribution to \"%(title)s\".</p>\n"
+"          <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
+"        "
+msgstr "\n"
+"          <p>Je hebt je bijdrage aan \"%(title)s\" hervat.</p>\n"
+"          <p>Fijn dat je weer deelneemt! Er wordt van je verwacht dat je ongeveer <b>%(duration)s uur bijdraagt per %(period)s</b>.</p>\n"
+"        "
 
 #: bluebottle/time_based/templates/mails/messages/registrations/user_stopped.html:5
 #, python-format

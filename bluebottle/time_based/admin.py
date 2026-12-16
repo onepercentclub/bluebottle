@@ -440,7 +440,7 @@ class TeamAdmin(
     StateMachineAdmin,
 ):
     model = Team
-    list_display = ('user', 'created', 'member_count', 'status_name', 'activity_link')
+    list_display = ('user', 'created', 'member_count', 'state_name', 'activity_link')
     readonly_fields = ('activity', 'created', 'invite_code', 'registration_info')
     fields = (
         'activity',
@@ -455,11 +455,6 @@ class TeamAdmin(
     office_subregion_path = 'activity__office_location__subregion'
 
     bulk_add_form = TeamBulkAddForm
-
-    def status_name(self, obj):
-        return obj.states.current_state.name
-
-    status_name.short_description = _('Status')
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('user', 'activity').annotate(

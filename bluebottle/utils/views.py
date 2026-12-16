@@ -22,7 +22,7 @@ from django.views.generic.detail import DetailView
 from django.views import View
 from elasticsearch_dsl.utils import AttrList
 from rest_framework import generics
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, ParseError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework_json_api.exceptions import exception_handler
 from rest_framework_json_api.pagination import JsonApiPageNumberPagination
@@ -449,6 +449,14 @@ class JsonApiViewMixin(AutoPrefetchMixin):
     renderer_classes = (BluebottleJSONAPIRenderer,)
 
     authentication_classes = (JSONWebTokenAuthentication,)
+
+    def initial(self, request, *args, **kwargs):
+        """
+        Disable including related resources on demand.
+        """
+        if 'include' in request.query_params:
+            raise ParseError('The include parameter is not supported')
+        super().initial(request, *args, **kwargs)
 
     def get_exception_handler(self):
         return exception_handler

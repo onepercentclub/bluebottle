@@ -195,6 +195,14 @@ class DeedsDetailViewAPITestCase(APITestCase):
             ),
         )
 
+    def test_get_with_include(self):
+        self.perform_get(user=self.model.owner, query={'include': 'owner'})
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+    def test_get_with_empty_include(self):
+        self.perform_get(user=self.model.owner, query={'include': ''})
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
     def test_get_with_answer(self):
 
         question = TextQuestionFactory.create(

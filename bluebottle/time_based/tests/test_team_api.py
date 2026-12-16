@@ -47,6 +47,126 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.perform_get(self.user)
         self.assertAttribute('captain-email', None)
 
+    def patch_team(self, user, attributes):
+        self.response = self.client.patch(
+            self.url,
+            json.dumps({'data': {
+                'type': 'contributors/time-based/teams',
+                'id': str(self.team.pk),
+                'attributes': attributes,
+            }}),
+            user=user
+        )
+        self.team.refresh_from_db()
+
+    def test_participant_limit_defaults_to_none(self):
+        self.perform_get(self.manager)
+        self.assertAttribute('participant-limit', None)
+
+    def test_manager_sets_participant_limit(self):
+        self.patch_team(self.manager, {'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.participant_limit, 4)
+        self.assertAttribute('participant-limit', 4)
+
+    def test_manager_sets_participant_limit_with_activity_default(self):
+        self.activity.team_participant_limit = 10
+        self.activity.save()
+
+        self.patch_team(self.manager, {'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.participant_limit, 4)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 10)
+
+    def test_manager_sets_participant_limit_of_zero(self):
+        self.patch_team(self.manager, {'participant-limit': 0})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.participant_limit, 0)
+
+    def test_manager_clears_participant_limit(self):
+        self.team.participant_limit = 4
+        self.team.save()
+
+        self.patch_team(self.manager, {'participant-limit': None})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_participant_limit_only_applies_to_that_team(self):
+        other_team = TeamFactory.create(activity=self.activity)
+
+        self.patch_team(self.manager, {'participant-limit': 4})
+
+        other_team.refresh_from_db()
+        self.assertIsNone(other_team.participant_limit)
+
+    def test_staff_sets_participant_limit(self):
+        staff = BlueBottleUserFactory.create(is_staff=True)
+
+        self.patch_team(staff, {'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.participant_limit, 4)
+
+    def test_negative_participant_limit_is_rejected(self):
+        self.patch_team(self.manager, {'participant-limit': -1})
+
+        self.assertEqual(self.response.status_code, 400)
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_captain_participant_limit_is_ignored(self):
+        self.patch_team(self.captain, {'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_captain_can_update_team_with_stale_participant_limit(self):
+        self.team.participant_limit = 6
+        self.team.save()
+
+        self.patch_team(self.captain, {'name': 'The A-team', 'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.name, 'The A-team')
+        self.assertEqual(self.team.participant_limit, 6)
+
+    def assertCanSetParticipantLimit(self, user, expected):
+        self.perform_get(user)
+        self.assertEqual(
+            self.response.json()['data']['meta']['can-set-participant-limit'],
+            expected
+        )
+
+    def test_manager_can_set_participant_limit(self):
+        self.assertCanSetParticipantLimit(self.manager, True)
+
+    def test_initiative_activity_manager_can_set_participant_limit(self):
+        self.activity.initiative.activity_managers.add(self.user)
+        self.assertCanSetParticipantLimit(self.user, True)
+
+    def test_staff_can_set_participant_limit(self):
+        self.assertCanSetParticipantLimit(BlueBottleUserFactory.create(is_staff=True), True)
+
+    def test_captain_cannot_set_participant_limit(self):
+        self.assertCanSetParticipantLimit(self.captain, False)
+
+    def test_other_user_cannot_set_participant_limit(self):
+        self.assertCanSetParticipantLimit(self.user, False)
+
+    def test_captain_can_update_team_with_unchanged_participant_limit(self):
+        self.team.participant_limit = 4
+        self.team.save()
+
+        self.patch_team(self.captain, {'name': 'The A-team', 'participant-limit': 4})
+
+        self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.team.name, 'The A-team')
+        self.assertEqual(self.team.participant_limit, 4)
+
 
 class TeamListAPIViewTestCase(APITestCase):
     serializer = TeamSerializer
@@ -125,6 +245,32 @@ class TeamListAPIViewTestCase(APITestCase):
         self.assertEqual(len(welcome_mails), 1)
         self.assertEqual(welcome_mails[0].to, [self.captain.email])
         self.assertIn('Bring your own lunch', welcome_mails[0].body)
+
+    def test_create_team_without_participant_limit(self):
+        self.register()
+        self.create_team('First team')
+
+        self.assertIsNone(self.model.participant_limit)
+
+    def test_captain_participant_limit_is_ignored_when_creating_team(self):
+        self.register()
+        self.perform_create(
+            user=self.captain,
+            data={
+                'data': {
+                    'type': 'contributors/time-based/teams',
+                    'attributes': {'name': 'First team', 'participant-limit': 4},
+                    'relationships': {
+                        'activity': {
+                            'data': {'id': str(self.activity.pk), 'type': 'activities/time-based/schedules'}
+                        }
+                    }
+                }
+            }
+        )
+
+        self.assertStatus(201)
+        self.assertIsNone(self.model.participant_limit)
 
     def test_create_second_team(self):
         mail.outbox = []

@@ -444,7 +444,7 @@ class TeamAdmin(
     fields = (
         'activity',
         'user',
-        'name', 'description', 'registration_info',
+        'name', 'description', 'participant_limit', 'registration_info',
         'status', 'states', 'created', 'invite_code'
     )
     raw_id_fields = ('user', 'registration', 'activity')
@@ -871,6 +871,9 @@ class ScheduleActivityAdmin(TimeBasedAdmin):
 
     def get_registration_fields(self, request, obj):
         fields = super().get_registration_fields(request, obj)
+        if not obj or obj.team_activity == 'teams':
+            fields = list(fields)
+            fields.insert(fields.index('capacity') + 1, 'team_participant_limit')
         if obj and obj.registrations.count():
             fields = ["team_registration_warning"] + list(fields)
         return fields

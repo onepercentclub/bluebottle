@@ -1148,6 +1148,28 @@ class TeamScheduleSlotTestCase(BluebottleTestCase):
         self.assertEqual(self.slot.status, "finished")
         self.assertEqual(self.participant.status, "succeeded")
 
+    def test_reminder(self):
+        mail.outbox = []
+        self.run_task(self.slot.start - timedelta(days=4))
+        self.assertEqual(
+            len(mail.outbox), 0, "Reminder should not be sent more than 3 days before"
+        )
+
+        self.run_task(self.slot.start - timedelta(days=3))
+        recipients = [message.to[0] for message in mail.outbox]
+        self.assertIn(self.participant.user.email, recipients)
+        reminder = mail.outbox[recipients.index(self.participant.user.email)]
+        self.assertEqual(
+            reminder.subject,
+            'The team activity "{}" will take place in a few days!'.format(
+                self.activity.title
+            ),
+        )
+
+        mail.outbox = []
+        self.run_task(self.slot.start - timedelta(days=2))
+        self.assertEqual(len(mail.outbox), 0, "Reminder should not be sent again")
+
 
 class ScheduleActivityTestCase(BluebottleTestCase):
     def setUp(self):

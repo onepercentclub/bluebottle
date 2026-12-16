@@ -48,7 +48,7 @@ from bluebottle.time_based.models import (
     TimeContribution, RegisteredDateActivity, RegisteredDateParticipant,
     Interest,
 )
-from bluebottle.time_based.states import DateParticipantStateMachine
+from bluebottle.time_based.states import DateParticipantStateMachine, TeamMemberStateMachine
 from bluebottle.time_based.utils import duplicate_slot, nth_weekday
 from bluebottle.translations.admin import TranslatableLabelAdminMixin
 from bluebottle.utils.admin import (

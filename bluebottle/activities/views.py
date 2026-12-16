@@ -40,6 +40,7 @@ from bluebottle.bluebottle_drf2.renderers import ElasticSearchJSONAPIRenderer
 from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.files.models import RelatedImage
 from bluebottle.files.views import ImageContentView
+from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.initiatives.permissions import ContactActivityManagerPermission
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.notifications.models import NotificationPlatformSettings
@@ -64,8 +65,20 @@ class ActivityLocationList(JsonApiViewMixin, ListAPIView):
         TenantConditionalOpenClose,
     )
 
+    def get_statuses(self, upcoming):
+        if not upcoming:
+            return ["succeeded", "open", "full", "running", "registration_closed"]
+
+        statuses = ["open", "running"]
+        if InitiativePlatformSettings.load().include_full_activities:
+            statuses += ["full", "registration_closed"]
+        return statuses
+
     def get_queryset(self):
         queryset = super().get_queryset()
+
+        upcoming = self.request.query_params.get('filter[upcoming]') == '1'
+        statuses = self.get_statuses(upcoming)
 
         type_filter = self.request.query_params.get('filter[type]')
         if self.request.user:
@@ -90,7 +103,7 @@ class ActivityLocationList(JsonApiViewMixin, ListAPIView):
                     office_location__subregion__region=region
                 )
 
-        queryset = queryset.filter(status__in=("succeeded", "open", "full", "running"))
+        queryset = queryset.filter(status__in=statuses)
 
         collects = [
             activity for activity
@@ -124,13 +137,14 @@ class ActivityLocationList(JsonApiViewMixin, ListAPIView):
             ).exclude(position=Point(0, 0)).filter(position__isnull=False)
         ]
 
-        dates = [
-            activity for activity
-            in queryset.annotate(
-                position=F('timebasedactivity__dateactivity__slots__location__position'),
-                location_id=F('timebasedactivity__dateactivity__slots__location__pk')
-            ).exclude(position=Point(0, 0)).filter(position__isnull=False)
-        ]
+        date_locations = queryset.annotate(
+            position=F('timebasedactivity__dateactivity__slots__location__position'),
+            location_id=F('timebasedactivity__dateactivity__slots__location__pk'),
+            slot_status=F('timebasedactivity__dateactivity__slots__status')
+        ).exclude(position=Point(0, 0)).filter(position__isnull=False)
+        if upcoming:
+            date_locations = date_locations.exclude(slot_status__in=('finished', 'cancelled'))
+        dates = list(date_locations)
 
         fundings = [
             activity for activity
@@ -141,8 +155,8 @@ class ActivityLocationList(JsonApiViewMixin, ListAPIView):
         ]
 
         if not type_filter or type_filter == 'all':
-            links = list(LinkedActivity.objects.filter(
-                status__in=("succeeded", "open", "full", "running"),
+            linked_locations = LinkedActivity.objects.filter(
+                status__in=statuses,
                 archived=False
             ).annotate(
                 deadline_position=F('linkeddeadlineactivity__location__position'),
@@ -167,9 +181,15 @@ class ActivityLocationList(JsonApiViewMixin, ListAPIView):
                     'deadline_location_id', 'collect_location_id', 'schedule_location_id', 'periodic_location_id',
                     'funding_location_id', 'date_location_id'
                 ),
+                slot_end=Coalesce('linkeddateactivity__slots__end', 'linkeddateactivity__slots__start'),
             ).exclude(position=Point(0, 0)).filter(
                 position__isnull=False
-            ))
+            )
+            if upcoming:
+                linked_locations = linked_locations.filter(
+                    Q(slot_end__isnull=True) | Q(slot_end__gte=now())
+                )
+            links = list(linked_locations)
         else:
             links = []
 

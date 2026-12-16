@@ -255,7 +255,15 @@ class DateRegistrationTriggerTestCase(
 
         self.slot.save()
         self.assertEqual(self.registration.participants.count(), 1)
+        self.assertStatus(self.slot, "finished")
         self.assertStatus(self.registration, "new")
+        self.assertStatus(self.participant, "new")
+        self.assertStatus(self.contribution, "new")
+
+    def test_accept_review_past(self):
+        self.test_initial_review_past()
+        self.registration.states.accept(save=True)
+        self.assertStatus(self.registration, "accepted")
         self.assertStatus(self.participant, "succeeded")
         self.assertStatus(self.contribution, "succeeded")
 

@@ -1,8 +1,11 @@
 import json
 from datetime import date, timedelta
 from io import BytesIO
+from unittest import mock
 
 import icalendar
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.timezone import now
 from openpyxl import load_workbook
@@ -12,7 +15,8 @@ from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
-from bluebottle.test.utils import APITestCase, JSONAPITestClient
+from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
+from bluebottle.time_based.models import DateParticipant
 from bluebottle.time_based.serializers import (
     DateActivitySerializer,
     DateParticipantSerializer,
@@ -35,6 +39,7 @@ from bluebottle.time_based.tests.base import (
     TimeBasedRegistrationRelatedAPIListTestCase,
     TimeBasedRegistrationTransitionListAPITestCase,
 )
+from bluebottle.time_based.tests.steps import api_participant_transition, api_user_joins_slot
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateParticipantFactory,
@@ -1223,3 +1228,55 @@ class DateActivitySpotsLeftAPITestCase(APITestCase):
         self.assertEqual(date_info['capacity'], 25)  # 15 + 10 = 25
         # Only accepted and succeeded participants in upcoming slots
         self.assertEqual(date_info['spots_left'], 17)  # 25 - (5 + 3) = 17
+
+
+class DateParticipantRegistrationLockTestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        settings = InitiativePlatformSettings.load()
+        settings.activity_types = ['dateactivity']
+        settings.save()
+
+        self.client = JSONAPITestClient()
+        self.supporter = BlueBottleUserFactory.create()
+        initiative = InitiativeFactory.create(owner=BlueBottleUserFactory.create())
+        initiative.states.submit()
+        initiative.states.approve(save=True)
+
+        self.activity = DateActivityFactory.create(initiative=initiative, review=True, slots=[])
+        self.slot = DateActivitySlotFactory.create(activity=self.activity, start=now() + timedelta(days=5))
+        self.other_slot = DateActivitySlotFactory.create(activity=self.activity, start=now() + timedelta(days=8))
+        self.activity.states.publish(save=True)
+
+    def assertRegistrationLockedBeforeTriggers(self, request):
+        locked = []
+        execute_triggers = DateParticipant.execute_triggers
+
+        def check_lock(participant, *args, **kwargs):
+            locked.append(any(
+                'FOR UPDATE' in query['sql'] and 'time_based_registration' in query['sql']
+                for query in queries.captured_queries
+            ))
+            return execute_triggers(participant, *args, **kwargs)
+
+        with CaptureQueriesContext(connection) as queries:
+            with mock.patch.object(DateParticipant, 'execute_triggers', check_lock):
+                request()
+
+        self.assertTrue(locked)
+        self.assertTrue(all(locked))
+
+    def test_sign_up_locks_registration(self):
+        api_user_joins_slot(self, self.slot, self.supporter)
+
+        self.assertRegistrationLockedBeforeTriggers(
+            lambda: api_user_joins_slot(self, self.other_slot, self.supporter)
+        )
+
+    def test_withdraw_locks_registration(self):
+        api_user_joins_slot(self, self.slot, self.supporter)
+
+        self.assertRegistrationLockedBeforeTriggers(
+            lambda: api_participant_transition(self, self.slot, self.supporter, 'withdraw')
+        )
+        self.assertEqual(self.activity.registrations.get(user=self.supporter).status, 'withdrawn')

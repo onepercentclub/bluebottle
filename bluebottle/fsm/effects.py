@@ -204,9 +204,10 @@ class BaseRelatedTransitionEffect(Effect):
         return '<Related Transition Effect: {} on {}>'.format(self.transition, list(self.instances))
 
     def to_html(self):
-        if self.conditions:
+        all_conditions = self.conditions + self.transition_effect_class.conditions
+        if all_conditions:
             conditions = []
-            for c in self.conditions:
+            for c in all_conditions:
                 try:
                     conditions.append(c.__doc__ or str(c))
                 except TypeError:
@@ -223,11 +224,14 @@ class BaseRelatedTransitionEffect(Effect):
 
 
 def RelatedTransitionEffect(
-        _relation, transition, field='states', conditions=None, description=None, display=True
+        _relation, transition, field='states', conditions=None, description=None, display=True,
+        related_conditions=None
 ):
     _transition = transition
     _conditions = conditions or []
-    _transition_effect_class = TransitionEffect(transition, field, display=display)
+    _transition_effect_class = TransitionEffect(
+        transition, field, conditions=related_conditions, display=display
+    )
     _description = description
 
     class _RelatedTransitionEffect(BaseRelatedTransitionEffect):

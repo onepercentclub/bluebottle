@@ -11,7 +11,7 @@ from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.notifications.messages import TransitionMessage
 from bluebottle.notifications.models import Message
 from bluebottle.time_based.models import (
-    DateParticipant, PeriodParticipant, DateActivitySlot
+    DateParticipant, PeriodParticipant, DateActivitySlot, Team
 )
 from bluebottle.utils.utils import get_current_timezone_for_location
 
@@ -38,6 +38,32 @@ def get_slot_info(slot):
         'end_time': defaultfilters.time(end),
         'timezone': start.strftime('%Z')
     }
+
+
+class TeamActionLinkMixin:
+    """
+    Point the action link to the team on the activity page.
+    Works for a Team, objects with a `team` (e.g. team slots, team members)
+    and registrations (via `teams`).
+    """
+
+    def get_team(self):
+        if isinstance(self.obj, Team):
+            return self.obj
+        if hasattr(self.obj, 'team'):
+            return self.obj.team
+        if hasattr(self.obj, 'teams'):
+            return self.obj.teams.first()
+
+    @property
+    def action_link(self):
+        url = self.obj.activity.get_absolute_url()
+        team = self.get_team()
+        if team:
+            return url + f"?teamId={team.pk}"
+        return url
+
+    action_title = pgettext("platform-email", "View team")
 
 
 class TimeBasedInfoMixin(object):
@@ -150,7 +176,7 @@ class ReminderSlotNotification(TimeBasedInfoMixin, TransitionMessage):
         ]
 
 
-class ReminderTeamSlotNotification(TransitionMessage):
+class ReminderTeamSlotNotification(TeamActionLinkMixin, TransitionMessage):
     """
     Reminder notification for a team activity slot
     """
@@ -176,16 +202,10 @@ class ReminderTeamSlotNotification(TransitionMessage):
             object_id=self.obj.id
         ).count() > 0
 
-    @property
-    def action_link(self):
-        return self.obj.activity.get_absolute_url()
-
-    action_title = pgettext('platform-email', 'View activity')
-
     def get_recipients(self):
         """participants that signed up"""
         return [
-            participant.user for participant in self.obj.team.accepted_participants
+            participant.user for participant in self.obj.accepted_participants
         ]
 
 
@@ -252,39 +272,6 @@ class ChangedMultipleDateNotification(TimeBasedInfoMixin, TransitionMessage):
         ]
 
 
-class TeamSlotChangedNotification(TransitionMessage):
-    """
-    Notification when slot details (date, time or location) changed for a team activity
-    """
-    subject = pgettext('platform-email', 'The details of the team activity "{title}" have changed')
-    template = 'messages/changed_team_date'
-    context = {
-        'title': 'activity.title',
-        'team_name': 'team',
-        'start': 'start',
-        'duration': 'duration',
-        'end': 'end',
-        'is_online': 'activity.is_online',
-        'location': 'location.formatted_address',
-        'timezone': 'timezone',
-    }
-
-    def attachments(self, recipient=None):
-        return [ActivityIcal(self.obj).to_attachments()]
-
-    @property
-    def action_link(self):
-        return self.obj.activity.get_absolute_url()
-
-    action_title = pgettext('platform-email', 'View activity')
-
-    def get_recipients(self):
-        """team members"""
-        return [
-            participant.user for participant in self.obj.team.accepted_participants
-        ]
-
-
 class ActivitySucceededManuallyNotification(TransitionMessage):
     """
     The activity was set to succeeded manually
@@ -332,7 +319,7 @@ class ParticipantAddedNotification(TransitionMessage):
             return []
 
 
-class TeamAddedNotification(TransitionMessage):
+class TeamAddedNotification(TeamActionLinkMixin, TransitionMessage):
     """
     A team was added manually (through back-office)
     """
@@ -342,37 +329,6 @@ class TeamAddedNotification(TransitionMessage):
     context = {
         "title": "activity.title",
     }
-
-    @property
-    def action_link(self):
-        return self.obj.activity.get_absolute_url()
-
-    action_title = pgettext("platform-email", "View activity")
-
-    def get_recipients(self):
-        """participant"""
-        if self.obj.user:
-            return [self.obj.user]
-        else:
-            return []
-
-
-class TeamParticipantAddedNotification(TransitionMessage):
-    """
-    A participant was added to a team manually (through back-office)
-    """
-    subject = pgettext('platform-email', 'You have been added to a team on "{site_name}" 🎉')
-    template = 'messages/team_participant_added'
-    context = {
-        'title': 'activity.title',
-        'team_name': 'team.name',
-    }
-
-    @property
-    def action_link(self):
-        return self.obj.activity.get_absolute_url()
-
-    action_title = pgettext('platform-email', 'View activity')
 
     def get_recipients(self):
         """participant"""
@@ -488,29 +444,6 @@ class ParticipantJoinedNotification(TimeBasedInfoMixin, TransitionMessage):
         return [self.obj.user]
 
 
-class TeamParticipantJoinedNotification(TransitionMessage):
-    """
-    The participant joined
-    """
-    subject = pgettext('platform-email', 'You have registered your team for "{title}"')
-    template = 'messages/team_participant_joined'
-    context = {
-        'title': 'activity.title',
-    }
-
-    delay = 60
-
-    @property
-    def action_link(self):
-        return self.obj.activity.get_absolute_url()
-
-    action_title = pgettext('platform-email', 'View activity')
-
-    def get_recipients(self):
-        """team captain"""
-        return [self.obj.owner]
-
-
 class ParticipantChangedNotification(TimeBasedInfoMixin, TransitionMessage):
     """
     The participant withdrew or applied to a slot when already applied to other slots
@@ -542,51 +475,6 @@ class ParticipantAppliedNotification(TimeBasedInfoMixin, TransitionMessage):
     template = 'messages/participant_applied'
     context = {
         'title': 'activity.title',
-    }
-    delay = 60
-
-    @property
-    def action_link(self):
-        return self.obj.activity.get_absolute_url()
-
-    action_title = pgettext('platform-email', 'View activity')
-
-    def get_recipients(self):
-        """participant"""
-        return [self.obj.user]
-
-
-class TeamParticipantAppliedNotification(TimeBasedInfoMixin, TransitionMessage):
-    """
-    The participant joined as a team joined
-    """
-    subject = pgettext('platform-email', 'You have registered your team for "{title}"')
-    template = 'messages/team_participant_applied'
-    context = {
-        'title': 'activity.title',
-    }
-    delay = 60
-
-    @property
-    def action_link(self):
-        return self.obj.activity.get_absolute_url()
-
-    action_title = pgettext('platform-email', 'View activity')
-
-    def get_recipients(self):
-        """participant"""
-        return [self.obj.user]
-
-
-class TeamMemberJoinedNotification(TimeBasedInfoMixin, TransitionMessage):
-    """
-    The participant joined as a team joined
-    """
-    subject = pgettext('platform-email', 'You have joined {team_name} for "{title}"')
-    template = 'messages/team_member_joined'
-    context = {
-        'title': 'activity.title',
-        'team_name': 'team.name'
     }
     delay = 60
 
@@ -674,18 +562,18 @@ class ParticipantRemovedNotification(TransitionMessage):
 
 class TeamParticipantRemovedNotification(TransitionMessage):
     """
-    The participant was removed from the activity
+    The team of the participant was removed from the activity
     """
     subject = pgettext('platform-email', 'Your team participation in ‘{title}’ has been cancelled')
     template = 'messages/team_participant_removed'
     context = {
-        'title': 'activity.title',
+        'title': 'team.activity.title',
         'team_name': 'team.name',
     }
 
     @property
     def action_link(self):
-        return self.obj.activity.get_absolute_url()
+        return self.obj.team.activity.get_absolute_url()
 
     action_title = pgettext('platform-email', 'View activity')
 
@@ -860,7 +748,7 @@ class ManagerParticipantAddedOwnerNotification(TransitionMessage):
             return []
 
 
-class ManagerTeamAddedOwnerNotification(TransitionMessage):
+class ManagerTeamAddedOwnerNotification(TeamActionLinkMixin, TransitionMessage):
     """
     A team added notify owner
     """
@@ -868,12 +756,6 @@ class ManagerTeamAddedOwnerNotification(TransitionMessage):
     subject = pgettext("platform-email", 'A team has been added to your activity "{title}" 🎉')
     template = "messages/teams/manager_team_added"
     context = {"title": "activity.title", "participant_name": "user.full_name"}
-
-    @property
-    def action_link(self):
-        return self.obj.activity.get_absolute_url()
-
-    action_title = pgettext("platform-email", "View this activity")
 
     def get_recipients(self):
         """activity owner"""

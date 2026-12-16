@@ -236,6 +236,14 @@ class DateActivity(TimeBasedActivity):
         ).order_by('start', 'id')
 
     @property
+    def upcoming_slots(self):
+        if not self.pk:
+            return DateActivitySlot.objects.none()
+        return self.slots.filter(
+            models.Q(start__gt=timezone.now()) | models.Q(start__isnull=True)
+        )
+
+    @property
     def active_durations(self):
         # Avoid the effects of activity setting duration status directly, participants should do that
         return []
@@ -729,6 +737,13 @@ class ScheduleActivity(RegistrationActivity):
         null=True, blank=True, on_delete=models.SET_NULL
     )
 
+    team_participant_limit = models.PositiveIntegerField(
+        _('participant limit per team'),
+        help_text=_('Number of participants that can join each team. Leave empty for no limit.'),
+        null=True,
+        blank=True,
+    )
+
     @property
     def accepted_participants(self):
         if self.pk:
@@ -1031,6 +1046,15 @@ class DateParticipant(Participant):
     document = PrivateDocumentField(
         blank=True, null=True, view_name="date-participant-document"
     )
+
+    @property
+    def slot_contributions(self):
+        if self.pk:
+            return self.contributions.filter(
+                timecontribution__contribution_type=ContributionTypeChoices.date
+            )
+        else:
+            return []
 
     @property
     def answer(self):
@@ -1628,8 +1652,24 @@ class Team(TriggerMixin, models.Model):
         blank=True
     )
 
+    participant_limit = models.PositiveIntegerField(
+        _('participant limit for this team'),
+        help_text=_(
+            'Number of participants that can join this team. '
+            'Leave empty to use the participant limit per team of the activity.'
+        ),
+        null=True,
+        blank=True,
+    )
+
     status = models.CharField(max_length=40)
     created = models.DateTimeField(default=timezone.now)
+
+    @property
+    def effective_participant_limit(self):
+        if self.participant_limit is not None:
+            return self.participant_limit
+        return getattr(self.activity, 'team_participant_limit', None)
 
     @property
     def owner(self):

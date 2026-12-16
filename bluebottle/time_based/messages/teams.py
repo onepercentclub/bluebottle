@@ -83,6 +83,12 @@ class UserTeamScheduledNotification(UserTeamNotification):
     )
     template = "messages/teams/user_team_scheduled"
 
+    @property
+    def action_link(self):
+        return self.obj.activity.get_absolute_url() + f"?teamId={self.obj.pk}"
+
+    action_title = pgettext("platform-email", "View team")
+
     def get_slot(self):
         return self.obj.slots.first()
 
@@ -198,20 +204,32 @@ class UserTeamMemberWithdrewNotification(UserTeamMemberNotification):
     template = "messages/teams/user_teammember_withdrew"
 
 
-class UserTeamMemberScheduledNotification(UserTeamNotification):
+class UserTeamMemberTeamWithdrewNotification(UserTeamMemberNotification):
+    """
+    The team of the participant withdrew from the activity
+    """
+
+    subject = pgettext(
+        "platform-email", 'Your team has withdrawn from the activity "{title}"'
+    )
+    template = "messages/teams/user_teammember_team_withdrew"
+    link_to_overview = True
+
+
+class UserTeamMemberScheduledNotification(UserTeamScheduledNotification):
     """
     Your team has been scheduled for activity
     """
 
-    subject = pgettext(
-        "platform-email", 'Your team has been scheduled for the activity "{title}"'
-    )
     template = "messages/teams/user_teammember_scheduled"
 
-    def get_context(self, recipient):
-        context = super().get_context(recipient)
-        context["slot"] = get_slot_info(self.obj.team.slots.first())
-        return context
+    def get_recipients(self):
+        """team members"""
+        return [
+            team_member.user for team_member in
+            self.obj.team_members.filter(status='active').exclude(user=self.obj.user)
+            if team_member.user
+        ]
 
 
 class UserTeamDetailsChangedNotification(TransitionMessage):

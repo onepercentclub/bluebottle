@@ -158,6 +158,11 @@ class TeamMemberStateMachine(ModelStateMachine):
     active = State(_("Active"), "active", _("This team member is active."))
     removed = State(_("Removed"), "removed", _("This team member is removed."))
     withdrawn = State(_("Withdrawn"), "withdrawn", _("This team member is withdrawn."))
+    auto_withdrawn = State(
+        _("Withdrawn with team"),
+        "auto_withdrawn",
+        _("This team member is withdrawn, because the team has withdrawn."),
+    )
     cancelled = State(_("Cancelled"), "cancelled", _("This team member is cancelled."))
     rejected = State(_("Rejected"), "rejected", _("This team member is rejected."))
 
@@ -232,6 +237,24 @@ class TeamMemberStateMachine(ModelStateMachine):
         permission=is_owner,
         description=_("Re-apply to team."),
         automatic=False,
+    )
+
+    auto_withdraw = Transition(
+        [active],
+        auto_withdrawn,
+        name=_("Auto withdraw"),
+        passed_label=_("withdrawn"),
+        automatic=True,
+        description=_("Withdraw this team member, because the team has withdrawn."),
+    )
+
+    auto_reapply = Transition(
+        auto_withdrawn,
+        active,
+        name=_("Auto re-apply"),
+        passed_label=_("re-applied"),
+        automatic=True,
+        description=_("Re-apply this team member, because the team has rejoined."),
     )
 
     reject = Transition(

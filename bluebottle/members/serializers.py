@@ -772,7 +772,7 @@ class MemberProfileSerializer(ModelSerializer):
             'id', 'first_name', 'last_name', 'about_me', 'full_name', 'required',
             'birthdate', 'segments', 'phone_number',
             'location', 'place', 'themes', 'skills', 'email',
-            'search_distance', 'any_search_distance', 'exclude_online',
+            'search_distance', 'any_search_distance', 'show_online_activities',
             'matching_options_set', 'remote_id', 'avatar',
             'subscribed', 'receive_reminder_emails', 'campaign_notifications',
             'has_usable_password', 'avatar', 'gender', 'translate_user_content',

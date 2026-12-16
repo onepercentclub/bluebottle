@@ -1,6 +1,7 @@
 from datetime import datetime, time
 
 import dateutil
+from django.core.validators import MinValueValidator
 from django.db.models import Count, Sum
 from django.db.models.functions import Trunc
 from django.utils.timezone import now, get_current_timezone
@@ -436,6 +437,11 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
         related_link_url_kwarg='activity_id',
     )
 
+    def validate_team_participant_limit(self, value):
+        if value is not None:
+            MinValueValidator(0)(value)
+        return value
+
     @property
     def export_view_name(self):
         if self.instance and self.instance.team_activity == "teams":
@@ -453,6 +459,7 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
             "location",
             "location_hint",
             "team_activity",
+            "team_participant_limit",
             "teams",
             "my_interest",
             "interests",
@@ -553,6 +560,7 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
 
     date_info = serializers.SerializerMethodField()
     location_info = serializers.SerializerMethodField()
+    slot_count = serializers.SerializerMethodField()
 
     contributors = RelatedLinkFieldByStatus(
         read_only=True,
@@ -606,6 +614,12 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
             .filter(status__in=["accepted", "participating"])
             .count()
         )
+
+    def get_slot_count(self, obj):
+        slots = obj.slots.exclude(status__in=['draft', 'cancelled'])
+        # Date filters are ignored on purpose, unlike date_info.total.
+        # Past activities fall back to all slots, like the preview serializer.
+        return slots.filter(start__gte=now()).count() or slots.count()
 
     def get_filtered_slots(self, obj, only_upcoming=False):
 
@@ -785,6 +799,7 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
             'preparation',
             'interests',
         )
+        meta_fields = TimeBasedBaseSerializer.Meta.meta_fields + ('slot_count',)
 
     class JSONAPIMeta(TimeBasedBaseSerializer.JSONAPIMeta):
         resource_name = 'activities/time-based/dates'

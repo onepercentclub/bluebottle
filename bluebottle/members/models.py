@@ -515,17 +515,15 @@ class AuthenticationMethod(PolymorphicModel):
     )
     secondary = models.BooleanField(
         _('Secondary'),
-        help_text=_('Secondary authentication methods are shown with less emphasis in the authentication flow'),
+        help_text=_('Secondary authentication methods are shown with less emphasis in the authentication flow.'),
         default=False
     )
 
     class JSONAPIMeta:
         resource_name = 'authentication-methods'
 
-    method = None
-
     def __str__(self):
-        return _("{method} authentication").format(method=self.method)
+        return str(self._meta.verbose_name)
 
 
 class SingletonAuthenticationMixin(models.Model):
@@ -597,10 +595,11 @@ class PasswordAuthentication(SingletonAuthenticationMixin, TranslatableModel, Au
 
     objects = TranslatablePolymorphicManager()
 
+    class Meta:
+        verbose_name = _('Email & password')
+
     class JSONAPIMeta:
         resource_name = 'authentication-methods/password'
-
-    method = _('Email/Password')
 
     @classmethod
     def is_enabled(cls):
@@ -623,7 +622,8 @@ class FacebookAuthentication(SingletonAuthenticationMixin, AuthenticationMethod)
     class JSONAPIMeta:
         resource_name = 'authentication-methods/facebook'
 
-    method = 'Facebook'
+    class Meta:
+        verbose_name = _('Facebook login')
 
 
 class GoogleAuthentication(SingletonAuthenticationMixin, AuthenticationMethod):
@@ -633,11 +633,12 @@ class GoogleAuthentication(SingletonAuthenticationMixin, AuthenticationMethod):
     class JSONAPIMeta:
         resource_name = 'authentication-methods/google'
 
-    method = 'Google'
+    class Meta:
+        verbose_name = _('Google login')
 
 
 class SAMLAuthentication(AuthenticationMethod):
-    entity_id = models.CharField(_('Entity id'), blank=True, unique=True)
+    entity_id = models.CharField(_('Entity ID'), blank=True, unique=True)
     organization = models.ForeignKey('organizations.Organization', on_delete=models.CASCADE)
 
     remote_id_attribute = models.CharField(_('Remote id attribute'), default='nameId')
@@ -658,13 +659,13 @@ class SAMLAuthentication(AuthenticationMethod):
     metadata_file = models.FileField(upload_to='members/saml-metadata', null=True, blank=True)
 
     admin_login_enabled = models.BooleanField(
-        _('Admin login enabled'), default=True, help_text=_('Let users login into to the admin using SSO')
+        _('Admin login enabled'), default=True, help_text=_('Let users log in to the admin using SSO')
     )
 
     restricted_ips = ArrayField(
         models.GenericIPAddressField(),
         verbose_name=_('Restricted IP addresses'),
-        help_text=_('Restrict access to the method to these IP adresses'),
+        help_text=_('Restrict access to this method to these IP addresses.'),
         blank=True,
         default=list,
     )
@@ -674,9 +675,12 @@ class SAMLAuthentication(AuthenticationMethod):
         help_text=_('Provision user on login. Disable this if the platform implments SCIM')
     )
     debug = models.BooleanField(
-        _('Debug'), default=False, help_text=_('Log more data, to make it easier to debug the intergration')
+        _('Debug'), default=False, help_text=_('Log more data to make it easier to debug the integration.')
     )
     strict = models.BooleanField(_('Strict'), default=False, help_text=_('Be more strict when checking login requests'))
+
+    class Meta:
+        verbose_name = _('SAML')
 
     def save(self, *args, **kwargs):
         if not self.entity_id and self.organization:
@@ -752,22 +756,30 @@ class SAMLAuthentication(AuthenticationMethod):
         if self.certificate:
             return self.certificate.not_valid_after_utc
 
+    idp_certificate_expiration.fget.short_description = _('IdP certificate expiration')
+
     @property
     def single_signon_url(self):
         if self.idp_metadata:
             return self.idp_metadata['idp']['singleSignOnService']['url']
 
+    single_signon_url.fget.short_description = _('Single sign-on URL')
+
     @property
     def redirect_url(self):
-        return connection.tenant.build_absolute_url(
-            reverse('token-auth:saml-redirect', args=(self.pk, ))
-        )
+        if self.pk:
+            return connection.tenant.build_absolute_url(
+                reverse('token-auth:saml-redirect', args=(self.pk, ))
+            )
+    redirect_url.fget.short_description = _('Redirect URL')
 
     @property
     def metadata_url(self):
-        return connection.tenant.build_absolute_url(
-            reverse('token-auth:saml-metadata', args=(self.pk, ))
-        )
+        if self.pk:
+            return connection.tenant.build_absolute_url(
+                reverse('token-auth:saml-metadata', args=(self.pk, ))
+            )
+    metadata_url.fget.short_description = _('Metadata URL')
 
     @property
     def name_id_format(self):
@@ -779,9 +791,10 @@ class SAMLAuthentication(AuthenticationMethod):
     class JSONAPIMeta:
         resource_name = 'authentication-methods/saml'
 
-    @property
-    def method(self):
-        return _('SAML for {organization}'.format(organization=self.organization.name))
+    def __str__(self):
+        return str(_('{method} for {organization}'.format(
+            method=str(super().__str__()), organization=self.organization.name)
+        ))
 
 
 class SAMLSegmentMapping(models.Model):
@@ -791,7 +804,7 @@ class SAMLSegmentMapping(models.Model):
     source_attribute = models.CharField(_('Source attribute'))
     segment_type = models.ForeignKey('segments.segmenttype', on_delete=models.CASCADE)
 
-    class Meta(object):
+    class Meta:
         verbose_name_plural = _('SAML segment mappings')
         verbose_name = _('SAML segment mapping')
 
@@ -812,7 +825,7 @@ class SAMLGroupMapping(models.Model):
     staff = models.BooleanField(_('Staff'), default=False)
     superuser = models.BooleanField(_('Super user'), default=False)
 
-    class Meta(object):
+    class Meta:
         verbose_name_plural = _('SAML group mappings')
         verbose_name = _('SAML group mapping')
 

@@ -52,10 +52,21 @@ def convert_to_uuid(apps, schema_editor):
             'ALTER COLUMN "id" DROP DEFAULT'
         )
 
+        # Postgres does not allow subqueries in USING, so derive a random
+        # looking uuid from md5(salt || old id). The salt is random per run, so
+        # the ids can not be guessed, while the same old id maps to the same
+        # uuid in every column. Set the version / variant bits to get a valid
+        # version 4 uuid.
+        salt = uuid.uuid4().hex
         for table, column in UUID_COLUMNS:
+            digest = f"md5('{salt}' || {quote(column)}::text)"
             schema_editor.execute(
                 f'ALTER TABLE {quote(table)} ALTER COLUMN {quote(column)} '
-                f'TYPE uuid USING lpad(to_hex({quote(column)}), 32, \'0\')::uuid'
+                f'TYPE uuid USING ('
+                f"substr({digest}, 1, 12) || '4' || substr({digest}, 14, 3) || "
+                f"substr('89ab', (get_byte(decode({digest}, 'hex'), 8) & 3) + 1, 1) || "
+                f'substr({digest}, 18, 15)'
+                f')::uuid'
             )
 
         for table, name, column, (target_table, target_column) in foreign_keys:

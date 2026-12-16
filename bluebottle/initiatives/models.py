@@ -239,9 +239,9 @@ class Initiative(TriggerMixin, ValidatedModelMixin, models.Model):
     def save(self, **kwargs):
         if self.slug in ["", "new"]:
             if self.title and slugify(self.title):
-                self.slug = slugify(self.title)
+                max_length = self._meta.get_field("slug").max_length
+                self.slug = slugify(self.title)[:max_length].rstrip("-")
                 if not self.slug:
-                    # If someone uses only special chars as title then construct a slug
                     self.slug = "in-{}".format(
                         self.__class__.objects.all().aggregate(Max("id"))["id__max"]
                         or 0 + 1
@@ -280,9 +280,9 @@ SEARCH_FILTERS = {
     "country": (_("Country"), _("Select country")),
     "date": (_("Date"), _('Select a date')),
     "distance": (_("Distance"), _("Select distance")),
-    "is_online": (_("Online / In-person"), _("Make a choice")),
+    "is_online": (_("Where"), _("Make a choice")),
     "skill": (_("Skill"), _("Select a skill")),
-    "team_activity": (_("Individual / Team"), _("Make a choice")),
+    "team_activity": (_("Sign up"), _("Make a choice")),
     "theme": (_("Theme"), _("Select a theme")),
     "category": (_("Category"), _("Select a category")),
     "office": (_("Work location"), _("Select work location")),
@@ -325,6 +325,14 @@ def get_office_restriction_values():
     return list(OfficeRestrictionChoices.values.keys())
 
 
+class ActivityCardLocationChoices(models.TextChoices):
+    NEIGHBOURHOOD = 'neighbourhood', _('Neighbourhood')
+    NEIGHBOURHOOD_CITY = 'neighbourhood_city', _('Neighbourhood + city')
+    CITY = 'city', _('City')
+    CITY_REGION = 'city_region', _('City + region')
+    CITY_COUNTRY = 'city_country', _('City + country')
+
+
 class InitiativePlatformSettings(BasePlatformSettings):
     ACTIVITY_TYPES = (
         ("funding", _("Funding")),
@@ -347,7 +355,6 @@ class InitiativePlatformSettings(BasePlatformSettings):
         ("disabled", _("Disable")),
         ("per_activity", _("Enable")),
     )
-
     activity_types = MultiSelectField(max_length=300, choices=ACTIVITY_TYPES)
     team_activities = models.BooleanField(
         default=False,
@@ -528,6 +535,17 @@ class InitiativePlatformSettings(BasePlatformSettings):
         help_text=_(
             "Review initiatives and activities. Activities created within an initiative will not "
             "need to be reviewed. Crowdfunding activities will always need to be reviewed"
+        ),
+    )
+
+    card_location_display = models.CharField(
+        _('Activity card location'),
+        max_length=32,
+        choices=ActivityCardLocationChoices.choices,
+        default=ActivityCardLocationChoices.CITY_COUNTRY,
+        help_text=_(
+            'Choose how locations appear on activity cards. '
+            'Activity detail pages always show the full location.'
         ),
     )
 

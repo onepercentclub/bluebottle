@@ -5,7 +5,15 @@ from bluebottle.initiatives.tests.factories import (
 )
 from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
-from bluebottle.test.utils import BluebottleTestCase
+from bluebottle.test.utils import BluebottleTestCase, TriggerTestCase
+from bluebottle.time_based.messages import TeamParticipantRemovedNotification
+from bluebottle.time_based.messages.teams import (
+    ManagerTeamRemovedNotification,
+    UserTeamMemberScheduledNotification,
+    UserTeamRemovedNotification,
+    UserTeamScheduledNotification,
+)
+from bluebottle.time_based.states.teams import TeamMemberStateMachine
 from bluebottle.time_based.tests.factories import (
     ScheduleActivityFactory,
     TeamFactory,
@@ -181,6 +189,34 @@ class TeamTriggerTestCase(BluebottleTestCase):
             "failed",
         )
 
+    def test_remove_with_team_members(self):
+        team_member = TeamMemberFactory.create(team=self.team)
+        mail.outbox = []
+
+        self.team.states.remove(save=True)
+
+        team_member.refresh_from_db()
+        self.assertEqual(team_member.status, "removed")
+
+        self.assertEqual(len(mail.outbox), 3)
+        member_mails = [
+            message for message in mail.outbox if message.to == [team_member.user.email]
+        ]
+        self.assertEqual(len(member_mails), 1)
+        self.assertEqual(
+            member_mails[0].subject,
+            f"Your team participation in ‘{self.activity.title}’ has been cancelled",
+        )
+
+        captain_mails = [
+            message for message in mail.outbox if message.to == [self.captain.email]
+        ]
+        self.assertEqual(len(captain_mails), 1)
+        self.assertEqual(
+            captain_mails[0].subject,
+            f'Your team was removed from the activity "{self.activity.title}"',
+        )
+
     def test_readd(self):
         self.team.states.remove(save=True)
         self.team.states.readd(save=True)
@@ -245,6 +281,12 @@ class TeamMemberTriggerTestCase(BluebottleTestCase):
             mail.outbox[-2].subject,
             f"You are now part of {self.team.user.full_name}'s team on Test",
         )
+
+    def test_initiate_member_message_text(self):
+        body = mail.outbox[-2].body
+
+        self.assertIn(f"You have joined {self.team.user.full_name}", body)
+        self.assertNotIn("Your have joined", body)
 
     def test_withdraw(self):
         self.team_member.states.withdraw(save=True)
@@ -376,3 +418,65 @@ class SecondTeamMemberTriggerTestCase(BluebottleTestCase):
         self.assertEqual(self.other_team.status, "accepted")
         self.assertEqual(self.team_member.status, "active")
         self.assertEqual(self.other_team_member.status, "active")
+
+
+class TeamNotificationTriggerTestCase(TriggerTestCase):
+    def setUp(self):
+        self.captain = BlueBottleUserFactory.create()
+        initiative = InitiativeFactory.create()
+        self.activity = ScheduleActivityFactory.create(
+            team_activity='teams', initiative=initiative
+        )
+        initiative.states.submit()
+        initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+
+        self.team = TeamFactory.create(activity=self.activity, user=self.captain)
+        self.team_member = TeamMemberFactory.create(team=self.team)
+        self.captain_member = self.team.team_members.get(user=self.captain)
+
+    def test_remove_team(self):
+        self.model = self.team
+        self.model.states.remove()
+
+        with self.execute():
+            self.assertNotificationEffect(
+                UserTeamRemovedNotification, [self.captain]
+            )
+            self.assertNotificationEffect(
+                ManagerTeamRemovedNotification, [self.activity.owner]
+            )
+            self.assertTransitionEffect(
+                TeamMemberStateMachine.auto_remove, self.team_member
+            )
+            self.assertTransitionEffect(
+                TeamMemberStateMachine.auto_remove, self.captain_member
+            )
+
+    def test_auto_remove_team_member(self):
+        self.model = self.team_member
+        self.model.states.auto_remove()
+
+        with self.execute():
+            self.assertNotificationEffect(
+                TeamParticipantRemovedNotification, [self.team_member.user]
+            )
+
+    def test_auto_remove_captain(self):
+        self.model = self.captain_member
+        self.model.states.auto_remove()
+
+        with self.execute():
+            self.assertNoNotificationEffect(TeamParticipantRemovedNotification)
+
+    def test_schedule_team(self):
+        self.model = self.team
+        self.model.states.schedule()
+
+        with self.execute():
+            self.assertNotificationEffect(
+                UserTeamScheduledNotification, [self.captain]
+            )
+            self.assertNotificationEffect(
+                UserTeamMemberScheduledNotification, [self.team_member.user]
+            )

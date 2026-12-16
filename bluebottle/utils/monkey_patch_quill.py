@@ -8,6 +8,9 @@ MEDIA_JS = [
     static('django_quill/quill.imageCompressor.min.js'),
     static('django_quill/quill-resize-module.min.js'),
     static('django_quill/django_quill.js'),
+    static('admin/js/quill.imageUploader.min.js'),
+    static('admin/js/quill.htmlEditButton.min.js'),
+    static('django_quill/widget.js'),
 ]
 MEDIA_CSS = [
     static('django_quill/quill.snow.css'),

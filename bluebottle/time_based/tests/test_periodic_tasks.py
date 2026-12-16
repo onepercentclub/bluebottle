@@ -19,25 +19,30 @@ from bluebottle.notifications.models import Message
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory
 from bluebottle.test.utils import BluebottleTestCase
+from bluebottle.time_based.tests.factories import (
+    DateActivityFactory,
+    DateParticipantFactory, DateActivitySlotFactory,
+    DateRegistrationFactory,
+    DeadlineActivityFactory,
+    DeadlineRegistrationFactory,
+    PeriodicActivityFactory,
+    PeriodicRegistrationFactory,
+    ScheduleActivityFactory,
+    ScheduleParticipantFactory,
+    ScheduleRegistrationFactory,
+    ScheduleSlotFactory,
+    TeamFactory,
+    TeamMemberFactory,
+)
 from bluebottle.time_based.tasks import (
     date_activity_tasks,
+    deadline_activity_tasks,
     periodic_activity_tasks,
     periodic_slot_tasks,
     schedule_activity_tasks,
     schedule_slot_tasks,
     team_schedule_slot_tasks,
-)
-from bluebottle.time_based.tests.factories import (
-    DateActivityFactory,
-    DateParticipantFactory, DateActivitySlotFactory,
-    DateRegistrationFactory,
-    PeriodicActivityFactory,
-    PeriodicRegistrationFactory,
-    ScheduleActivityFactory,
-    ScheduleParticipantFactory,
-    ScheduleSlotFactory,
-    TeamFactory,
-    TeamMemberFactory,
+    time_contribution_tasks,
 )
 from bluebottle.time_based.triggers import slots
 
@@ -75,14 +80,14 @@ class TimeBasedActivityPeriodicTasksTestCase():
 
         self.assertEqual(self.activity.status, 'expired')
 
-    def test_full_after_registration_deadline(self):
+    def test_registration_closed_after_registration_deadline(self):
         self.participant_factory.create(activity=self.activity)
         self.run_task(self.after_registration_deadline)
 
         with LocalTenant(self.tenant, clear_tenant=True):
             self.activity.refresh_from_db()
 
-        self.assertEqual(self.activity.status, 'full')
+        self.assertEqual(self.activity.status, 'registration_closed')
 
 
 class DateActivityPeriodicTasksTest(TimeBasedActivityPeriodicTasksTestCase, BluebottleTestCase):
@@ -140,6 +145,26 @@ class DateActivityPeriodicTasksTest(TimeBasedActivityPeriodicTasksTestCase, Blue
             ) + timedelta(days=1),
             timezone.get_current_timezone()
         )
+
+    @property
+    def on_registration_deadline(self):
+        return make_aware(
+            datetime(
+                self.activity.registration_deadline.year,
+                self.activity.registration_deadline.month,
+                self.activity.registration_deadline.day
+            ),
+            timezone.get_current_timezone()
+        )
+
+    def test_registration_closed_on_registration_deadline(self):
+        self.participant_factory.create(activity=self.activity)
+        self.run_task(self.on_registration_deadline)
+
+        with LocalTenant(self.tenant, clear_tenant=True):
+            self.activity.refresh_from_db()
+
+        self.assertEqual(self.activity.status, 'registration_closed')
 
     def test_reminder_single_date(self):
         eng = BlueBottleUserFactory.create(primary_language='en')
@@ -592,9 +617,217 @@ class DateActivityPeriodicTasksTest(TimeBasedActivityPeriodicTasksTestCase, Blue
         with LocalTenant(self.tenant, clear_tenant=True):
             self.activity.refresh_from_db()
 
-        # Activity should NOT expire - it should be 'full' instead
+        # Activity should NOT expire - it should be registration_closed instead
         self.assertNotEqual(self.activity.status, 'expired')
+        self.assertEqual(self.activity.status, 'registration_closed')
+
+    def test_registration_closed_from_full_after_registration_deadline(self):
+        self.slot.capacity = 1
+        self.slot.save()
+        registration = DateRegistrationFactory.create(
+            status='accepted', activity=self.activity
+        )
+        DateParticipantFactory.create(
+            registration=registration,
+            slot=self.slot,
+        )
+        self.slot.refresh_from_db()
+        self.activity.refresh_from_db()
+        self.assertEqual(self.slot.status, 'full')
         self.assertEqual(self.activity.status, 'full')
+
+        self.run_task(self.after_registration_deadline)
+
+        with LocalTenant(self.tenant, clear_tenant=True):
+            self.activity.refresh_from_db()
+            self.slot.refresh_from_db()
+
+        self.assertEqual(self.activity.status, 'registration_closed')
+        self.assertEqual(self.slot.status, 'registration_closed')
+
+
+class DeadlineActivityPeriodicTasksTest(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.initiative = InitiativeFactory.create(status='approved')
+        self.activity = DeadlineActivityFactory.create(
+            initiative=self.initiative,
+            review=False,
+            capacity=1,
+        )
+        self.activity.states.publish(save=True)
+        self.tenant = connection.tenant
+
+    @property
+    def after_registration_deadline(self):
+        return make_aware(
+            datetime(
+                self.activity.registration_deadline.year,
+                self.activity.registration_deadline.month,
+                self.activity.registration_deadline.day
+            ) + timedelta(days=1),
+            timezone.get_current_timezone()
+        )
+
+    def run_task(self, when):
+        with mock.patch.object(timezone, 'now', return_value=when):
+            with mock.patch('bluebottle.time_based.periodic_tasks.date') as mock_date:
+                mock_date.today.return_value = when.date()
+                mock_date.side_effect = lambda *args, **kw: date(*args, **kw)
+                deadline_activity_tasks()
+
+    def test_registration_closed_from_full_after_registration_deadline(self):
+        user = BlueBottleUserFactory.create()
+        DeadlineRegistrationFactory.create(
+            activity=self.activity,
+            user=user,
+            as_user=user,
+        )
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.status, 'full')
+
+        self.run_task(self.after_registration_deadline)
+
+        with LocalTenant(self.tenant, clear_tenant=True):
+            self.activity.refresh_from_db()
+
+        self.assertEqual(self.activity.status, 'registration_closed')
+
+    def test_succeed_participants_when_started(self):
+        activity = DeadlineActivityFactory.create(
+            initiative=self.initiative,
+            review=False,
+            capacity=5,
+            start=date.today() + timedelta(days=5),
+            deadline=date.today() + timedelta(days=20),
+        )
+        activity.states.publish(save=True)
+
+        user = BlueBottleUserFactory.create()
+        registration = DeadlineRegistrationFactory.create(
+            activity=activity,
+            user=user,
+            as_user=user,
+        )
+        participant = registration.participants.get()
+        contribution = participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(participant.status, "accepted")
+        self.assertEqual(contribution.status, "new")
+
+        self.run_task(
+            make_aware(
+                datetime.combine(activity.start - timedelta(days=1), time(12)),
+                timezone.get_current_timezone(),
+            )
+        )
+        participant.refresh_from_db()
+        contribution.refresh_from_db()
+        self.assertEqual(participant.status, "accepted")
+        self.assertEqual(contribution.status, "new")
+
+        self.run_task(
+            make_aware(
+                datetime.combine(activity.start, time(12)),
+                timezone.get_current_timezone(),
+            )
+        )
+        participant.refresh_from_db()
+        contribution.refresh_from_db()
+        self.assertEqual(participant.status, "succeeded")
+        self.assertEqual(contribution.status, "succeeded")
+
+    def test_succeed_participants_when_started_and_full(self):
+        activity = DeadlineActivityFactory.create(
+            initiative=self.initiative,
+            review=False,
+            capacity=1,
+            start=date.today() + timedelta(days=5),
+            deadline=date.today() + timedelta(days=20),
+        )
+        activity.states.publish(save=True)
+
+        user = BlueBottleUserFactory.create()
+        registration = DeadlineRegistrationFactory.create(
+            activity=activity,
+            user=user,
+            as_user=user,
+        )
+        activity.refresh_from_db()
+        self.assertEqual(activity.status, "full")
+
+        self.run_task(
+            make_aware(
+                datetime.combine(activity.start, time(12)),
+                timezone.get_current_timezone(),
+            )
+        )
+        participant = registration.participants.get()
+        self.assertEqual(participant.status, "succeeded")
+        self.assertEqual(
+            participant.contributions.get(
+                timecontribution__contribution_type="period"
+            ).status,
+            "succeeded",
+        )
+
+    def test_succeed_participants_when_started_registration_closed(self):
+        activity = DeadlineActivityFactory.create(
+            initiative=self.initiative,
+            review=False,
+            capacity=5,
+            start=date.today() + timedelta(days=5),
+            registration_deadline=date.today() + timedelta(days=1),
+            deadline=date.today() + timedelta(days=20),
+        )
+        activity.states.publish(save=True)
+
+        user = BlueBottleUserFactory.create()
+        registration = DeadlineRegistrationFactory.create(
+            activity=activity,
+            user=user,
+            as_user=user,
+        )
+
+        self.run_task(
+            make_aware(
+                datetime.combine(activity.start, time(12)),
+                timezone.get_current_timezone(),
+            )
+        )
+        activity.refresh_from_db()
+        self.assertEqual(activity.status, "registration_closed")
+        participant = registration.participants.get()
+        self.assertEqual(participant.status, "succeeded")
+
+    def test_started_does_not_succeed_pending_participants(self):
+        activity = DeadlineActivityFactory.create(
+            initiative=self.initiative,
+            review=True,
+            capacity=5,
+            start=date.today() + timedelta(days=5),
+            deadline=date.today() + timedelta(days=20),
+        )
+        activity.states.publish(save=True)
+
+        user = BlueBottleUserFactory.create()
+        registration = DeadlineRegistrationFactory.create(
+            activity=activity,
+            user=user,
+            as_user=user,
+        )
+        participant = registration.participants.get()
+        self.assertEqual(participant.status, "new")
+
+        self.run_task(
+            make_aware(
+                datetime.combine(activity.start, time(12)),
+                timezone.get_current_timezone(),
+            )
+        )
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, "new")
 
 
 class SlotActivityPeriodicTasksTest(BluebottleTestCase):
@@ -973,3 +1206,112 @@ class ScheduleActivityTestCase(BluebottleTestCase):
         self.assertEqual(self.activity.status, "succeeded")
         self.assertEqual(self.participant.status, "scheduled")
         self.assertEqual(self.participant.contributions.get().status, "succeeded")
+
+
+class UnscheduledContributionsTestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.initiative = InitiativeFactory.create(status="approved")
+
+    def run_tasks(self, when, *tasks):
+        with mock.patch.object(timezone, "now", return_value=when):
+            for task in tasks:
+                task()
+
+    def create_activity(self, team_activity):
+        activity = ScheduleActivityFactory.create(
+            initiative=self.initiative,
+            team_activity=team_activity,
+            review=False,
+            registration_deadline=None,
+            duration=timedelta(hours=4),
+            deadline=(now() + timedelta(days=30)).date(),
+        )
+        activity.states.publish(save=True)
+        return activity
+
+    def create_team_participant(self):
+        team = TeamFactory.create(activity=self.create_activity("teams"))
+        return TeamMemberFactory.create(team=team).participants.get()
+
+    def contribution(self, participant):
+        return participant.contributions.get(timecontribution__contribution_type="period")
+
+    def schedule(self, slot, start):
+        slot.start = start
+        slot.duration = timedelta(hours=4)
+        slot.save()
+
+    def test_unscheduled_team_member_stays_new(self):
+        participant = self.create_team_participant()
+        self.assertEqual(participant.status, "accepted")
+        self.assertEqual(self.contribution(participant).status, "new")
+
+        self.run_tasks(now() + timedelta(days=1), time_contribution_tasks)
+
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, "accepted")
+        self.assertEqual(self.contribution(participant).status, "new")
+
+    def test_unscheduled_individual_stays_new(self):
+        user = BlueBottleUserFactory.create()
+        participant = ScheduleRegistrationFactory.create(
+            activity=self.create_activity("individuals"), user=user, as_user=user
+        ).participants.get()
+        self.assertEqual(participant.status, "accepted")
+        self.assertEqual(self.contribution(participant).status, "new")
+
+        self.run_tasks(now() + timedelta(days=1), time_contribution_tasks)
+
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, "accepted")
+        self.assertEqual(self.contribution(participant).status, "new")
+
+    def test_scheduling_individual_in_future_resets_succeeded_contribution(self):
+        user = BlueBottleUserFactory.create()
+        participant = ScheduleRegistrationFactory.create(
+            activity=self.create_activity("individuals"), user=user, as_user=user
+        ).participants.get()
+        contribution = self.contribution(participant)
+        contribution.status = "succeeded"
+        contribution.save()
+
+        self.schedule(participant.slot, now() + timedelta(days=10))
+
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, "scheduled")
+        self.assertEqual(self.contribution(participant).status, "new")
+
+        self.run_tasks(now() + timedelta(days=1), time_contribution_tasks)
+
+        self.assertEqual(self.contribution(participant).status, "new")
+
+    def test_scheduling_team_in_future_resets_succeeded_contribution(self):
+        participant = self.create_team_participant()
+        contribution = self.contribution(participant)
+        contribution.status = "succeeded"
+        contribution.save()
+
+        self.schedule(participant.slot, now() + timedelta(days=10))
+
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, "scheduled")
+        self.assertEqual(self.contribution(participant).status, "new")
+
+        self.run_tasks(now() + timedelta(days=1), time_contribution_tasks)
+
+        self.assertEqual(self.contribution(participant).status, "new")
+
+    def test_scheduled_team_member_succeeds_when_slot_finishes(self):
+        participant = self.create_team_participant()
+        self.schedule(participant.slot, now() + timedelta(days=1))
+
+        self.run_tasks(
+            now() + timedelta(days=2),
+            team_schedule_slot_tasks,
+            time_contribution_tasks,
+        )
+
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, "succeeded")
+        self.assertEqual(self.contribution(participant).status, "succeeded")

@@ -104,7 +104,7 @@ class CreateScheduleContributionEffect(Effect):
                     contribution_type=ContributionTypeChoices.period,
                     value=self.instance.activity.duration,
                     start=now(),
-                    end=now() + self.instance.activity.duration,
+                    end=None,
                     status="new",
                 )
 
@@ -143,6 +143,23 @@ class CreateRegistrationEffect(Effect):
     ]
 
 
+class LockScheduleActivityIfFullEffect(Effect):
+    """
+    Lock the activity after the participant is saved, when registrations that
+    count toward capacity have been created.
+    """
+    display = False
+
+    def post_save(self, **kwargs):
+        activity = self.instance.activity
+        if (
+            activity.capacity
+            and activity.capacity <= activity.accepted_participants.count()
+            and activity.status not in ('full', 'registration_closed')
+        ):
+            activity.states.lock(save=True)
+
+
 class CreateDateRegistrationEffect(Effect):
     title = _('Create or assign registration for this participant')
     template = 'admin/create_date_registration.html'
@@ -156,11 +173,13 @@ class CreateDateRegistrationEffect(Effect):
 
     def post_save(self, **kwargs):
         if not self.instance.registration:
-            self.instance.registration = DateRegistration.objects.create(
+            registration = DateRegistration(
                 activity=self.instance.activity,
                 user=self.instance.user,
             )
-
+            registration.execute_triggers(**self.options)
+            registration.save()
+            self.instance.registration = registration
             self.instance.save()
 
 

@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from bluebottle.activities.periodic_tasks import UnpublishedActivitiesReminderTask
 
-from bluebottle.fsm.effects import TransitionEffect
+from bluebottle.fsm.effects import TransitionEffect, RelatedTransitionEffect
 from bluebottle.fsm.periodic_tasks import ModelPeriodicTask
 from bluebottle.notifications.effects import NotificationEffect
 from bluebottle.time_based.messages import ReminderSlotNotification
@@ -15,6 +15,8 @@ from bluebottle.time_based.models import (
     PeriodicActivity,
     PeriodicSlot,
     ScheduleActivity,
+    ScheduleParticipant,
+    TeamScheduleParticipant,
     TimeContribution,
     DateActivitySlot,
     ScheduleSlot,
@@ -25,6 +27,7 @@ from bluebottle.time_based.states import (
     TimeBasedStateMachine,
     TimeContributionStateMachine,
     DateActivitySlotStateMachine,
+    DeadlineParticipantStateMachine,
     ScheduleSlotStateMachine,
 )
 from bluebottle.time_based.states.slots import PeriodicSlotStateMachine
@@ -36,11 +39,11 @@ class TimeBasedActivityRegistrationDeadlinePassedTask(ModelPeriodicTask):
     def get_queryset(self):
         return self.model.objects.filter(
             registration_deadline__lte=date.today(),
-            status__in=['open']
+            status__in=['open', 'full']
         )
 
     effects = [
-        TransitionEffect(TimeBasedStateMachine.lock, conditions=[
+        TransitionEffect(TimeBasedStateMachine.close_registration, conditions=[
             has_participants
         ]),
         TransitionEffect(TimeBasedStateMachine.expire, conditions=[
@@ -49,16 +52,36 @@ class TimeBasedActivityRegistrationDeadlinePassedTask(ModelPeriodicTask):
     ]
 
     def __str__(self):
-        return str(_("Lock an activity when the registration date has passed."))
+        return str(_("Close registration when the registration date has passed."))
+
+
+class DeadlineActivityStartedTask(ModelPeriodicTask):
+
+    def get_queryset(self):
+        return self.model.objects.filter(
+            start__lte=date.today(),
+            status__in=['open', 'full', 'registration_closed'],
+            contributors__status='accepted'
+        ).distinct()
+
+    effects = [
+        RelatedTransitionEffect(
+            'accepted_participants',
+            DeadlineParticipantStateMachine.succeed,
+        ),
+    ]
+
+    def __str__(self):
+        return str(_("Succeed the accepted participants when the start date has passed."))
 
 
 class DateActivityFinishedTask(ModelPeriodicTask):
 
     def get_queryset(self):
         return self.model.objects.filter(
-            status__in=['open', 'full']
+            status__in=['open', 'full', 'registration_closed']
         ).exclude(
-            slots__status__in=['open', 'full', 'running']
+            slots__status__in=['open', 'full', 'registration_closed', 'running']
         )
 
     effects = [
@@ -79,7 +102,7 @@ class SlotStartedTask(ModelPeriodicTask):
     def get_queryset(self):
         return self.model.objects.filter(
             start__lte=timezone.now(),
-            status__in=['open', 'full']
+            status__in=['open', 'full', 'registration_closed']
         )
 
     effects = [
@@ -95,7 +118,7 @@ class SlotFinishedTask(ModelPeriodicTask):
     def get_queryset(self):
         return self.model.objects.filter(
             start__lt=ExpressionWrapper(timezone.now() - F('duration'), output_field=DateTimeField()),
-            status__in=['open', 'full', 'running']
+            status__in=['open', 'full', 'registration_closed', 'running']
         )
 
     effects = [
@@ -113,6 +136,14 @@ class TimeContributionFinishedTask(ModelPeriodicTask):
             end__lt=timezone.now(),
             status='new',
             contributor__status__in=('accepted', 'stopped')
+        ).exclude(
+            contributor__in=ScheduleParticipant.objects.exclude(
+                status__in=('scheduled', 'succeeded')
+            )
+        ).exclude(
+            contributor__in=TeamScheduleParticipant.objects.exclude(
+                status__in=('scheduled', 'succeeded')
+            )
         )
 
     effects = [
@@ -129,8 +160,8 @@ class DateActivitySlotReminderTask(ModelPeriodicTask):
         slots = DateActivitySlot.objects.filter(
             start__lte=timezone.now() + timedelta(hours=25),
             start__gt=timezone.now() + timedelta(hours=20),
-            status__in=['open', 'full'],
-            activity__status__in=['open', 'full']
+            status__in=['open', 'full', 'registration_closed'],
+            activity__status__in=['open', 'full', 'registration_closed']
         )
         return slots
 
@@ -147,7 +178,7 @@ class DateActivitySlotReminderTask(ModelPeriodicTask):
 class ActivityFinishedTask(ModelPeriodicTask):
     def get_queryset(self):
         return self.model.objects.filter(
-            deadline__lte=date.today(), status__in=["open", "full"]
+            deadline__lte=date.today(), status__in=["open", "full", "registration_closed"]
         )
 
     effects = [
@@ -252,6 +283,7 @@ DateActivitySlot.periodic_tasks = [
 TimeContribution.periodic_tasks = [TimeContributionFinishedTask]
 
 DeadlineActivity.periodic_tasks = [
+    DeadlineActivityStartedTask,
     ActivityFinishedTask,
     TimeBasedActivityRegistrationDeadlinePassedTask,
 ]

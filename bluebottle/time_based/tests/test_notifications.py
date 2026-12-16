@@ -5,7 +5,12 @@ from bluebottle.activities.messages.activity_manager import (
 )
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
+from bluebottle.test.factory_models.geo import GeolocationFactory
 from bluebottle.test.utils import NotificationTestCase
+from django.contrib.gis.geos import Point
+from django.template import defaultfilters
+from datetime import date, timedelta
+from django.utils.timezone import now
 from bluebottle.time_based.messages import (
     ParticipantRemovedNotification, ParticipantFinishedNotification,
     ParticipantWithdrewNotification, NewParticipantNotification, ManagerParticipantAddedOwnerNotification,
@@ -13,17 +18,22 @@ from bluebottle.time_based.messages import (
     SlotCancelledNotification, ParticipantAddedNotification,
     ParticipantSlotParticipantRegisteredNotification,
     ManagerSlotParticipantRegisteredNotification,
-    ManagerSlotParticipantWithdrewNotification
+    ManagerSlotParticipantWithdrewNotification,
+    SpotOpenedNotification,
+    InterestRegisteredNotification,
+    TeamParticipantRemovedNotification,
 )
 from bluebottle.time_based.messages.activity_manager import PastActivityRegisteredNotification
 from bluebottle.time_based.messages.participants import RegisteredActivityParticipantAddedNotification
 from bluebottle.time_based.messages.registrations import ManagerRegistrationCreatedNotification, \
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification
+from bluebottle.time_based.messages.teams import UserTeamMemberScheduledNotification
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
-    RegisteredDateParticipantFactory
+    RegisteredDateParticipantFactory, InterestFactory,
+    ScheduleActivityFactory, TeamFactory, TeamMemberFactory,
 )
 
 
@@ -64,9 +74,15 @@ class DateActivityNotificationTestCase(NotificationTestCase):
         self.assertRecipients([self.obj.owner])
         self.assertSubject('The registration deadline for your activity "Save the world!" has expired')
         self.assertBodyContains(
-            'Unfortunately, nobody applied to your activity '
-            '"Save the world!" before the deadline to apply. '
-            'That’s why we have cancelled your activity.')
+            'Unfortunately, no one signed up for your activity '
+            '"Save the world!" before the deadline passed. '
+            'That’s why we have cancelled the activity.')
+        self.assertBodyContains(
+            'No worries, you can always reopen the activity by extending the deadline '
+            'or start a new activity and try again.')
+        self.assertBodyContains(
+            'Do you need tips to make your activity stand out? '
+            'Get in touch with the platform manager by replying to this email.')
         self.assertActionLink(self.obj.get_absolute_url())
 
     def test_activity_succeeded_notification(self):
@@ -180,6 +196,23 @@ class DateParticipantNotificationTestCase(NotificationTestCase):
         self.assertBodyContains('has registered for a time slot for your activity')
         self.assertBodyContains('What is your favorite color?')
         self.assertBodyContains('Par-bleu yellow')
+
+    def test_participant_registered_manager_location_without_timezone(self):
+        slot = self.activity.slots.first()
+        slot.location = GeolocationFactory.create(position=Point(51.4, 5.4))
+        slot.is_online = False
+        slot.save()
+        self.assertIsNone(slot.location.timezone)
+
+        self.obj = DateParticipantFactory.create(
+            activity=self.activity,
+            slot=slot,
+            user=self.supporter,
+        )
+        self.message_class = ManagerSlotParticipantRegisteredNotification
+        self.create()
+        self.assertRecipients([self.activity.owner])
+        self.assertBodyContains('has registered for a time slot for your activity')
 
     def test_new_participant_notification(self):
         self.activity.review_title = 'What is your favorite color?'
@@ -402,3 +435,320 @@ class RegisteredDateParticipantNotificationTestCase(NotificationTestCase):
         self.assertSubject('You have been added to the activity "Save the world!"')
         self.assertActionLink(self.activity.get_absolute_url())
         self.assertActionTitle('View activity')
+
+
+class SpotOpenedNotificationTestCase(NotificationTestCase):
+
+    def test_deadline_activity(self):
+        interested = BlueBottleUserFactory.create(first_name='Ada')
+        other = BlueBottleUserFactory.create(first_name='Grace')
+        self.obj = DeadlineActivityFactory.create(
+            title="Save the world!",
+            status='full',
+            capacity=1,
+            is_online=True,
+            location=None,
+        )
+        InterestFactory.create(activity=self.obj, user=interested)
+        InterestFactory.create(activity=self.obj, user=other)
+
+        self.message_class = SpotOpenedNotification
+        self.create()
+        self.assertRecipients([interested, other])
+        self.assertSubject('A spot has opened up for an activity on Test.')
+        self.assertBodyContains('Good news, a spot has opened up for the activity:')
+        self.assertBodyContains('Save the world!')
+        self.assertBodyContains('first-come, first-served')
+        self.assertBodyContains(
+            'Changed your mind? You can withdraw your interest at any time on the activity page.'
+        )
+        self.assertActionLink(self.obj.get_absolute_url() + '?spotOpened=true')
+        self.assertActionTitle('View activity')
+
+    def test_date_slot(self):
+        interested = BlueBottleUserFactory.create(first_name='Ada')
+        activity = DateActivityFactory.create(
+            title="Save the world!",
+            slots=[],
+        )
+        self.obj = DateActivitySlotFactory.create(
+            activity=activity,
+            status='full',
+            capacity=1,
+            is_online=True,
+            location=None,
+        )
+        InterestFactory.create(activity=activity, slot=self.obj, user=interested)
+
+        self.message_class = SpotOpenedNotification
+        self.create()
+        self.assertRecipients([interested])
+        self.assertSubject('A spot has opened up for an activity on Test.')
+        self.assertBodyContains('Save the world!')
+        self.assertBodyContains(self.obj.title)
+        self.assertActionLink(self.obj.get_absolute_url() + '&spotOpened=true')
+        self.assertActionTitle('View activity')
+
+    def test_date_slot_only_notifies_interested_users_for_that_slot(self):
+        interested = BlueBottleUserFactory.create(first_name='Ada')
+        other = BlueBottleUserFactory.create(first_name='Grace')
+        activity = DateActivityFactory.create(
+            title="Save the world!",
+            slots=[],
+        )
+        self.obj = DateActivitySlotFactory.create(
+            activity=activity,
+            status='full',
+            capacity=1,
+        )
+        other_slot = DateActivitySlotFactory.create(
+            activity=activity,
+            status='full',
+            capacity=1,
+        )
+        InterestFactory.create(activity=activity, slot=self.obj, user=interested)
+        InterestFactory.create(activity=activity, slot=other_slot, user=other)
+
+        self.message_class = SpotOpenedNotification
+        self.create()
+        self.assertRecipients([interested])
+
+    def test_date_slot_does_not_leak_online_meeting_url(self):
+        interested = BlueBottleUserFactory.create(first_name='Ada')
+        slot_location = GeolocationFactory.create()
+        activity = DateActivityFactory.create(
+            title="Save the world!",
+            slots=[],
+        )
+        self.obj = DateActivitySlotFactory.create(
+            activity=activity,
+            status='full',
+            capacity=1,
+            is_online=True,
+            location=slot_location,
+            online_meeting_url='https://example.com/secret-meeting',
+        )
+        InterestFactory.create(activity=activity, slot=self.obj, user=interested)
+
+        self.message_class = SpotOpenedNotification
+        self.create()
+        self.assertRecipients([interested])
+        context = self.message.get_context(interested)
+        self.assertEqual(len(context['slots']), 1)
+        self.assertFalse(context['slots'][0].get('online_meeting_url'))
+        self.assertNotIn('online_meeting_url', context)
+        self.assertBodyNotContains('https://example.com/secret-meeting')
+        self.assertBodyNotContains(slot_location.formatted_address)
+
+    def test_deadline_activity_includes_location(self):
+        interested = BlueBottleUserFactory.create(first_name='Ada')
+        location = GeolocationFactory.create()
+        start = date.today() + timedelta(days=7)
+        deadline = date.today() + timedelta(days=14)
+        self.obj = DeadlineActivityFactory.create(
+            title="Save the world!",
+            status='full',
+            capacity=1,
+            is_online=False,
+            location=location,
+            start=start,
+            deadline=deadline,
+            registration_deadline=None,
+        )
+        InterestFactory.create(activity=self.obj, user=interested)
+
+        self.message_class = SpotOpenedNotification
+        self.create()
+        self.assertRecipients([interested])
+        self.assertBodyContains(location.formatted_address)
+        self.assertBodyNotContains(defaultfilters.date(start))
+        self.assertBodyNotContains(defaultfilters.date(deadline))
+
+    def test_deadline_activity_with_review(self):
+        interested = BlueBottleUserFactory.create(first_name='Ada')
+        self.obj = DeadlineActivityFactory.create(
+            title="Save the world!",
+            status='full',
+            capacity=1,
+            review=True,
+        )
+        InterestFactory.create(activity=self.obj, user=interested)
+
+        self.message_class = SpotOpenedNotification
+        self.create()
+        self.assertBodyContains(
+            "Head to the activity page to apply. You'll need to wait to be approved before you can participate."
+        )
+        self.assertBodyNotContains('first-come, first-served')
+
+    def test_date_slot_with_review(self):
+        interested = BlueBottleUserFactory.create(first_name='Ada')
+        activity = DateActivityFactory.create(
+            title="Save the world!",
+            slots=[],
+            review=True,
+        )
+        self.obj = DateActivitySlotFactory.create(
+            activity=activity,
+            status='full',
+            capacity=1,
+        )
+        InterestFactory.create(activity=activity, slot=self.obj, user=interested)
+
+        self.message_class = SpotOpenedNotification
+        self.create()
+        self.assertBodyContains(
+            "Head to the activity page to apply. You'll need to wait to be approved before you can participate."
+        )
+        self.assertBodyNotContains('first-come, first-served')
+
+    def test_no_recipients_without_interest(self):
+        self.obj = DeadlineActivityFactory.create(
+            title="Save the world!",
+            status='full',
+            capacity=1,
+            registration_deadline=None,
+        )
+        self.message_class = SpotOpenedNotification
+        self.create()
+        self.assertRecipients([])
+
+
+class InterestRegisteredNotificationTestCase(NotificationTestCase):
+
+    def test_deadline_activity(self):
+        user = BlueBottleUserFactory.create(first_name='Ada')
+        activity = DeadlineActivityFactory.create(
+            title="Save the world!",
+            status='full',
+            capacity=1,
+        )
+        self.obj = InterestFactory.create(activity=activity, user=user)
+
+        self.message_class = InterestRegisteredNotification
+        self.create()
+        self.assertRecipients([user])
+        self.assertSubject("You'll be notified if a spot opens up for Save the world!")
+        self.assertBodyContains("You've asked to be notified if a spot opens up for:")
+        self.assertBodyContains('Save the world!')
+        self.assertBodyContains('first-come, first-served')
+        self.assertBodyContains(
+            'Changed your mind? You can withdraw your interest at any time on the activity page.'
+        )
+        self.assertActionLink(activity.get_absolute_url())
+        self.assertActionTitle('View activity')
+
+    def test_date_slot(self):
+        user = BlueBottleUserFactory.create(first_name='Ada')
+        activity = DateActivityFactory.create(
+            title="Save the world!",
+            slots=[],
+        )
+        slot = DateActivitySlotFactory.create(
+            activity=activity,
+            status='full',
+            capacity=1,
+        )
+        self.obj = InterestFactory.create(activity=activity, slot=slot, user=user)
+
+        self.message_class = InterestRegisteredNotification
+        self.create()
+        self.assertRecipients([user])
+        self.assertSubject("You'll be notified if a spot opens up for Save the world!")
+        self.assertBodyContains("You've asked to be notified if a spot opens up for:")
+        self.assertBodyContains('Save the world!')
+        self.assertBodyContains('first-come, first-served')
+        self.assertBodyContains(
+            'Changed your mind? You can withdraw your interest at any time on the activity page.'
+        )
+        self.assertActionLink(activity.get_absolute_url())
+        self.assertActionTitle('View activity')
+
+    def test_deadline_activity_with_review(self):
+        user = BlueBottleUserFactory.create(first_name='Ada')
+        activity = DeadlineActivityFactory.create(
+            title="Save the world!",
+            status='full',
+            capacity=1,
+            review=True,
+        )
+        self.obj = InterestFactory.create(activity=activity, user=user)
+
+        self.message_class = InterestRegisteredNotification
+        self.create()
+        self.assertBodyContains(
+            "You'll need to apply and wait to be approved before you can participate."
+        )
+        self.assertBodyNotContains('first-come, first-served')
+
+
+class TeamParticipantRemovedNotificationTestCase(NotificationTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity='teams',
+        )
+        self.team = TeamFactory.create(activity=self.activity, name="The A-Team")
+        self.obj = TeamMemberFactory.create(team=self.team)
+        self.message_class = TeamParticipantRemovedNotification
+        self.create()
+
+    def test_recipients(self):
+        self.assertRecipients([self.obj.user])
+
+    def test_subject(self):
+        self.assertSubject('Your team participation in ‘Save the world!’ has been cancelled')
+
+    def test_body(self):
+        self.assertBodyContains(f'Hi {self.obj.user.first_name},')
+        self.assertBodyContains(
+            "Your participation has been cancelled for The A-Team in the activity 'Save the world!'."
+        )
+
+    def test_action(self):
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View activity')
+
+
+class UserTeamMemberScheduledNotificationTestCase(NotificationTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity='teams',
+            is_online=True,
+            online_meeting_url='https://example.com/meeting',
+        )
+        self.obj = TeamFactory.create(activity=self.activity, name="The A-Team")
+        self.team_members = TeamMemberFactory.create_batch(2, team=self.obj)
+        self.slot = self.obj.slots.get()
+        self.slot.start = now() + timedelta(days=2)
+        self.slot.save()
+        self.obj.refresh_from_db()
+
+        self.message_class = UserTeamMemberScheduledNotification
+        self.create()
+
+    def test_recipients(self):
+        self.assertRecipients([member.user for member in self.team_members])
+
+    def test_recipients_exclude_inactive_members(self):
+        self.team_members[0].states.withdraw(save=True)
+        self.assertRecipients([self.team_members[1].user])
+
+    def test_subject(self):
+        self.assertSubject('Your team has been scheduled for the activity "Save the world!"')
+
+    def test_body(self):
+        recipient = self.message.get_recipients()[0]
+        self.assertBodyContains(f'Hi {recipient.first_name},')
+        self.assertBodyContains('Your team has been scheduled for the activity "Save the world!".')
+        self.assertBodyContains('Scheduled details:')
+        self.assertBodyNotContains('Invite your team members')
+
+    def test_action(self):
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View activity')
+
+    def test_attachment(self):
+        attachments = self.message.attachments()
+        self.assertEqual(len(attachments), 1)

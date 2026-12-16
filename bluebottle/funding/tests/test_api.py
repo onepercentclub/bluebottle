@@ -4,6 +4,7 @@ from io import BytesIO
 
 import mock
 import munch
+import requests
 import stripe
 from django.contrib.auth.models import Group
 from django.test.utils import override_settings
@@ -18,6 +19,7 @@ from bluebottle.funding.models import (
     Donor,
     Funding,
     FundingPlatformSettings,
+    IbanCheck,
     PaymentCurrency,
 )
 from bluebottle.funding.serializers import IbanCheckSerializer
@@ -64,6 +66,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.segments.tests.factories import SegmentTypeFactory, SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
 
@@ -499,6 +502,61 @@ class FundingDetailTestCase(BluebottleTestCase):
         self.assertEqual(geolocation['attributes']['locality'], 'Barranquilla')
         self.assertIsNotNone(data['data']['attributes']['supporters-export-url'])
 
+    def test_partner_organization_none(self):
+        response = self.client.get(self.funding_url, user=self.user)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.json()['data']['relationships']['partner-organization']['data'])
+
+    def test_partner_organization_from_activity(self):
+        organization = OrganizationFactory.create()
+        self.funding.organization = organization
+        self.funding.save()
+
+        response = self.client.get(self.funding_url, user=self.user)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json()['data']['relationships']['partner-organization']['data'],
+            {'type': 'organizations', 'id': str(organization.pk)}
+        )
+        included = self.included_by_type(response, 'organizations')
+        self.assertEqual(
+            [resource['id'] for resource in included], [str(organization.pk)]
+        )
+
+    def test_partner_organization_from_payout_account(self):
+        organization = OrganizationFactory.create()
+        connect_account = self.funding.bank_account.connect_account
+        type(connect_account).objects.filter(pk=connect_account.pk).update(
+            partner_organization=organization
+        )
+
+        response = self.client.get(self.funding_url, user=self.user)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json()['data']['relationships']['partner-organization']['data'],
+            {'type': 'organizations', 'id': str(organization.pk)}
+        )
+
+    def test_partner_organization_activity_takes_precedence_over_payout_account(self):
+        activity_organization = OrganizationFactory.create()
+        self.funding.organization = activity_organization
+        self.funding.save()
+        connect_account = self.funding.bank_account.connect_account
+        type(connect_account).objects.filter(pk=connect_account.pk).update(
+            partner_organization=OrganizationFactory.create()
+        )
+
+        response = self.client.get(self.funding_url, user=self.user)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json()['data']['relationships']['partner-organization']['data'],
+            {'type': 'organizations', 'id': str(activity_organization.pk)}
+        )
+
     def test_get_owner_export_disabled(self):
         initiative_settings = InitiativePlatformSettings.load()
         initiative_settings.enable_participant_exports = False
@@ -582,7 +640,7 @@ class FundingDetailTestCase(BluebottleTestCase):
         initiative_settings = InitiativePlatformSettings.load()
         initiative_settings.enable_participant_exports = True
         initiative_settings.save()
-        self.funding.title = 'This \ is å süper / weird ++ TITŁE $%$%'
+        self.funding.title = r'This \ is å süper / weird ++ TITŁE $%$%'
         self.funding.save()
         DonorFactory.create(activity=self.funding, amount=Money(20, 'EUR'), status='new')
         DonorFactory.create(activity=self.funding, user=None, amount=Money(35, 'EUR'), status='succeeded')
@@ -851,6 +909,10 @@ class FundingTestCase(BluebottleTestCase):
                 }
             }
         }
+
+    def test_get_not_allowed(self):
+        response = self.client.get(self.create_url)
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
     def test_create(self):
         response = self.client.post(self.create_url, json.dumps(self.data), user=self.user)
@@ -2059,12 +2121,121 @@ class IbanCheckTestCase(FundingStripeMixin, APITestCase):
             ):
                 self.perform_create(user=self.user, data=data)
 
-        self.assertEqual(self.response.status_code, status.HTTP_201_CREATED)
-        data = self.response.json()['data']
+        self.assertEqual(self.response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
-            data['attributes']['matched'],
-            'no_match'
+            self.response.json()['errors'][0]['source']['pointer'],
+            '/data/attributes/name'
         )
+        self.assertEqual(IbanCheck.objects.get().matched, 'no_match')
+
+    def test_could_not_match(self):
+        data = {
+            'data': {
+                'type': 'funding/iban-check',
+                'attributes': {
+                    'iban': 'NL91ABNA0417164300',
+                    'name': 'Test Persoon'
+                }
+            }
+        }
+
+        with mock.patch(
+                "bluebottle.funding.adapters.rabobank.requests.post"
+        ) as mock_rabobank:
+            mock_rabobank.return_value.json.return_value = {"nameMatchResult": "COULD_NOT_MATCH"}
+            mock_rabobank.return_value.raise_for_status.return_value = None
+            with mock.patch("stripe.Token.create") as create_token:
+                self.perform_create(user=self.user, data=data)
+
+        self.assertEqual(self.response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            self.response.json()['errors'][0]['source']['pointer'],
+            '/data/attributes/name'
+        )
+        create_token.assert_not_called()
+        self.assertEqual(IbanCheck.objects.get().matched, 'no_match')
+
+    def test_rabobank_bad_request(self):
+        data = {
+            'data': {
+                'type': 'funding/iban-check',
+                'attributes': {
+                    'iban': 'NL91ABNA0417164300',
+                    'name': 'Test Persoon'
+                }
+            }
+        }
+
+        error_response = mock.Mock(status_code=400, text='{"httpMessage": "Bad Request"}')
+        with mock.patch(
+                "bluebottle.funding.adapters.rabobank.requests.post"
+        ) as mock_rabobank:
+            mock_rabobank.return_value.raise_for_status.side_effect = requests.HTTPError(
+                '400 Client Error', response=error_response
+            )
+            with mock.patch('bluebottle.funding.adapters.rabobank.logger') as logger:
+                self.perform_create(user=self.user, data=data)
+
+        self.assertEqual(self.response.status_code, status.HTTP_400_BAD_REQUEST)
+        error = self.response.json()['errors'][0]
+        self.assertEqual(error['source']['pointer'], '/data/attributes/name')
+        self.assertIn('verify the IBAN', error['detail'])
+        logger.error.assert_called_once()
+        log_message = logger.error.call_args[0][0] % logger.error.call_args[0][1:]
+        self.assertIn('status=400', log_message)
+        self.assertIn('Bad Request', log_message)
+        self.assertNotIn('NL91ABNA0417164300', log_message)
+
+    def test_rabobank_unavailable(self):
+        data = {
+            'data': {
+                'type': 'funding/iban-check',
+                'attributes': {
+                    'iban': 'NL91ABNA0417164300',
+                    'name': 'Test Persoon'
+                }
+            }
+        }
+
+        with mock.patch(
+                "bluebottle.funding.adapters.rabobank.requests.post",
+                side_effect=requests.ConnectionError('boom')
+        ):
+            with mock.patch('bluebottle.funding.adapters.rabobank.logger') as logger:
+                self.perform_create(user=self.user, data=data)
+        logger.error.assert_called_once()
+
+        self.assertEqual(self.response.status_code, status.HTTP_400_BAD_REQUEST)
+        error = self.response.json()['errors'][0]
+        self.assertEqual(error['source']['pointer'], '/data/attributes/name')
+        self.assertIn('temporarily unavailable', error['detail'])
+
+    def test_rabobank_server_error(self):
+        data = {
+            'data': {
+                'type': 'funding/iban-check',
+                'attributes': {
+                    'iban': 'NL91ABNA0417164300',
+                    'name': 'Test Persoon'
+                }
+            }
+        }
+
+        error_response = mock.Mock(status_code=503, text='Service Unavailable')
+        with mock.patch(
+                "bluebottle.funding.adapters.rabobank.requests.post"
+        ) as mock_rabobank:
+            mock_rabobank.return_value.raise_for_status.side_effect = requests.HTTPError(
+                '503 Server Error', response=error_response
+            )
+            with mock.patch('bluebottle.funding.adapters.rabobank.logger') as logger:
+                self.perform_create(user=self.user, data=data)
+
+        logger.error.assert_called_once()
+        self.assertEqual(self.response.status_code, status.HTTP_400_BAD_REQUEST)
+        error = self.response.json()['errors'][0]
+        self.assertEqual(error['source']['pointer'], '/data/attributes/name')
+        self.assertIn('temporarily unavailable', error['detail'])
 
     def test_close_match(self):
         # Mock ABN Amro API response for close match
@@ -2106,3 +2277,91 @@ class IbanCheckTestCase(FundingStripeMixin, APITestCase):
         )
         # Check that the name was updated with the suggestion
         self.assertEqual(data["attributes"]["name"], "Nadine Bok")
+
+
+class FundingDeadlineValidationTestCase(BluebottleTestCase):
+
+    def setUp(self):
+        super(FundingDeadlineValidationTestCase, self).setUp()
+        self.client = JSONAPITestClient()
+        self.user = BlueBottleUserFactory()
+        self.initiative = InitiativeFactory.create(owner=self.user)
+        self.initiative.states.submit()
+        self.initiative.states.approve(save=True)
+
+        self.funding = FundingFactory.create(
+            initiative=self.initiative,
+            owner=self.user,
+            target=Money(5000, 'EUR'),
+            deadline=now() + timedelta(days=15),
+        )
+        BudgetLineFactory.create(activity=self.funding)
+        self.funding.bank_account = generate_mock_bank_account()
+        self.funding.save()
+        self.funding.states.submit()
+        self.funding.states.approve(save=True)
+
+        self.url = reverse('funding-detail', args=(self.funding.pk,))
+
+    def _patch(self, deadline):
+        return self.client.patch(
+            self.url,
+            json.dumps({
+                'data': {
+                    'type': 'activities/fundings',
+                    'id': str(self.funding.pk),
+                    'attributes': {'deadline': deadline},
+                }
+            }),
+            user=self.user,
+        )
+
+    def test_null_deadline_with_stored_deadline_is_rejected(self):
+        """Clearing a published deadline is a change: 400, not 500."""
+        response = self._patch(None)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['source']['pointer'],
+            '/data/attributes/deadline',
+        )
+
+    def test_null_deadline_with_no_stored_deadline_is_unchanged(self):
+        """null -> null is not a change, so it must pass validation."""
+        self.funding.deadline = None
+        self.funding.save()
+
+        response = self._patch(None)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.funding.refresh_from_db()
+        self.assertIsNone(self.funding.deadline)
+
+    def test_deadline_set_with_no_stored_deadline_is_rejected(self):
+        """null -> date is a change. Previously crashed on the stored side."""
+        self.funding.deadline = None
+        self.funding.save()
+
+        response = self._patch(str(now() + timedelta(days=20)))
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['source']['pointer'],
+            '/data/attributes/deadline',
+        )
+
+    def test_unchanged_deadline_is_accepted(self):
+        """date -> same date is not a change."""
+        response = self._patch(str(self.funding.deadline))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_changed_deadline_is_still_rejected(self):
+        """date -> different date is still a change."""
+        response = self._patch(str(self.funding.deadline + timedelta(days=1)))
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['source']['pointer'],
+            '/data/attributes/deadline',
+        )

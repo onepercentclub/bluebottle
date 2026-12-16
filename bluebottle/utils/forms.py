@@ -112,23 +112,31 @@ class TransitionConfirmationForm(forms.Form):
         self.transition = kwargs.pop("transition", None)
         super().__init__(*args, **kwargs)
 
+        message_class = self.resolve_message_class()
+        append = getattr(message_class, 'append_custom_message', False)
+
         if self.use_custom_message() and 'custom_message' not in self.fields:
+            if append:
+                help_text = _('This message is added below the default email text.')
+            else:
+                help_text = _('Edit the message text only. The greeting and link are added automatically.')
             self.fields['custom_message'] = CustomMessageFormField(
                 label=_('Email message'),
                 required=False,
-                help_text=_('Edit the message text only. The greeting and link are added automatically.')
+                help_text=help_text,
             )
 
-        message_class = self.resolve_message_class()
         if (
             message_class
+            and not append
             and self.instance
             and not self.is_bound
             and 'custom_message' in self.fields
             and 'custom_message' not in self.initial
         ):
             message = message_class(self.instance)
-            self.fields['custom_message'].initial = message.get_message_block_html()
+            default_message = message.get_message_block_html().replace('"', '\"')
+            self.fields['custom_message'].initial = default_message
 
     def save(self, **kwargs):
         if self.cleaned_data.get('custom_message'):

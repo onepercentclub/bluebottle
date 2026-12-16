@@ -481,14 +481,32 @@ class APITestCase(BluebottleTestCase):
         )
 
     def get_included(self, relationship):
-        relations = []
-        for resource in self.response.json()['data']:
-            relations.append(resource['relationships'][relationship]['data'])
+        """
+        Return the included resources for `relationship`. Works for both list
+        and detail responses, and supports dotted paths (e.g. `replies.author`).
+        """
+        response = self.response.json()
+        included = response.get('included', [])
 
-        return [
-            included for included in self.response.json()['included']
-            if {'type': included['type'], 'id': included['id']} in relations
-        ]
+        resources = response['data']
+        if not isinstance(resources, (tuple, list)):
+            resources = [resources]
+
+        for part in relationship.split('.'):
+            relations = []
+            for resource in resources:
+                data = resource['relationships'][part]['data']
+                if isinstance(data, (tuple, list)):
+                    relations.extend(data)
+                elif data:
+                    relations.append(data)
+
+            resources = [
+                inc for inc in included
+                if {'type': inc['type'], 'id': inc['id']} in relations
+            ]
+
+        return resources
 
     def getRelatedLink(self, relation, data=None):
         """
@@ -844,7 +862,8 @@ class NotificationTestCase(BluebottleTestCase):
             self.fail("Text body does not contain '{}'".format(text))
 
     def assertHtmlBodyContains(self, text):
-        if text not in self.html_content:
+        html_text = self._html.get_text()
+        if text not in self.html_content and text not in html_text:
             self.fail("HTML body does not contain '{}'".format(text))
 
     def assertBodyNotContains(self, text):
@@ -856,7 +875,8 @@ class NotificationTestCase(BluebottleTestCase):
             self.fail("Text body does contain '{}'".format(text))
 
     def assertHtmlBodyNotContains(self, text):
-        if text in self.html_content:
+        html_text = self._html.get_text()
+        if text in self.html_content or text in html_text:
             self.fail("HTML body does contain '{}'".format(text))
 
     @property

@@ -3,6 +3,7 @@ import re
 
 from django.http.response import HttpResponse
 from rest_framework.authentication import TokenAuthentication
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticatedOrReadOnly, IsAuthenticated
 from rest_framework_json_api.views import AutoPrefetchMixin
 from rest_framework_jwt.authentication import JSONWebTokenAuthentication
@@ -31,7 +32,7 @@ from bluebottle.utils.admin import prep_field
 from bluebottle.utils.filters import SearchFilterBackend
 from bluebottle.utils.permissions import IsOwner, OneOf, ResourcePermission, IsActivityManager
 from bluebottle.utils.views import (
-    ListAPIView, ListCreateAPIView, RetrieveUpdateAPIView, JsonApiViewMixin,
+    ListAPIView, RetrieveUpdateAPIView, JsonApiViewMixin,
     CreateAPIView, RetrieveUpdateDestroyAPIView, PrivateFileView
 )
 from bluebottle.utils.xlsx import generate_xlsx_response
@@ -97,7 +98,7 @@ class BudgetLineDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateDestro
     permission_classes = [IsAuthenticatedOrReadOnly]
 
 
-class FundingList(JsonApiViewMixin, AutoPrefetchMixin, ListCreateAPIView):
+class FundingList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     queryset = Funding.objects.all()
     serializer_class = FundingSerializer
 
@@ -168,7 +169,11 @@ class IbanCheckView(JsonApiViewMixin, CreateAPIView):
             hashed_iban=hashed_iban,
         )
         instance.iban = iban
-        instance.check_iban()
+        error = instance.check_iban()
+        if error:
+            raise ValidationError({
+                'name': [error]
+            })
 
 
 class FundingTransitionList(TransitionList):
@@ -322,7 +327,7 @@ class SupportersExportView(PrivateFileView):
 
     def get(self, request, *args, **kwargs):
         activity = self.get_object()
-        filename = re.sub("[^\w\s\d]+", '-', activity.title)
+        filename = re.sub(r"[^\w\s\d]+", '-', activity.title)
         filename = 'participants for {}.xlsx'.format(filename)
 
         sheet = []

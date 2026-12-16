@@ -2,8 +2,9 @@ import re
 
 from django import forms
 from django.contrib import admin, messages
-from django.core.exceptions import PermissionDenied, ObjectDoesNotExist
+from django.core.exceptions import PermissionDenied, ObjectDoesNotExist, ValidationError
 from django.db import connection
+from django.http import Http404
 from django.http.response import HttpResponseForbidden, HttpResponseRedirect
 from django.template import loader
 from django.template.loader import render_to_string
@@ -57,7 +58,7 @@ from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.collect.models import CollectActivity, CollectContributor
 from bluebottle.deeds.models import Deed, DeedParticipant
 from bluebottle.follow.models import Follow
-from bluebottle.fsm.admin import StateMachineAdmin, StateMachineFilter
+from bluebottle.fsm.admin import SendMessagesOnAddInlineMixin, StateMachineAdmin, StateMachineFilter
 from bluebottle.fsm.forms import StateMachineModelForm, StateMachineModelFormMetaClass
 from bluebottle.funding.models import Donor, Funding, MoneyContribution
 from bluebottle.geo.models import Location
@@ -65,6 +66,7 @@ from bluebottle.grant_management.models import GrantApplication, GrantDonor
 from bluebottle.impact.admin import ImpactGoalInline
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import MemberPlatformSettings
+from bluebottle.notifications.activity_messages import get_activity_messages
 from bluebottle.notifications.admin import MessageAdminInline
 from bluebottle.notifications.models import Message
 from bluebottle.offices.admin import RegionManagerAdminMixin
@@ -142,7 +144,7 @@ class ContributionInlineChild(StackedPolymorphicInline.Child):
     contributor_link.short_description = _('Edit')
 
 
-class BaseContributorInline(TabularInlinePaginated):
+class BaseContributorInline(SendMessagesOnAddInlineMixin, TabularInlinePaginated):
     model = Contributor
     raw_id_fields = ['user']
     readonly_fields = ['edit', 'created', 'status_label']
@@ -273,8 +275,17 @@ class OrganizerAdmin(ContributorChildAdmin):
     )
 
 
+class InvalidObjectIdMixin:
+    def _get_real_admin(self, object_id, super_if_self=True):
+        try:
+            return super()._get_real_admin(object_id, super_if_self=super_if_self)
+        except (ValidationError, ValueError):
+            raise Http404
+
+
 @admin.register(Contribution)
 class ContributionAdmin(
+    InvalidObjectIdMixin,
     PolymorphicParentModelAdmin,
     RegionManagerAdminMixin,
     ActivitySegmentAdminMixin,
@@ -338,6 +349,12 @@ class ContributionChildAdmin(PolymorphicChildModelAdmin, RegionManagerAdminMixin
     superadmin_fields = [
         'force_status',
     ]
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if obj is None and 'contributor' in form.base_fields:
+            form.base_fields['contributor'].required = True
+        return form
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = (
@@ -691,7 +708,10 @@ class ActivityChildAdmin(
     registration_fields = None
 
     def get_registration_fields(self, request, obj):
-        return self.registration_fields
+        fields = self.registration_fields
+        if fields and 'succeed' in get_activity_messages().get(self.model, {}):
+            fields = tuple(fields) + ('send_thank_you_message',)
+        return fields
 
     def get_inline_instances(self, request, obj=None):
         inlines = super(ActivityChildAdmin, self).get_inline_instances(request, obj)
@@ -1014,6 +1034,7 @@ class ActivityChildAdmin(
 
 @admin.register(Activity)
 class ActivityAdmin(
+    InvalidObjectIdMixin,
     PolymorphicParentModelAdmin,
     RegionManagerAdminMixin,
     ActivitySegmentAdminMixin,

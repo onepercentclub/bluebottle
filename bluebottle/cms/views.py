@@ -31,6 +31,7 @@ class BlockDetail(JsonApiViewMixin, RetrieveAPIView):
 
 class CMSDetailView(JsonApiViewMixin, RetrieveAPIView):
     lookup_field = 'slug'
+    permission_classes = [TenantConditionalOpenClose, ResourcePermission]
 
     def get_object(self, queryset=None):
         queryset = self.get_queryset().published()
@@ -89,6 +90,8 @@ class NewsItemDetail(CMSDetailView):
 
 
 class NewsItemList(JsonApiViewMixin, ListAPIView):
+    permission_classes = [TenantConditionalOpenClose, ResourcePermission]
+
     def get_queryset(self, *args, **kwargs):
         language = get_language_from_request(self.request)
         return NewsItem.objects.filter(

@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, date
 
 import dateutil
@@ -18,12 +19,14 @@ from elasticsearch_dsl.query import (
     Terms,
 )
 from pytz import UTC
+from rest_framework.exceptions import ValidationError
 
 from bluebottle.activities.documents import activity
 from bluebottle.categories.models import Category
 from bluebottle.geo.models import Country, Location, Place
 from bluebottle.initiatives.models import InitiativePlatformSettings, Theme
 from bluebottle.offices.models import OfficeRegion, OfficeSubRegion
+from bluebottle.organizations.models import Organization
 from bluebottle.segments.models import SegmentType
 from bluebottle.time_based.models import Skill
 from bluebottle.utils.filters import (
@@ -32,6 +35,17 @@ from bluebottle.utils.filters import (
     Search,
     SegmentFacet,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def get_place(place_id):
+    if not place_id or not str(place_id).isdigit():
+        return None
+    try:
+        return Place.objects.filter(pk=place_id).first()
+    except (TypeError, ValueError):
+        return None
 
 
 class DistanceFacet(Facet):
@@ -45,18 +59,17 @@ class DistanceFacet(Facet):
         request = get_current_request()
 
         place_id = request.GET.get("place")
-        if place_id:
-            place = Place.objects.filter(pk=place_id).first()
-            if place and place.position and filter_value:
-                geo_filter = GeoDistance(
-                    _expand__to_dot=False,
-                    distance=filter_value,
-                    position={
-                        "lat": float(place.position[1]),
-                        "lon": float(place.position[0]),
-                    },
-                )
-                return geo_filter | Term(is_online=True)
+        place = get_place(place_id)
+        if place and place.position and filter_value:
+            geo_filter = GeoDistance(
+                _expand__to_dot=False,
+                distance=filter_value,
+                position={
+                    "lat": float(place.position[1]),
+                    "lon": float(place.position[0]),
+                },
+            )
+            return geo_filter | Term(is_online=True)
 
 
 class OfficeRestrictionFacet(Facet):
@@ -106,6 +119,7 @@ class UpcomingFacet(Facet):
             statuses = ["open", "running"]
             if settings.include_full_activities:
                 statuses.append("full")
+                statuses.append("registration_closed")
             return Terms(status=statuses)
         if filter_values == ["0"]:
             return Terms(status=["succeeded", "partially_funded", "refunded"])
@@ -182,6 +196,7 @@ class MatchingFacet(BooleanFacet):
         statuses = ["open", "running"]
         if settings.include_full_activities:
             statuses.append("full")
+            statuses.append("registration_closed")
 
         filters = Terms(status=statuses)
 
@@ -330,7 +345,17 @@ class StatusFacet(Facet):
         if filter_values == ["needs_work"]:
             return Terms(status=["needs_work"])
         if filter_values == ["open"]:
-            return Terms(status=["open", "running", "full", "on_hold", "granted"])
+            return Terms(
+                status=[
+                    "open",
+                    "running",
+                    "full",
+                    "registration_closed",
+                    "on_hold",
+                    "granted",
+                    "processing_payout",
+                ]
+            )
         if filter_values == ["succeeded"]:
             return Terms(status=["succeeded", "partially_funded"])
         if filter_values == ["failed"]:
@@ -348,7 +373,15 @@ class InitiativeFacet(TermsFacet):
         initiative_filter = Nested(
             path="initiative", query=(Terms(initiative__id=filter_values))
         )
-        open_filter = Terms(status=["succeeded", "open", "full", "partially_funded"])
+        open_filter = Terms(
+            status=[
+                "succeeded",
+                "open",
+                "full",
+                "registration_closed",
+                "partially_funded",
+            ]
+        )
         user = get_current_user()
         if user.is_authenticated:
             return (
@@ -366,21 +399,43 @@ class ActivityDateRangeFacet(Facet):
     def get_values(self, data, filter_values):
         return []
 
-    def get_value_filter(self, filter_value):
-        start, end = filter_value.split(",")
-        start = dateutil.parser.parse(start)
-        end = dateutil.parser.parse(end)
+    def parse_bound(self, value):
+        value = value.strip()
+        if not value:
+            return None
+        try:
+            return dateutil.parser.parse(value)
+        except (ValueError, OverflowError):
+            raise ValidationError(
+                {"filter[date]": _("Enter a date range as two ISO-8601 datetimes separated by a comma.")}
+            )
 
-        if start.astimezone(UTC) >= now():
-            return Range(
-                _expand__to_dot=False, **{"duration": {"gte": start, "lt": end}}
+    def get_value_filter(self, filter_value):
+        bounds = filter_value.split(",")
+        if len(bounds) != 2:
+            raise ValidationError(
+                {"filter[date]": _("Enter a date range as two ISO-8601 datetimes separated by a comma.")}
             )
-        else:
-            return Q(
-                "nested",
-                path="dates",
-                query=Q("range", **{"dates.end": {"gt": start, "lt": end}}),
-            )
+
+        start, end = (self.parse_bound(bound) for bound in bounds)
+
+        if start is None and end is None:
+            return MatchAll()
+
+        if start and start.astimezone(UTC) >= now():
+            duration = {}
+            if start:
+                duration["gte"] = start
+            if end:
+                duration["lt"] = end
+            return Range(_expand__to_dot=False, **{"duration": duration})
+
+        dates = {}
+        if start:
+            dates["gt"] = start
+        if end:
+            dates["lt"] = end
+        return Q("nested", path="dates", query=Q("range", **{"dates.end": dates}))
 
 
 class UntranslatedModelFacet(ModelFacet):
@@ -395,7 +450,10 @@ class ActivitySearch(Search):
     sorting = {
         "date": ["dates.start"],
         "created": ["created"],
-        "distance": ["distance"],
+        # Keep the key. Search.sort replaces an unknown sort with the date sort
+        # before this class applies the geo sort. "dates.start" is a real field;
+        # a bare "distance" sort is what Elasticsearch rejects.
+        "distance": ["dates.start"],
     }
     default_sort = "date"
 
@@ -407,6 +465,7 @@ class ActivitySearch(Search):
 
     facets = {
         "initiative.id": InitiativeFacet(),
+        "organization": UntranslatedModelFacet("organization", Organization),
         "upcoming": UpcomingFacet(),
         "draft": DraftFacet(),
         "activity-type": TermsFacet(field="activity_type", min_doc_count=0),
@@ -436,6 +495,17 @@ class ActivitySearch(Search):
         "theme": ModelFacet("theme", Theme),
     }
 
+    def parse_bound(self, value):
+        value = value.strip()
+        if not value:
+            return None
+        try:
+            return dateutil.parser.parse(value)
+        except (ValueError, OverflowError):
+            raise ValidationError(
+                {"filter[date]": _("Enter a date range as two ISO-8601 datetimes separated by a comma.")}
+            )
+
     def sort(self, search):
         search = super().sort(search)
 
@@ -452,23 +522,36 @@ class ActivitySearch(Search):
         if self._sort == "distance":
             request = get_current_request()
             place_id = request.GET.get("place")
-            if place_id:
-                place = Place.objects.filter(pk=place_id).first()
-                if place and place.position:
-                    geo_sort = {
-                        "_geo_distance": {
-                            "position": {
-                                "lat": float(place.position[1]),
-                                "lon": float(place.position[0]),
-                            },
-                            "order": "asc",
-                            "distance_type": "arc",
-                        }
-                    }
+            place = get_place(place_id)
+            position = place.position if place and place.position else None
 
-                    search = search.sort({"is_online": {"order": "desc"}}, geo_sort)
+            if not position:
+                logger.warning(
+                    'Could not resolve an origin for the distance sort on %s: '
+                    'place %r is missing or has no position',
+                    request.get_host(),
+                    place_id,
+                )
+
+            if position:
+                geo_sort = {
+                    "_geo_distance": {
+                        "position": {
+                            "lat": float(position[1]),
+                            "lon": float(position[0]),
+                        },
+                        "order": "asc",
+                        "distance_type": "arc",
+                    }
+                }
+                search = search.sort({"is_online": {"order": "desc"}}, geo_sort)
             else:
-                search = search.sort({"is_online": {"order": "desc"}})
+                search = search.sort(
+                    {"is_online": {"order": "desc"}},
+                    self._date_sort(),
+                )
+
+            return search
 
         if self._sort == "start":
             # Used for activity tab in initiatives
@@ -493,59 +576,71 @@ class ActivitySearch(Search):
             return search
 
         if self._sort == "date" or not self._sort:
-            if (
-                "upcoming" in self.filter_values
-                and self.filter_values["upcoming"][0] == "1"
-            ):
-                start = now()
-                end = date.max
-
-                if "date" in self.filter_values:
-                    start, end = self.filter_values["date"][0].split(",")
-
-                search = search.sort(
-                    {
-                        "dates.end": {
-                            "order": "asc",
-                            "missing": "_last",
-                            "nested": {
-                                "path": "dates",
-                                "filter": (
-                                    Range(**{"dates.end": {"lte": end}}) &
-                                    (
-                                        Range(**{"dates.end": {"gte": start}}) |
-                                        Bool(must_not=Exists(field='dates.end'))
-                                    )
-                                ),
-                            },
-                        },
-                    }
-                )
-            else:
-                start = datetime.min
-                end = now()
-
-                if "date" in self.filter_values:
-                    start, end = self.filter_values["date"][0].split(",")
-
-                search = search.sort(
-                    {
-                        "dates.end": {
-                            "order": "desc",
-                            "mode": "max",
-                            "nested": {
-                                "path": "dates",
-                                "filter": (
-                                    Range(**{"dates.end": {"lte": end}})
-                                    & Range(**{"dates.end": {"gte": start}})
-                                ),
-                            },
-                        }
-                    }
-                )
-                return search
+            search = search.sort(self._date_sort())
+            return search
 
         return search
+
+    def _date_sort(self):
+        if (
+            "upcoming" in self.filter_values
+            and self.filter_values["upcoming"][0] == "1"
+        ):
+            start = now()
+            end = date.max
+
+            if "date" in self.filter_values:
+                bounds = self.filter_values["date"][0].split(",")
+                if len(bounds) != 2:
+                    raise ValidationError(
+                        {"filter[date]": _("Enter a date range as two ISO-8601 datetimes separated by a comma.")}
+                    )
+
+                start, end = (self.parse_bound(bound) for bound in bounds)
+
+            return {
+                "dates.end": {
+                    "order": "asc",
+                    "missing": "_last",
+                    "nested": {
+                        "path": "dates",
+                        "filter": (
+                            Range(**{"dates.end": {"lte": end}}) &
+                            (
+                                Range(**{"dates.end": {"gte": start}}) |
+                                Bool(must_not=Exists(field='dates.end'))
+                            )
+                        ),
+                    },
+                },
+            }
+
+        start = datetime.min
+        end = now()
+
+        if "date" in self.filter_values:
+            bounds = self.filter_values["date"][0].split(",")
+            if len(bounds) != 2:
+                raise ValidationError(
+                    {"filter[date]": _("Enter a date range as two ISO-8601 datetimes separated by a comma.")}
+                )
+
+            start, end = (self.parse_bound(bound) for bound in bounds)
+
+        return {
+            "dates.end": {
+                "order": "desc",
+                "mode": "max",
+                "missing": "_last",
+                "nested": {
+                    "path": "dates",
+                    "filter": (
+                        Range(**{"dates.end": {"lte": end}})
+                        & Range(**{"dates.end": {"gte": start}})
+                    ),
+                },
+            }
+        }
 
     def __new__(cls, *args, **kwargs):
         settings = InitiativePlatformSettings.load()
@@ -604,7 +699,14 @@ class ActivitySearch(Search):
         if "initiative.id" not in self._filters and "status" not in self._filters:
             search = search.filter(
                 Terms(
-                    status=["succeeded", "open", "full", "partially_funded", "refunded"]
+                    status=[
+                        "succeeded",
+                        "open",
+                        "full",
+                        "registration_closed",
+                        "partially_funded",
+                        "refunded",
+                    ]
                 )
             )
 

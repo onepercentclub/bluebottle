@@ -1,13 +1,15 @@
 from django.urls import path
 from django.urls import re_path
 
+from bluebottle.notifications.views import RelatedActivityMessageTemplateList
 from bluebottle.time_based.views import (
     DeadlineTransitionList,
     DeadlineActivityListView, DeadlineActivityDetailView,
     DeadlineRelatedRegistrationList, DeadlineRegistrationList, DeadlineRegistrationTransitionList,
     DeadlineRegistrationDetail,
     DeadlineParticipantTransitionList, DeadlineParticipantExportView,
-    DeadlineRelatedParticipantList, DeadlineParticipantDetail, DeadlineParticipantList
+    DeadlineRelatedParticipantList, DeadlineParticipantDetail, DeadlineParticipantList,
+    DeadlineRelatedInterestList,
 )
 
 urlpatterns = [
@@ -51,6 +53,16 @@ urlpatterns = [
         '/<int:activity_id>/participants',
         DeadlineRelatedParticipantList.as_view(),
         name='deadline-participants'
+    ),
+    path(
+        '/<int:activity_id>/interests',
+        DeadlineRelatedInterestList.as_view(),
+        name='deadline-interests'
+    ),
+    path(
+        '/<int:activity_id>/message-templates',
+        RelatedActivityMessageTemplateList.as_view(),
+        name='deadline-message-templates'
     ),
     path(
         '/participants',

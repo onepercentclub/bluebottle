@@ -3,6 +3,7 @@ from django.utils import timezone
 from djmoney.money import Money
 from unittest.mock import patch
 
+from bluebottle.celery import app
 from bluebottle.grant_management.models import GrantPayment
 from bluebottle.grant_management.tasks import grant_provider_tasks
 from bluebottle.grant_management.tests.factories import (
@@ -51,7 +52,7 @@ class GrantProviderScheduledTasksTestCase(BluebottleTestCase):
         target_date = timezone.now() + timedelta(weeks=weeks_from_now)
         return target_date.isocalendar()[1]
 
-    def run_periodic_task_for_week(self, week_number):
+    def run_periodic_task_for_week(self, week_number, age_payments=True):
         """Run the periodic task for a specific week"""
         with patch("bluebottle.grant_management.periodic_tasks.now") as mock_now:
             # Mock the current date to be in the specified week
@@ -62,6 +63,9 @@ class GrantProviderScheduledTasksTestCase(BluebottleTestCase):
                 day=1,
             ) + timedelta(weeks=(week_number - 1))
             mock_now.return_value = mock_date
+            if age_payments:
+                # Payments from earlier (simulated) weeks should not count as recent
+                GrantPayment.objects.update(created=mock_date - timedelta(weeks=1))
             grant_provider_tasks()
 
     def test_weekly_schedule_frequency_1(self):
@@ -97,10 +101,6 @@ class GrantProviderScheduledTasksTestCase(BluebottleTestCase):
         for week in range(1, 9):
             self.create_approved_payouts()
             initial_payment_count = GrantPayment.objects.count()
-
-            GrantPayment.objects.all().update(
-                created=timezone.now() - timedelta(days=8)
-            )
 
             # Run periodic task for this week
             self.run_periodic_task_for_week(week)
@@ -206,6 +206,61 @@ class GrantProviderScheduledTasksTestCase(BluebottleTestCase):
                 initial_payment_count + expected_payments,
                 f"Expected {expected_payments} payments in week {week}",
             )
+
+    def test_no_second_payment_in_same_week(self):
+        """Repeated runs in the same week must not create a payment per payout"""
+        self.provider.payment_frequency = "1"
+        self.provider.save()
+
+        self.create_approved_payouts()
+        self.run_periodic_task_for_week(1)
+        self.assertEqual(GrantPayment.objects.count(), 1)
+
+        # Payouts approved later in the same week wait for the next run
+        later_payouts = self.create_approved_payouts()
+        self.run_periodic_task_for_week(1, age_payments=False)
+        self.run_periodic_task_for_week(1, age_payments=False)
+        self.assertEqual(GrantPayment.objects.count(), 1)
+        for payout in later_payouts:
+            payout.refresh_from_db()
+            self.assertIsNone(payout.payment)
+
+        self.run_periodic_task_for_week(2)
+        self.assertEqual(GrantPayment.objects.count(), 2)
+        for payout in later_payouts:
+            payout.refresh_from_db()
+            self.assertEqual(payout.payment, GrantPayment.objects.latest("created"))
+
+    def test_manual_payment_allowed_after_recent_payment(self):
+        """The guard only applies to the periodic task, not to manual creation"""
+        self.provider.payment_frequency = "1"
+        self.provider.save()
+
+        self.create_approved_payouts()
+        self.run_periodic_task_for_week(1)
+        self.assertEqual(GrantPayment.objects.count(), 1)
+
+        self.create_approved_payouts()
+        payment = self.provider.create_payment()
+
+        self.assertIsNotNone(payment)
+        self.assertEqual(GrantPayment.objects.count(), 2)
+        self.assertEqual(payment.payouts.count(), 3)
+
+    def test_weekly_schedule(self):
+        """The payment task is scheduled for Monday 7:00 Amsterdam time"""
+        app.finalize()
+        entries = [
+            entry["schedule"]
+            for entry in app.conf.beat_schedule.values()
+            if entry["task"] == grant_provider_tasks.name
+        ]
+        self.assertEqual(len(entries), 1)
+        schedule = entries[0]
+        self.assertEqual(schedule.minute, {0})
+        self.assertEqual(schedule.hour, {7})
+        self.assertEqual(schedule.day_of_week, {1})
+        self.assertEqual(str(schedule.tz), "Europe/Amsterdam")
 
     def test_no_payments_when_no_approved_payouts(self):
         """Test that no payments are created when there are no approved payouts"""

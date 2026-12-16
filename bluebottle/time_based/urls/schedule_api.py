@@ -2,6 +2,7 @@ from bluebottle.time_based.views.participants import ScheduleParticipantList
 from django.urls import path
 from django.urls import re_path
 
+from bluebottle.notifications.views import RelatedActivityMessageTemplateList
 from bluebottle.time_based.views import (
     ScheduleTransitionList,
     ScheduleActivityListView, ScheduleActivityDetailView,
@@ -11,6 +12,7 @@ from bluebottle.time_based.views import (
     ScheduleParticipantExportView,
     TeamScheduleParticipantExportView,
     ScheduleRelatedParticipantList,
+    ScheduleRelatedInterestList,
     ScheduleParticipantDetail,
 
     ScheduleSlotListView,
@@ -94,6 +96,16 @@ urlpatterns = [
         "/<int:activity_id>/participants",
         ScheduleRelatedParticipantList.as_view(),
         name='schedule-participants'
+    ),
+    path(
+        '/<int:activity_id>/interests',
+        ScheduleRelatedInterestList.as_view(),
+        name='schedule-interests'
+    ),
+    path(
+        '/<int:activity_id>/message-templates',
+        RelatedActivityMessageTemplateList.as_view(),
+        name='schedule-message-templates'
     ),
     path(
         '/participants/transitions',

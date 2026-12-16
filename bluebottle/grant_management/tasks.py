@@ -30,7 +30,7 @@ def check_grant_payment_readiness():
 
 
 app.add_periodic_task(
-    crontab(minute='*/15'),
+    crontab(minute=0, hour=7, day_of_week='monday'),
     grant_provider_tasks.s()
 )
 

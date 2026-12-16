@@ -66,6 +66,8 @@ class AxesObtainJSONWebToken(ObtainJSONWebTokenView):
 
 class AuthView(JsonApiViewMixin, CreateAPIView):
 
+    open_on_closed_platform = True
+
     def perform_create(self, serializer):
         model = namedtuple('Model', ('pk', 'email', 'password', 'token'))
 
@@ -81,6 +83,8 @@ class AuthView(JsonApiViewMixin, CreateAPIView):
 
 
 class CaptchaVerification(JsonApiViewMixin, CreateAPIView):
+    open_on_closed_platform = True
+
     serializer_class = CaptchaSerializer
 
     def perform_create(self, serializer):
@@ -174,6 +178,8 @@ class MemberSignUp(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     """
     Retrieve details about the member
     """
+    open_on_closed_platform = True
+
     queryset = USER_MODEL.objects.all()
     serializer_class = MemberSignUpSerializer
 
@@ -185,6 +191,8 @@ class MemberSignUp(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
 
 
 class PasswordStrengthDetail(JsonApiViewMixin, generics.CreateAPIView):
+    permission_classes = []
+
     serializer_class = PasswordStrengthSerializer
 
     def perform_create(self, serializer, *args, **kwargs):
@@ -230,6 +238,8 @@ class SignUpToken(JsonApiViewMixin, CreateAPIView):
     Request a signup token
 
     """
+    open_on_closed_platform = True
+
     permission_classes = [SignUpTokenPermission]
 
     queryset = USER_MODEL.objects.all()
@@ -255,6 +265,8 @@ class SignUpTokenConfirmation(JsonApiViewMixin, CreateAPIView):
     Confirm a signup token
 
     """
+    open_on_closed_platform = True
+
     queryset = USER_MODEL.objects.all()
     serializer_class = SignUpTokenConfirmationSerializer
     permission_classes = []
@@ -285,6 +297,8 @@ class UserCreate(generics.CreateAPIView):
     Create User
 
     """
+    permission_classes = []
+
     queryset = USER_MODEL.objects.all()
     serializer_class = UserCreateSerializer
 
@@ -306,6 +320,8 @@ class PasswordResetConfirm(JsonApiViewMixin, CreateAPIView):
     Allows a new password to be set in the resource that is a valid password
     reset hash.
     """
+
+    open_on_closed_platform = True
 
     serializer_class = PasswordResetConfirmSerializer
 
@@ -356,6 +372,8 @@ class PasswordReset(JsonApiViewMixin, CreateAPIView):
     email will be sent to the user with a
     password reset link upon successful submission.
     """
+    open_on_closed_platform = True
+
     serializer_class = PasswordResetSerializer
     throttle_classes = [UserRateThrottle]
 
@@ -395,6 +413,8 @@ class PasswordSetView(PasswordProtectedMemberCreateApiView):
 
 
 class TokenLogin(generics.CreateAPIView):
+
+    permission_classes = []
 
     serializer_class = TokenLoginSerializer
 
@@ -445,7 +465,7 @@ class UserVerification(generics.CreateAPIView):
             raise PermissionDenied('Could not verify token')
 
 
-class UserDataExport(generics.RetrieveAPIView):
+class UserDataExport(RetrieveAPIView):
     queryset = USER_MODEL.objects.all()
     serializer_class = UserDataExportSerializer
 

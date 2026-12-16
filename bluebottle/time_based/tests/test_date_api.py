@@ -1254,7 +1254,8 @@ class DateParticipantRegistrationLockTestCase(BluebottleTestCase):
 
         def check_lock(participant, *args, **kwargs):
             locked.append(any(
-                'FOR UPDATE' in query['sql'] and 'time_based_registration' in query['sql']
+                'FOR UPDATE' in query['sql']
+                and '"time_based_registration"."user_id" = {}'.format(self.supporter.pk) in query['sql']
                 for query in queries.captured_queries
             ))
             return execute_triggers(participant, *args, **kwargs)
@@ -1280,3 +1281,41 @@ class DateParticipantRegistrationLockTestCase(BluebottleTestCase):
             lambda: api_participant_transition(self, self.slot, self.supporter, 'withdraw')
         )
         self.assertEqual(self.activity.registrations.get(user=self.supporter).status, 'withdrawn')
+
+    def test_first_sign_up_locks_registration(self):
+        self.assertRegistrationLockedBeforeTriggers(
+            lambda: api_user_joins_slot(self, self.slot, self.supporter)
+        )
+        self.assertEqual(self.activity.registrations.get(user=self.supporter).status, 'new')
+
+    def test_manager_adds_participant_locks_registration(self):
+        api_user_joins_slot(self, self.slot, self.supporter)
+        data = {'data': {
+            'type': 'contributors/time-based/date-participants',
+            'attributes': {'email': self.supporter.email},
+            'relationships': {
+                'activity': {'data': {'type': 'activities/time-based/dates', 'id': self.activity.pk}},
+                'slot': {'data': {'type': 'activities/time-based/date-slots', 'id': self.other_slot.pk}},
+            },
+        }}
+
+        def add_participant():
+            response = self.client.post(
+                reverse('date-participant-list'), json.dumps(data), user=self.activity.owner
+            )
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.assertRegistrationLockedBeforeTriggers(add_participant)
+        self.assertEqual(self.other_slot.participants.get(user=self.supporter).status, 'accepted')
+
+    def test_withdraw_then_join_other_slot_reopens_registration(self):
+        api_user_joins_slot(self, self.slot, self.supporter)
+        api_participant_transition(self, self.slot, self.supporter, 'withdraw')
+        api_user_joins_slot(self, self.other_slot, self.supporter)
+
+        registration = self.activity.registrations.get(user=self.supporter)
+        self.assertEqual(registration.status, 'new')
+        self.assertEqual(
+            sorted(registration.participants.values_list('status', flat=True)),
+            ['new', 'withdrawn']
+        )

@@ -123,18 +123,30 @@ class BaseTransitionEffect(Effect):
         )
 
 
+class BasePostSaveTransitionEffect(BaseTransitionEffect):
+    @property
+    def is_valid(self):
+        return True
+
+    def pre_save(self, **kwargs):
+        pass
+
+    def post_save(self, **kwargs):
+        if super().is_valid:
+            self.transition.execute(self.machine)
+            self.instance.save()
+
+
 def TransitionEffect(transition, field='states', conditions=None, post_save=False, display=True):
     _transition = transition
     _field = field
     _conditions = conditions
-    _post_save = post_save
     _display = display
 
-    class _TransitionEffect(BaseTransitionEffect):
+    class _TransitionEffect(BasePostSaveTransitionEffect if post_save else BaseTransitionEffect):
         transition = _transition
         field = _field
         conditions = _conditions or []
-        post_save = _post_save
         display = _display
 
     return _TransitionEffect

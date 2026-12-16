@@ -424,7 +424,7 @@ class ActivitySlot(TriggerMixin, ValidatedModelMixin, models.Model):
         if self.pk:
             return self.participants.filter(
                 status__in=['new', 'accepted', 'succeeded']
-            )
+            ).exclude(registration__status='new')
         else:
             return []
 

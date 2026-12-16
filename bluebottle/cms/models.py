@@ -79,7 +79,7 @@ class HomePage(SingletonModel, TranslatableModel):
         'PeopleBlockPlugin',
         'DonateButtonBlockPlugin',
         'PollBlockPlugin',
-
+        'TextOnlyPlugin',
     ])
     translations = TranslatedFields()
 

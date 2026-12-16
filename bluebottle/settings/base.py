@@ -166,6 +166,7 @@ MIDDLEWARE = (
     'bluebottle.auth.middleware.HijackOTPSessionMiddleware',
     'bluebottle.auth.middleware.OTPMiddleware',
     'axes.middleware.AxesMiddleware',
+    'bluebottle.auth.middleware.ApiViewPermissionsMiddleware',
 )
 
 LOGIN_URL = 'two_factor:login'

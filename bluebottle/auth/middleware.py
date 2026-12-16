@@ -23,10 +23,17 @@ from django_otp.middleware import OTPMiddleware as BaseOTPMiddleware, is_verifie
 
 from django.conf import settings
 from rest_framework import exceptions
+from rest_framework.views import APIView
 from rest_framework_jwt.authentication import JSONWebTokenAuthentication
 from rest_framework_jwt.settings import api_settings
+from rest_framework_jwt.views import RefreshJSONWebTokenView
 
+from bluebottle.activity_pub.views import ActivityPubView
 from bluebottle.clients import properties
+from bluebottle.clients.views import SettingsView
+from bluebottle.scim.views import SCIMViewMixin
+from bluebottle.utils.views import LanguageList, ViewPermissionsMixin
+from bluebottle.webfinger.views import WebFingerView
 from bluebottle.utils.utils import get_client_ip
 
 LAST_SEEN_DELTA = 10  # in minutes
@@ -431,3 +438,41 @@ class OTPMiddleware(BaseOTPMiddleware):
 
         user.otp_device = device
         return user
+
+
+def get_view_class(view_func):
+    """ The class behind a view function created with ``View.as_view()``, if any. """
+    return getattr(view_func, 'cls', None) or getattr(view_func, 'view_class', None)
+
+
+class ApiViewPermissionsMiddleware(MiddlewareMixin):
+    """
+    Refuse to serve any DRF api view that does not subclass one of ``allowed``.
+
+    ``ViewPermissionsMixin`` adds the tenant open/closed check to every api view.
+    A view that misses it would leak data on closed platforms, so fail closed
+    instead. The other classes are views that are intentionally handled
+    differently: SCIM, ActivityPub and WebFinger have their own authentication,
+    and config, languages and JWT refresh need to work on closed platforms.
+    """
+    allowed = (
+        ViewPermissionsMixin, SCIMViewMixin, ActivityPubView, WebFingerView,
+        SettingsView, LanguageList, RefreshJSONWebTokenView,
+    )
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        view_class = get_view_class(view_func)
+
+        if (
+            view_class is None or
+            not issubclass(view_class, APIView) or
+            issubclass(view_class, self.allowed)
+        ):
+            return None
+
+        raise ImproperlyConfigured(
+            'API view {}.{} must be a subclass of one of: {}'.format(
+                view_class.__module__, view_class.__qualname__,
+                ', '.join(cls.__name__ for cls in self.allowed)
+            )
+        )

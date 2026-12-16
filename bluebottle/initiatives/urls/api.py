@@ -5,7 +5,7 @@ from bluebottle.initiatives.views import (
     InitiativeList, InitiativeDetail, InitiativeImage,
     RelatedInitiativeImageList, RelatedInitiativeImageContent,
     InitiativeReviewTransitionList,
-    InitiativeMapList, InitiativePreviewList, InitiativeRedirectList,
+    InitiativePreviewList, InitiativeRedirectList,
     ThemeList, ThemeDetail
 )
 
@@ -61,11 +61,6 @@ urlpatterns = [
         name='related-initiative-image-content'
     ),
 
-    path(
-        '/map/',
-        InitiativeMapList.as_view(),
-        name='initiative-map-list'
-    ),
     path(
         '/preview/',
         InitiativePreviewList.as_view(),

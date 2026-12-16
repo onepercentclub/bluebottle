@@ -48,13 +48,14 @@ from bluebottle.members.tokens import login_token_generator
 from bluebottle.utils.permissions import IsCurrentUser
 from bluebottle.utils.utils import get_client_ip
 from bluebottle.utils.views import (
-    RetrieveAPIView, JsonApiViewMixin, CreateAPIView, RetrieveUpdateDestroyAPIView
+    RetrieveAPIView, JsonApiViewMixin, CreateAPIView, RetrieveUpdateDestroyAPIView,
+    ViewPermissionsMixin
 )
 
 USER_MODEL = get_user_model()
 
 
-class AxesObtainJSONWebToken(ObtainJSONWebTokenView):
+class AxesObtainJSONWebToken(ViewPermissionsMixin, ObtainJSONWebTokenView):
     """
     API View that receives a POST with a user's username and password.
 
@@ -62,6 +63,7 @@ class AxesObtainJSONWebToken(ObtainJSONWebTokenView):
     """
     serializer_class = AxesJSONWebTokenSerializer
     parser_classes = (parsers.JSONParser, )
+    open_on_closed_platform = True
 
 
 class AuthView(JsonApiViewMixin, CreateAPIView):
@@ -190,8 +192,9 @@ class MemberSignUp(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
         super().perform_create(serializer)
 
 
-class PasswordStrengthDetail(JsonApiViewMixin, generics.CreateAPIView):
+class PasswordStrengthDetail(ViewPermissionsMixin, JsonApiViewMixin, generics.CreateAPIView):
     permission_classes = []
+    open_on_closed_platform = True
 
     serializer_class = PasswordStrengthSerializer
 
@@ -218,7 +221,7 @@ class CurrentUser(RetrieveAPIView):
         return self.request.user
 
 
-class Logout(generics.CreateAPIView):
+class Logout(ViewPermissionsMixin, generics.CreateAPIView):
     """
     Log the user out
 
@@ -292,12 +295,14 @@ class SignUpTokenConfirmation(JsonApiViewMixin, CreateAPIView):
         send_welcome_mail(serializer.instance)
 
 
-class UserCreate(generics.CreateAPIView):
+class UserCreate(ViewPermissionsMixin, generics.CreateAPIView):
     """
     Create User
 
     """
     permission_classes = []
+    # Signup on closed platforms is refused in perform_create
+    open_on_closed_platform = True
 
     queryset = USER_MODEL.objects.all()
     serializer_class = UserCreateSerializer
@@ -412,9 +417,10 @@ class PasswordSetView(PasswordProtectedMemberCreateApiView):
     serializer_class = PasswordUpdateSerializer
 
 
-class TokenLogin(generics.CreateAPIView):
+class TokenLogin(ViewPermissionsMixin, generics.CreateAPIView):
 
     permission_classes = []
+    open_on_closed_platform = True
 
     serializer_class = TokenLoginSerializer
 
@@ -443,7 +449,7 @@ class TokenLogin(generics.CreateAPIView):
         return response.Response(status=status.HTTP_404_NOT_FOUND)
 
 
-class UserVerification(generics.CreateAPIView):
+class UserVerification(ViewPermissionsMixin, generics.CreateAPIView):
     permission_classes = (IsAuthenticated,)
     queryset = USER_MODEL.objects.all()
     serializer_class = UserVerificationSerializer

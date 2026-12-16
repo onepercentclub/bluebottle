@@ -110,3 +110,28 @@ class EffectTestCase(TestCase):
 
         transition.execute.assert_not_called()
         instance.save.assert_not_called()
+
+    def test_related_transition_effect_checks_related_conditions_per_instance(self):
+        transition = mock.Mock()
+
+        def related(full):
+            instance = mock.Mock()
+            instance.full = full
+            instance.states.possible_transitions.return_value = [transition]
+            instance.states.transitions = {'transition': transition}
+            return instance
+
+        full = related(True)
+        not_full = related(False)
+
+        parent = mock.Mock()
+        parent.children = [full, not_full]
+
+        effect = RelatedTransitionEffect(
+            'children', transition, related_conditions=[lambda effect: effect.instance.full]
+        )(parent)
+        effect.pre_save(effects=[])
+        effect.post_save()
+
+        full.save.assert_called_once_with()
+        not_full.save.assert_not_called()

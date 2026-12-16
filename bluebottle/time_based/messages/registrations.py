@@ -238,10 +238,10 @@ class ManagerTeamRegistrationCreatedNotification(TeamActionLinkMixin, ManagerReg
 
 
 class TeamAppliedNotification(TeamActionLinkMixin, UserRegistrationNotification):
-    subject = pgettext("platform-email", 'You have registered your team on "{site_name}"')
+    subject = pgettext("platform-email", 'Your team\'s application for "{title}" is being reviewed')
     template = "messages/registrations/schedule/team_applied"
 
 
-class TeamJoinedNotification(UserRegistrationNotification):
-    subject = pgettext("platform-email", 'You have joined with your team on "{title}"')
+class TeamJoinedNotification(TeamActionLinkMixin, UserRegistrationNotification):
+    subject = pgettext("platform-email", 'Your team has joined "{title}"')
     template = "messages/registrations/schedule/team_joined"

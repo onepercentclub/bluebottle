@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 13:10+0100\n"
-"PO-Revision-Date: 2026-12-09 12:11\n"
+"POT-Creation-Date: 2026-12-16 11:29+0100\n"
+"PO-Revision-Date: 2026-12-16 10:35\n"
 "Last-Translator: \n"
 "Language-Team: Hungarian\n"
 "Language: hu_HU\n"
@@ -33,6 +33,11 @@ msgstr "állapot"
 #: bluebottle/time_based/admin.py:1124 bluebottle/time_based/admin.py:1463
 msgid "Edit"
 msgstr "Szerkesztés"
+
+#: bluebottle/activities/admin.py:171 bluebottle/activities/models.py:410
+#: bluebottle/activities/models.py:508 bluebottle/time_based/admin.py:555
+msgid "Anonymous"
+msgstr "Névtelen"
 
 #: bluebottle/activities/admin.py:223 bluebottle/activities/admin.py:361
 #: bluebottle/activity_links/admin.py:20 bluebottle/funding_stripe/admin.py:203
@@ -785,10 +790,6 @@ msgstr "Hozzájárulás"
 #: bluebottle/funding/models.py:602 bluebottle/time_based/models.py:1147
 msgid "Contributions"
 msgstr "Hozzájárulások"
-
-#: bluebottle/activities/models.py:410 bluebottle/activities/models.py:508
-msgid "Anonymous"
-msgstr "Névtelen"
 
 #: bluebottle/activities/models.py:416
 msgid "Activity owner"
@@ -2817,7 +2818,7 @@ msgstr "Bármilyen távolság"
 
 #: bluebottle/bb_accounts/models.py:187
 msgid "Don’t show online/remote activities"
-msgstr "Ne mutasd az online/távoli tevékenységeket"
+msgstr "Online/távoli tevékenységek nem megjelenítése"
 
 #: bluebottle/bb_accounts/models.py:189
 msgid "phone number"
@@ -7417,7 +7418,7 @@ msgstr "Támogatás"
 msgid "Grants"
 msgstr "Támogatások"
 
-#: bluebottle/grant_management/periodic_tasks.py:32
+#: bluebottle/grant_management/periodic_tasks.py:41
 msgid "Create payment for provider with approved payouts."
 msgstr "Készíts kifizetést a jóváhagyott kifizetésekkel rendelkező szolgáltató számára."
 
@@ -10712,87 +10713,35 @@ msgstr "Beállítások"
 msgid "Manage Reporting"
 msgstr "Jelentéskezelés"
 
-#: bluebottle/settings/local.py:341 bluebottle/settings/testing.py:443
-#: tenants/action-against-corona/settings.py:25 tenants/apg/settings.py:27
-#: tenants/bedrijven-voor-amsterdam/settings.py:27
-#: tenants/booking-community/settings.py:27 tenants/booking/settings.py:31
-#: tenants/boost-your-business/settings.py:26
-#: tenants/bright-future-afghanistan/settings.py:26
-#: tenants/bugaboo/settings.py:26 tenants/close-the-gap/settings.py:26
-#: tenants/corona/settings.py:26
-#: tenants/deloitte-impact-foundation/settings.py:30
-#: tenants/deloitte-uk/settings.py:29 tenants/do-good-up/settings.py:27
-#: tenants/dsm/settings.py:26 tenants/ey/settings.py:26
-#: tenants/gasunie/settings.py:27 tenants/good-growth-in-action/settings.py:27
-#: tenants/impact-booster/settings.py:28
-#: tenants/innovating-justice/settings.py:25
-#: tenants/join-rabo-foundation/settings.py:27
-#: tenants/jong-ondernemen/settings.py:27 tenants/leap2/settings.py:26
-#: tenants/mars-demo/settings.py:25 tenants/maximising-potential/settings.py:27
-#: tenants/navara/settings.py:27 tenants/nexteconomy/settings.py:29
-#: tenants/nlmtd/settings.py:30 tenants/nn/settings.py:27
-#: tenants/nola-connects/settings.py:26 tenants/nordea/settings.py:27
-#: tenants/onepercent/settings.py:26 tenants/partos/settings.py:26
-#: tenants/pggm/settings.py:27 tenants/purpose-in-action/settings.py:27
-#: tenants/rhi-magnesia/settings.py:25 tenants/rhi-magnesita/settings.py:25
-#: tenants/shell-grant-management/settings.py:26
-#: tenants/shell-uk/settings.py:26 tenants/studentbattle/settings.py:27
-#: tenants/twoscale/settings.py:26 tenants/voor-je-buurt-belgie/settings.py:27
+#: bluebottle/settings/testing.py:443
 msgid "English"
 msgstr "Angol"
 
-#: bluebottle/settings/local.py:342 bluebottle/settings/testing.py:444
-#: tenants/abn/settings.py:26 tenants/achmea-voor-elkaar/settings.py:26
-#: tenants/almelo/settings.py:25 tenants/apg/settings.py:26
-#: tenants/athlon/settings.py:26
-#: tenants/bedrijven-voor-amsterdam/settings.py:26
-#: tenants/brabant/settings.py:25 tenants/buurt-aed/settings.py:26
-#: tenants/corona/settings.py:25 tenants/crowdfunding-010/settings.py:26
-#: tenants/crowdfunding-voornatuur/settings.py:26 tenants/essent/settings.py:26
-#: tenants/gasunie/settings.py:26 tenants/geef-om-zorg/settings.py:26
-#: tenants/gent/settings.py:25 tenants/goes/settings.py:25
-#: tenants/haarlemmermeer/settings.py:25 tenants/hollandskroon/settings.py:25
-#: tenants/join-rabo-foundation/settings.py:26
-#: tenants/jong-ondernemen/settings.py:26 tenants/kerstactie/settings.py:25
-#: tenants/kwf/settings.py:26 tenants/maximising-potential/settings.py:26
-#: tenants/navara/settings.py:26 tenants/nl2025/settings.py:25
-#: tenants/nlmtd/settings.py:29 tenants/nn/settings.py:26
-#: tenants/onepercent/settings.py:25 tenants/ouderenfonds/settings.py:26
-#: tenants/peer/settings.py:26 tenants/pggm/settings.py:26
-#: tenants/purpose-in-action/settings.py:26
-#: tenants/rabobank-cooperatief/settings.py:25
-#: tenants/rabobank-noordwest/settings.py:26 tenants/rabobank/settings.py:28
-#: tenants/rooftop-revolution/settings.py:25
-#: tenants/shell-grant-management/settings.py:25
-#: tenants/studentbattle/settings.py:26 tenants/tilburg/settings.py:25
-#: tenants/transavia/settings.py:26 tenants/utrecht/settings.py:25
-#: tenants/venlo/settings.py:26 tenants/voor-je-buurt-belgie/settings.py:26
-#: tenants/voor-leeuwarden/settings.py:26 tenants/west-friesland/settings.py:25
+#: bluebottle/settings/testing.py:444
 msgid "Dutch"
 msgstr "Holland"
 
-#: bluebottle/settings/local.py:343 bluebottle/settings/testing.py:445
-#: tenants/nexteconomy/settings.py:30 tenants/twoscale/settings.py:27
+#: bluebottle/settings/testing.py:445
 msgid "French"
 msgstr "Francia"
 
-#: bluebottle/settings/local.py:344 bluebottle/settings/testing.py:446
+#: bluebottle/settings/testing.py:446
 msgid "Spanish"
 msgstr "Spanyol"
 
-#: bluebottle/settings/local.py:345 bluebottle/settings/testing.py:447
+#: bluebottle/settings/testing.py:447
 msgid "German"
 msgstr "Német"
 
-#: bluebottle/settings/local.py:346 bluebottle/settings/testing.py:448
+#: bluebottle/settings/testing.py:448
 msgid "Portuguese"
 msgstr "Portugál"
 
-#: bluebottle/settings/local.py:347 bluebottle/settings/testing.py:449
+#: bluebottle/settings/testing.py:449
 msgid "Hungarian"
 msgstr "Magyar"
 
-#: bluebottle/settings/local.py:348 bluebottle/settings/testing.py:450
+#: bluebottle/settings/testing.py:450
 msgid "Bulgarian"
 msgstr "Bolgár"
 
@@ -11731,7 +11680,6 @@ msgid "You withdrew your team from the activity \"{title}\""
 msgstr "Kivontad a csapatodat a(z) „{title}” tevékenységből"
 
 #: bluebottle/time_based/messages/teams.py:82
-#: bluebottle/time_based/messages/teams.py:207
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your team has been scheduled for the activity \"{title}\""
@@ -12197,11 +12145,6 @@ msgstr "helyet foglaló résztvevők"
 msgid "end date and time"
 msgstr "befejező dátum és idő"
 
-#: bluebottle/time_based/models.py:2070
-#, python-brace-format
-msgid "Slot {start}"
-msgstr "Slot {start} kezdettel"
-
 #: bluebottle/time_based/models.py:2115
 msgid "Team duration"
 msgstr "Csapat időtartama"
@@ -12289,7 +12232,7 @@ msgstr "Fejezd be a helyet, amikor a befejező dátum lejárt"
 msgid "Start a new slot when the current one is finished"
 msgstr "Indítsd el az új helyet, amikor a jelenlegi véget ért"
 
-#: bluebottle/time_based/serializers/interest_validators.py:87
+#: bluebottle/time_based/serializers/interest_validators.py:127
 msgid "You are already participating in or applied to this activity."
 msgstr "Már részt veszel ebben a tevékenységben, vagy jelentkeztél rá."
 
@@ -13845,14 +13788,14 @@ msgstr "\n"
 "                    "
 
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:19
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:17
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:23
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_schedule.html:11
 msgctxt "platform-email"
 msgid "Hour registration"
 msgstr "Óra regisztráció"
 
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:20
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:18
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:24
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_schedule.html:12
 msgctxt "platform-email"
 msgid "\n"
@@ -13862,24 +13805,34 @@ msgstr "\n"
 "                        Ne feledd regisztrálni az óráidat a tevékenység részletei oldalán található kód vagy URL használatával.\n"
 "                    "
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:7
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:8
 #, python-format
 msgctxt "platform-email"
 msgid "\n"
-"                    Expect to spend around %(duration)s hour(s) every %(period)s, although the actual time may vary.\n"
-"                "
+"                        Expect to spend around %(duration)s hour every %(period)s, although the actual time may vary.\n"
+"                    "
 msgstr "\n"
-"                    Elvárjuk, hogy körülbelül %(duration)s órát tölts el minden %(period)s folyamán, noha a tényleges idő eltérhet.\n"
-"                "
+"                        Elvárjuk, hogy körülbelül %(duration)s órát tölts el minden %(period)s folyamán, noha a tényleges idő eltérhet.\n"
+"                    "
 
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:12
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:29
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"                        Expect to spend around %(duration)s hours every %(period)s, although the actual time may vary.\n"
+"                    "
+msgstr "\n"
+"                        Elvárjuk, hogy körülbelül %(duration)s órát tölts el minden %(period)s folyamán, noha a tényleges idő eltérhet.\n"
+"                    "
+
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:18
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:35
 msgctxt "platform-email"
 msgid "Update"
 msgstr "Frissítés"
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:13
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:30
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:19
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:36
 msgctxt "platform-email"
 msgid "If you would like to stop contributing to the activity, make sure you stop your participation from the activity detail page."
 msgstr "Ha le kívánod állítani a tevékenységhez való hozzájárulásodat, mindenképpen állítsd le a részvételedet a tevékenység részleteinek oldalán."
@@ -14333,15 +14286,25 @@ msgstr "\n"
 "      Csapatkapitány elérhetőségi adatai:\n"
 "    "
 
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:24
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:25
 #, python-format
 msgctxt "platform-email"
 msgid "\n"
-"                    Once accepted, you are expected to spend around %(duration)s hour(s) every %(period)s, although the actual time may vary.\n"
-"                "
+"                        Once accepted, you are expected to spend around %(duration)s hour every %(period)s, although the actual time may vary.\n"
+"                    "
 msgstr "\n"
-"                    Ha elfogadnak, elvárjuk, hogy körülbelül %(duration)s órát tölts el minden %(period)s folyamán, noha a tényleges idő eltérhet.\n"
-"                "
+"                        Ha elfogadnak, elvárjuk, hogy körülbelül %(duration)s órát tölts el minden %(period)s folyamán, noha a tényleges idő eltérhet.\n"
+"                    "
+
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:29
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"                        Once accepted, you are expected to spend around %(duration)s hours every %(period)s, although the actual time may vary.\n"
+"                    "
+msgstr "\n"
+"                        Ha elfogadnak, elvárjuk, hogy körülbelül %(duration)s órát tölts el minden %(period)s folyamán, noha a tényleges idő eltérhet.\n"
+"                    "
 
 #: bluebottle/time_based/templates/mails/messages/registrations/schedule/team_accepted.html:6
 #, python-format
@@ -15211,8 +15174,4 @@ msgstr "Nyisd meg újra a szavazást a szavazásra."
 #: bluebottle/voting/views.py:54
 msgid "You have already voted in this poll"
 msgstr "Már szavaztál ebben a szavazásban"
-
-#: tenants/goodup-nl/settings.py:27
-msgid "Nederlands"
-msgstr "Holland"
 

@@ -35,6 +35,7 @@ from bluebottle.time_based.messages import (
 )
 from bluebottle.time_based.messages.registrations import (
     DateUserAppliedNotification,
+    DeadlineUserAppliedNotification,
     PeriodicUserJoinedNotification,
     ScheduleUserJoinedNotification,
     TeamJoinedNotification,
@@ -605,6 +606,24 @@ class TimeBasedMessageTemplateSendTestCase(BluebottleTestCase):
         UserRegistrationRestartedNotification(registration).compose_and_send()
 
         self.assertIn('1 hour every week', mail.outbox[0].body)
+
+    def test_periodic_restarted_multiple_hours(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        UserRegistrationRestartedNotification(registration).compose_and_send()
+
+        self.assertIn('2 hours every week', mail.outbox[0].body)
+
+    def test_deadline_applied_one_hour(self):
+        activity = DeadlineActivityFactory.create(duration=timedelta(hours=1), review=True)
+        registration = DeadlineRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        DeadlineUserAppliedNotification(registration).compose_and_send()
+
+        self.assertIn('expected to spend around 1 hour during the set period', mail.outbox[0].body)
 
     def test_periodic_restarted_multiple_hours_monthly(self):
         activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='months')

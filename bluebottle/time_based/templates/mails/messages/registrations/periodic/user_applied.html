@@ -21,15 +21,11 @@
             </li>
             <li>
                 <b>{% translate "Contribute" context 'platform-email' %}</b> -
-                {% if duration == 1 %}
-                    {% blocktrans context 'platform-email' %}
-                        Once accepted, you are expected to spend around {{ duration }} hour every {{ period }}, although the actual time may vary.
-                    {% endblocktrans %}
-                {% else %}
-                    {% blocktrans context 'platform-email' %}
-                        Once accepted, you are expected to spend around {{ duration }} hours every {{ period }}, although the actual time may vary.
-                    {% endblocktrans %}
-                {% endif %}
+                {% blocktrans trimmed count hours=hours context 'platform-email' %}
+                    Once accepted, you are expected to spend around {{ duration }} hour every {{ period }}, although the actual time may vary.
+                {% plural %}
+                    Once accepted, you are expected to spend around {{ duration }} hours every {{ period }}, although the actual time may vary.
+                {% endblocktrans %}
             </li>
             <li>
                 <b>{% translate "Update" context 'platform-email' %}</b> -

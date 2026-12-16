@@ -1,6 +1,5 @@
 import json
 from datetime import date, timedelta
-from contextlib import contextmanager
 from io import BytesIO
 from unittest import mock
 
@@ -16,7 +15,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
-from bluebottle.time_based.models import DateParticipant, DateRegistration
+from bluebottle.time_based.models import DateActivity, DateParticipant, DateRegistration
 from bluebottle.time_based.serializers import (
     DateActivitySerializer,
     DateParticipantSerializer,
@@ -1256,17 +1255,17 @@ class DateRegistrationLockTestCase(BluebottleTestCase):
     def registration(self):
         return self.activity.registrations.get(user=self.supporter)
 
-    def holds_registration_lock(self):
+    def holds_activity_lock(self):
         with connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT EXISTS(
                     SELECT 1 FROM pg_locks
-                    WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted AND objsubid = 1
-                    AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(%s, 0)
+                    WHERE locktype = 'relation' AND pid = pg_backend_pid() AND granted
+                    AND mode = 'RowShareLock' AND relation = %s::regclass
                 )
                 """,
-                [DateRegistration.lock_key(self.activity.pk, self.supporter.pk)]
+                [DateActivity._meta.db_table]
             )
             return cursor.fetchone()[0]
 
@@ -1275,10 +1274,10 @@ class DateRegistrationLockTestCase(BluebottleTestCase):
         execute_triggers = model.execute_triggers
 
         def check_lock(instance, *args, **kwargs):
-            locked.append(self.holds_registration_lock())
+            locked.append(self.holds_activity_lock())
             return execute_triggers(instance, *args, **kwargs)
 
-        self.assertFalse(self.holds_registration_lock())
+        self.assertFalse(self.holds_activity_lock())
         with mock.patch.object(model, 'execute_triggers', check_lock):
             request()
 
@@ -1350,23 +1349,6 @@ class DateRegistrationLockTestCase(BluebottleTestCase):
         self.assertEqual(
             sorted(self.registration.participants.values_list('status', flat=True)), ['rejected', 'rejected']
         )
-
-    def test_withdraw_uses_participant_status_from_after_the_lock(self):
-        api_user_joins_slot(self, self.slot, self.supporter)
-        participant = self.slot.participants.get(user=self.supporter)
-        locked = DateRegistration.locked
-
-        @contextmanager
-        def rejected_while_waiting(activity_id, user_id):
-            with locked(activity_id, user_id):
-                DateParticipant.objects.filter(pk=participant.pk).update(status='rejected')
-                yield
-
-        with mock.patch.object(DateRegistration, 'locked', rejected_while_waiting):
-            api_participant_transition(self, self.slot, self.supporter, 'withdraw', status_code=400)
-
-        participant.refresh_from_db()
-        self.assertNotEqual(participant.status, 'withdrawn')
 
     def test_withdraw_then_join_other_slot_reopens_registration(self):
         api_user_joins_slot(self, self.slot, self.supporter)

@@ -1,9 +1,11 @@
+from django.db import transaction
 from rest_framework import filters
 
 from bluebottle.activities.models import Activity
 from bluebottle.activities.permissions import ContributorPermission
 from bluebottle.activities.views import RelatedContributorListView
 from bluebottle.time_based.models import (
+    DateActivity,
     DeadlineRegistration,
     PeriodicRegistration,
     ScheduleRegistration,
@@ -192,9 +194,8 @@ class DateRegistrationTransitionList(TransitionList):
     queryset = DateRegistration.objects.all()
 
     def perform_create(self, serializer):
-        registration = serializer.validated_data['resource']
-        with DateRegistration.locked(registration.activity_id, registration.user_id):
-            registration.refresh_from_db()
+        with transaction.atomic():
+            DateActivity.objects.select_for_update().get(pk=serializer.validated_data['resource'].activity_id)
             super().perform_create(serializer)
 
 

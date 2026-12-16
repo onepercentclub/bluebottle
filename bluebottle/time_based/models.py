@@ -1,6 +1,5 @@
 import datetime
 import uuid
-from contextlib import contextmanager
 from urllib.parse import urlencode
 
 import pytz
@@ -20,7 +19,7 @@ from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.widgets import get_human_readable_duration
 from django.core.validators import MaxValueValidator
-from django.db import connection, transaction
+from django.db import connection
 from django.db.models import Sum
 from django.utils import timezone
 from djchoices.choices import DjangoChoices, ChoiceItem
@@ -1231,28 +1230,6 @@ class DateRegistration(Registration):
 
     class JSONAPIMeta(object):
         resource_name = 'contributors/time-based/date-registrations'
-
-    @staticmethod
-    def lock_key(activity_id, user_id):
-        return '{}:date-registration:{}:{}'.format(connection.schema_name, activity_id, user_id)
-
-    @classmethod
-    @contextmanager
-    def locked(cls, activity_id, user_id):
-        """Run a change to a user's registration and its participants in one locked transaction.
-
-        Signing up, withdrawing and reviewing all read the registration and its participants
-        before they write. Without the lock a withdraw can miss a participant that another
-        request is creating, and leave it active on a withdrawn registration. The lock also
-        holds when the registration does not exist yet.
-        """
-        with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    'SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))',
-                    [cls.lock_key(activity_id, user_id)]
-                )
-            yield
 
     @property
     def participants(self):

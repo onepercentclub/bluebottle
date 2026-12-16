@@ -4,6 +4,7 @@ from django.test import TestCase
 
 from bluebottle.fsm.effects import Effect, RelatedTransitionEffect, TransitionEffect
 from bluebottle.fsm.state import TransitionNotPossible
+from bluebottle.fsm.triggers import Trigger
 
 
 class EffectTestCase(TestCase):
@@ -73,3 +74,39 @@ class EffectTestCase(TestCase):
         transitioned.save.assert_called_once_with()
         not_possible.save.assert_not_called()
         already_transitioned.save.assert_not_called()
+
+    def post_save_effect(self, conditions):
+        transition = mock.Mock()
+        machine = mock.Mock()
+        machine.possible_transitions.return_value = [transition]
+
+        instance = mock.Mock()
+        instance.states = machine
+        instance._postponed_effects = []
+
+        effect_class = TransitionEffect(transition, conditions=conditions, post_save=True)
+        return transition, machine, instance, effect_class
+
+    def test_post_save_transition_effect_waits_for_save(self):
+        full = []
+        transition, machine, instance, effect_class = self.post_save_effect([lambda effect: bool(full)])
+
+        Trigger(effects=[effect_class]).execute(instance, [])
+
+        transition.execute.assert_not_called()
+        self.assertEqual(len(instance._postponed_effects), 1)
+
+        full.append(True)
+        instance._postponed_effects[0].post_save()
+
+        transition.execute.assert_called_once_with(machine)
+        instance.save.assert_called_once_with()
+
+    def test_post_save_transition_effect_checks_conditions_after_save(self):
+        transition, machine, instance, effect_class = self.post_save_effect([lambda effect: False])
+
+        Trigger(effects=[effect_class]).execute(instance, [])
+        instance._postponed_effects[0].post_save()
+
+        transition.execute.assert_not_called()
+        instance.save.assert_not_called()

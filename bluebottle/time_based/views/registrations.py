@@ -191,6 +191,12 @@ class DateRegistrationTransitionList(TransitionList):
     serializer_class = DateRegistrationTransitionSerializer
     queryset = DateRegistration.objects.all()
 
+    def perform_create(self, serializer):
+        registration = serializer.validated_data['resource']
+        with DateRegistration.locked(registration.activity_id, registration.user_id):
+            registration.refresh_from_db()
+            super().perform_create(serializer)
+
 
 class DeadlineRegistrationTransitionList(TransitionList):
     serializer_class = DeadlineRegistrationTransitionSerializer

@@ -1,4 +1,3 @@
-from django.db import transaction
 from django.db.models import Q
 
 from bluebottle.activities.permissions import ContributorPermission, ActivityManagerPermission
@@ -60,10 +59,6 @@ class ParticipantList(JsonApiViewMixin, CreateAPIView, CreatePermissionMixin):
     )
 
 
-def lock_date_registration(activity_id, user):
-    list(DateRegistration.objects.select_for_update().filter(activity_id=activity_id, user=user))
-
-
 class DateParticipantList(ParticipantList):
     queryset = DateParticipant.objects.prefetch_related(
         'user', 'activity', 'slot',
@@ -71,11 +66,8 @@ class DateParticipantList(ParticipantList):
     serializer_class = DateParticipantSerializer
 
     def perform_create(self, serializer):
-        with transaction.atomic():
-            lock_date_registration(
-                serializer.validated_data['slot'].activity_id,
-                serializer.validated_data.get('user')
-            )
+        user = serializer.validated_data.get('user')
+        with DateRegistration.locked(serializer.validated_data['slot'].activity_id, user and user.pk):
             super().perform_create(serializer)
 
 
@@ -348,8 +340,8 @@ class DateParticipantTransitionList(TransitionList):
 
     def perform_create(self, serializer):
         participant = serializer.validated_data['resource']
-        with transaction.atomic():
-            lock_date_registration(participant.activity_id, participant.user)
+        with DateRegistration.locked(participant.activity_id, participant.user_id):
+            participant.refresh_from_db()
             super().perform_create(serializer)
 
 

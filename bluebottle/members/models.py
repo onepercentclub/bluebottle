@@ -595,7 +595,7 @@ class PasswordAuthentication(SingletonAuthenticationMixin, TranslatableModel, Au
 
     objects = TranslatablePolymorphicManager()
 
-    class Meta:
+    class Meta(SingletonAuthenticationMixin.Meta):
         verbose_name = _('Email & password')
 
     class JSONAPIMeta:
@@ -622,7 +622,7 @@ class FacebookAuthentication(SingletonAuthenticationMixin, AuthenticationMethod)
     class JSONAPIMeta:
         resource_name = 'authentication-methods/facebook'
 
-    class Meta:
+    class Meta(SingletonAuthenticationMixin.Meta):
         verbose_name = _('Facebook login')
 
 
@@ -633,7 +633,7 @@ class GoogleAuthentication(SingletonAuthenticationMixin, AuthenticationMethod):
     class JSONAPIMeta:
         resource_name = 'authentication-methods/google'
 
-    class Meta:
+    class Meta(SingletonAuthenticationMixin.Meta):
         verbose_name = _('Google login')
 
 

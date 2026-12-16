@@ -115,6 +115,15 @@ class TeamStateMachine(ModelStateMachine):
         automatic=True,
     )
 
+    schedule_full = Transition(
+        full,
+        full,
+        name=_("Schedule"),
+        passed_label=_("scheduled"),
+        description=_("Assign a slot to this team while it is full"),
+        automatic=True,
+    )
+
     remove = Transition(
         [accepted, scheduled, full],
         removed,

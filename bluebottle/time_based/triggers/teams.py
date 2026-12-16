@@ -170,6 +170,13 @@ class TeamTriggers(TriggerManager):
                 NotificationEffect(UserTeamMemberScheduledNotification),
             ],
         ),
+        TransitionTrigger(
+            TeamStateMachine.schedule_full,
+            effects=[
+                NotificationEffect(UserTeamScheduledNotification),
+                NotificationEffect(UserTeamMemberScheduledNotification),
+            ],
+        ),
         ModelChangedTrigger(
             'participant_limit',
             effects=[

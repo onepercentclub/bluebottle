@@ -40,6 +40,7 @@ from bluebottle.time_based.messages.registrations import (
     TeamJoinedNotification,
     UserRegistrationAcceptedNotification,
     UserRegistrationRejectedNotification,
+    UserRegistrationRestartedNotification,
     UserTeamRegistrationAcceptedNotification,
 )
 from bluebottle.time_based.tests.factories import (
@@ -596,6 +597,25 @@ class TimeBasedMessageTemplateSendTestCase(BluebottleTestCase):
 
         self.assertIn('Expect to spend around 1 hour every week', mail.outbox[0].body)
 
+    def test_periodic_restarted_one_hour(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=1), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        UserRegistrationRestartedNotification(registration).compose_and_send()
+
+        self.assertIn('1 hour every week', mail.outbox[0].body)
+
+    def test_periodic_restarted_multiple_hours_monthly(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='months')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        UserRegistrationRestartedNotification(registration).compose_and_send()
+
+        self.assertIn('2 hours every month', mail.outbox[0].body)
+        self.assertNotIn('every months', mail.outbox[0].body)
+
     def test_date_joined(self):
         activity = DateActivityFactory.create(slots=[])
         slot = DateActivitySlotFactory.create(activity=activity)
@@ -676,6 +696,14 @@ class AcceptedWelcomeEmailTestCase(BluebottleTestCase):
         self.assertIn("What's next", message.body)
         self.assertIn('Expect to spend around 3 hours', message.body)
         self.assertNotIn('specific date, time and location', message.body)
+
+    def test_deadline_one_hour(self):
+        activity = DeadlineActivityFactory.create(duration=timedelta(hours=1))
+        registration = DeadlineRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertIn('Expect to spend around 1 hour during the set period', message.body)
 
     def test_periodic(self):
         activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='weeks')
@@ -1221,6 +1249,14 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         body = self.previews(self.get(activity))['join']['body']
 
         self.assertIn('around 3 hours', body)
+
+    def test_deadline_one_hour(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner, duration=timedelta(hours=1))
+        previews = self.previews(self.get(activity))
+
+        self.assertIn('Expect to spend around 1 hour during the set period', previews['join']['body'])
+        self.assertIn('Expect to spend around 1 hour during the set period', previews['accept']['body'])
+        self.assertIn('expected to spend around 1 hour during the set period', previews['apply']['body'])
 
     def test_periodic_without_duration_and_period(self):
         activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)

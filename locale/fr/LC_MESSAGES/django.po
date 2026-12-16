@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 14:28+0100\n"
-"PO-Revision-Date: 2026-12-16 13:34\n"
+"POT-Creation-Date: 2026-12-16 14:39+0100\n"
+"PO-Revision-Date: 2026-12-16 13:45\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -4149,11 +4149,11 @@ msgstr "Votre activité « {title} » commence demain !"
 
 #: bluebottle/collect/messages.py:68 bluebottle/deeds/messages.py:69
 #: bluebottle/time_based/messages/messages.py:461
-#: bluebottle/time_based/messages/registrations.py:186
-#: bluebottle/time_based/messages/registrations.py:196
-#: bluebottle/time_based/messages/registrations.py:206
-#: bluebottle/time_based/messages/registrations.py:227
-#: bluebottle/time_based/messages/registrations.py:237
+#: bluebottle/time_based/messages/registrations.py:189
+#: bluebottle/time_based/messages/registrations.py:199
+#: bluebottle/time_based/messages/registrations.py:209
+#: bluebottle/time_based/messages/registrations.py:230
+#: bluebottle/time_based/messages/registrations.py:240
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have joined the activity \"{title}\""
@@ -11067,12 +11067,12 @@ msgid "Passed"
 msgstr "Réussi"
 
 #: bluebottle/time_based/admin.py:1322
-#: bluebottle/time_based/messages/registrations.py:83
+#: bluebottle/time_based/messages/registrations.py:84
 msgid "day"
 msgstr "jour"
 
 #: bluebottle/time_based/admin.py:1323
-#: bluebottle/time_based/messages/registrations.py:85
+#: bluebottle/time_based/messages/registrations.py:86
 msgid "week"
 msgstr "Semaine"
 
@@ -11427,11 +11427,11 @@ msgid "You have changed your application on the activity \"{title}\""
 msgstr "Vous avez modifié votre demande de participation à l’activité « {title} »"
 
 #: bluebottle/time_based/messages/messages.py:541
-#: bluebottle/time_based/messages/registrations.py:181
-#: bluebottle/time_based/messages/registrations.py:191
-#: bluebottle/time_based/messages/registrations.py:201
-#: bluebottle/time_based/messages/registrations.py:211
-#: bluebottle/time_based/messages/registrations.py:232
+#: bluebottle/time_based/messages/registrations.py:184
+#: bluebottle/time_based/messages/registrations.py:194
+#: bluebottle/time_based/messages/registrations.py:204
+#: bluebottle/time_based/messages/registrations.py:214
+#: bluebottle/time_based/messages/registrations.py:235
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have applied to the activity \"{title}\""
@@ -11571,86 +11571,86 @@ msgctxt "platform-email"
 msgid "A participant for your activity \"{title}\" has restarted"
 msgstr "Un participant pour votre activité \"{title}\" a redémarré"
 
-#: bluebottle/time_based/messages/registrations.py:87
+#: bluebottle/time_based/messages/registrations.py:88
 msgid "month"
 msgstr "mois"
 
-#: bluebottle/time_based/messages/registrations.py:106
+#: bluebottle/time_based/messages/registrations.py:108
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been accepted to the activity \"{title}\""
 msgstr "Vous avez été accepté(e) à l’activité « {title} »"
 
-#: bluebottle/time_based/messages/registrations.py:129
+#: bluebottle/time_based/messages/registrations.py:131
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your team has been accepted to the activity \"{title}\""
 msgstr "Votre équipe a été acceptée à l’activité « {title} »"
 
-#: bluebottle/time_based/messages/registrations.py:136
+#: bluebottle/time_based/messages/registrations.py:138
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been rejected from the activity \"{title}\""
 msgstr "Vous avez été rejeté(e) de l’activité « {title} »"
 
-#: bluebottle/time_based/messages/registrations.py:142
+#: bluebottle/time_based/messages/registrations.py:144
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been removed from the activity \"{title}\""
 msgstr "Vous avez été retiré(e) de l’activité « {title} »"
 
-#: bluebottle/time_based/messages/registrations.py:149
+#: bluebottle/time_based/messages/registrations.py:151
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your team has been rejected from the activity \"{title}\""
 msgstr "Votre équipe a été rejetée de l’activité « {title} »"
 
-#: bluebottle/time_based/messages/registrations.py:157
+#: bluebottle/time_based/messages/registrations.py:159
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your contribution to the activity \"{title}\" has been stopped"
 msgstr "Votre contribution à l'activité \"{title}\" a été arrêtée"
 
-#: bluebottle/time_based/messages/registrations.py:164
+#: bluebottle/time_based/messages/registrations.py:166
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your contribution to the activity \"{title}\" has been restarted"
 msgstr "Votre contribution à l'activité \"{title}\" a été redémarrée"
 
-#: bluebottle/time_based/messages/registrations.py:172
+#: bluebottle/time_based/messages/registrations.py:175
 msgctxt "platform-email"
 msgid "day"
 msgstr "jour"
 
-#: bluebottle/time_based/messages/registrations.py:174
+#: bluebottle/time_based/messages/registrations.py:177
 msgctxt "platform-email"
 msgid "week"
 msgstr "Semaine"
 
-#: bluebottle/time_based/messages/registrations.py:176
+#: bluebottle/time_based/messages/registrations.py:179
 msgctxt "platform-email"
-msgid "months"
+msgid "month"
 msgstr "mois"
 
-#: bluebottle/time_based/messages/registrations.py:242
+#: bluebottle/time_based/messages/registrations.py:245
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A new team has applied to your activity \"{title}\" 🎉"
 msgstr "Une nouvelle équipe a appliqué à votre activité \"{title}\" 🎉"
 
-#: bluebottle/time_based/messages/registrations.py:247
+#: bluebottle/time_based/messages/registrations.py:250
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have a new team for your activity \"{title}\" 🎉"
 msgstr "Vous avez une nouvelle équipe pour votre activité \"{title}\" 🎉"
 
-#: bluebottle/time_based/messages/registrations.py:252
+#: bluebottle/time_based/messages/registrations.py:255
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have registered your team on \"{site_name}\""
 msgstr "Vous avez enregistré votre équipe sur \"{site_name}\""
 
-#: bluebottle/time_based/messages/registrations.py:258
+#: bluebottle/time_based/messages/registrations.py:261
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have registered your team to the activity \"{title}\""
@@ -13780,35 +13780,23 @@ msgctxt "platform-email"
 msgid "Contribute"
 msgstr "Contribuer"
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:8
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:7
 #, python-format
 msgctxt "platform-email"
-msgid "\n"
-"                        Expect to spend around %(duration)s hour during the set period, although the actual time may vary.  If no period is defined, then you can contribute at anytime that suits you.\n"
-"                    "
-msgstr "\n"
-"                        Vous devez contribuer pendant environ %(duration)s heure pendant la période définie, bien que le temps réel puisse varier.  Si aucune période n’est définie, vous pouvez contribuer à tout moment qui vous convient.\n"
-"                    "
+msgid "Expect to spend around %(duration)s hour during the set period, although the actual time may vary.  If no period is defined, then you can contribute at anytime that suits you."
+msgid_plural "Expect to spend around %(duration)s hours during the set period, although the actual time may vary.  If no period is defined, then you can contribute at anytime that suits you."
+msgstr[0] "Vous devez contribuer pendant environ %(duration)s heure pendant la période définie, bien que le temps réel puisse varier. Si aucune période n’est définie, vous pouvez contribuer à tout moment qui vous convient."
+msgstr[1] "Vous devez contribuer pendant environ %(duration)s heures pendant la période définie, bien que le temps réel puisse varier. Si aucune période n’est définie, vous pouvez contribuer à tout moment qui vous convient."
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:12
-#, python-format
-msgctxt "platform-email"
-msgid "\n"
-"                        Expect to spend around %(duration)s hours during the set period, although the actual time may vary.  If no period is defined, then you can contribute at anytime that suits you.\n"
-"                    "
-msgstr "\n"
-"                        Vous devez contribuer pendant environ %(duration)s heures pendant la période définie, bien que le temps réel puisse varier.  Si aucune période n’est définie, vous pouvez contribuer à tout moment qui vous convient.\n"
-"                    "
-
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:19
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:23
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:15
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:19
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_schedule.html:11
 msgctxt "platform-email"
 msgid "Hour registration"
 msgstr "Enregistrement d'heures"
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:20
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:24
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:16
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:20
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_schedule.html:12
 msgctxt "platform-email"
 msgid "\n"
@@ -13818,32 +13806,22 @@ msgstr "\n"
 "            Assurez-vous d’enregistrer vos heures en utilisant le code ou l’URL disponible sur la page d’informations de l’activité.\n"
 "                    "
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:8
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:7
 #, python-format
 msgctxt "platform-email"
-msgid "\n"
-"                        Expect to spend around %(duration)s hour every %(period)s, although the actual time may vary.\n"
-"                    "
-msgstr "\n"
-"Vous devez contribuer pendant environ %(duration)s heure par %(period)s, bien que la durée réelle puisse varier.                                                            "
+msgid "Expect to spend around %(duration)s hour every %(period)s, although the actual time may vary."
+msgid_plural "Expect to spend around %(duration)s hours every %(period)s, although the actual time may vary."
+msgstr[0] "Vous devez contribuer pendant environ %(duration)s heure tous les %(period)s, bien que la durée réelle puisse varier."
+msgstr[1] "Vous devez contribuer pendant environ %(duration)s heures tous les %(period)s, bien que la durée réelle puisse varier."
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:12
-#, python-format
-msgctxt "platform-email"
-msgid "\n"
-"                        Expect to spend around %(duration)s hours every %(period)s, although the actual time may vary.\n"
-"                    "
-msgstr "\n"
-"Vous devez contribuer pendant environ %(duration)s heures par %(period)s, bien que la durée réelle puisse varier.                                                            "
-
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:18
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:35
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:14
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:31
 msgctxt "platform-email"
 msgid "Update"
 msgstr "Mise à jour"
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:19
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:36
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:15
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:32
 msgctxt "platform-email"
 msgid "If you would like to stop contributing to the activity, make sure you stop your participation from the activity detail page."
 msgstr "Si vous souhaitez arrêter de contribuer à l’activité, assurez-vous de mettre fin à votre participation depuis sa page d’informations."
@@ -13916,7 +13894,7 @@ msgstr "\n"
 "        "
 
 #: bluebottle/time_based/templates/mails/messages/participant_applied.html:17
-#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:39
+#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:35
 #: bluebottle/time_based/templates/mails/messages/registrations/user_applied.html:17
 msgctxt "platform-email"
 msgid "\n"
@@ -14163,25 +14141,13 @@ msgstr "\n"
 msgid "You can participate at the place and time indicated below:"
 msgstr "Vous pouvez participer au lieu et à l'heure indiqués ci-dessous :"
 
-#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:25
+#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:24
 #, python-format
 msgctxt "platform-email"
-msgid "\n"
-"                        Once accepted, you are expected to spend around %(duration)s hour during the set period, although the actual time may vary. If no period is defined, then you can contribute at anytime that suits you.\n"
-"                    "
-msgstr "\n"
-"                        Après acceptation, vous devez contribuer pendant environ %(duration)s heure pendant la période définie, bien que le temps réel puisse varier. Si aucune période n’est définie, vous pouvez contribuer à tout moment qui vous convient.\n"
-"                    "
-
-#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:29
-#, python-format
-msgctxt "platform-email"
-msgid "\n"
-"                        Once accepted, you are expected to spend around %(duration)s hours during the set period, although the actual time may vary. If no period is defined, then you can contribute at anytime that suits you.\n"
-"                    "
-msgstr "\n"
-"                        Après acceptation, vous devez contribuer pendant environ %(duration)s heures pendant la période définie, bien que le temps réel puisse varier. Si aucune période n’est définie, vous pouvez contribuer à tout moment qui vous convient.\n"
-"                    "
+msgid "Once accepted, you are expected to spend around %(duration)s hour during the set period, although the actual time may vary. If no period is defined, then you can contribute at anytime that suits you."
+msgid_plural "Once accepted, you are expected to spend around %(duration)s hours during the set period, although the actual time may vary. If no period is defined, then you can contribute at anytime that suits you."
+msgstr[0] "Après acceptation, vous devez contribuer pendant environ %(duration)s heure pendant la période définie, bien que le temps réel puisse varier. Si aucune période n’est définie, vous pouvez contribuer à tout moment qui vous convient."
+msgstr[1] "Après acceptation, vous devez contribuer pendant environ %(duration)s heures pendant la période définie, bien que le temps réel puisse varier. Si aucune période n’est définie, vous pouvez contribuer à tout moment qui vous convient."
 
 #: bluebottle/time_based/templates/mails/messages/registrations/manager_registration_created.html:5
 #, python-format
@@ -14298,23 +14264,13 @@ msgstr "\n"
 "      Coordonnées du capitaine de l’équipe :\n"
 "    "
 
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:25
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:24
 #, python-format
 msgctxt "platform-email"
-msgid "\n"
-"                        Once accepted, you are expected to spend around %(duration)s hour every %(period)s, although the actual time may vary.\n"
-"                    "
-msgstr "\n"
-"Après acceptation, vous devez contribuer pendant environ %(duration)s heure par %(period)s, bien que la durée réelle puisse varier.                                                            "
-
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:29
-#, python-format
-msgctxt "platform-email"
-msgid "\n"
-"                        Once accepted, you are expected to spend around %(duration)s hours every %(period)s, although the actual time may vary.\n"
-"                    "
-msgstr "\n"
-"Après acceptation, vous devez contribuer pendant environ %(duration)s heures par %(period)s, bien que la durée réelle puisse varier.                                                            "
+msgid "Once accepted, you are expected to spend around %(duration)s hour every %(period)s, although the actual time may vary."
+msgid_plural "Once accepted, you are expected to spend around %(duration)s hours every %(period)s, although the actual time may vary."
+msgstr[0] "Après acceptation, vous devez contribuer pendant environ %(duration)s heure tous les %(period)s, bien que la durée réelle puisse varier."
+msgstr[1] "Après acceptation, vous devez contribuer pendant environ %(duration)s heures tous les %(period)s, bien que la durée réelle puisse varier."
 
 #: bluebottle/time_based/templates/mails/messages/registrations/schedule/team_accepted.html:6
 #, python-format
@@ -14397,14 +14353,10 @@ msgstr "\n"
 #: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:5
 #, python-format
 msgctxt "platform-email"
-msgid "\n"
-"      <p>You have restarted your contribution to \"%(title)s\".</p>\n"
-"      <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
-"    "
-msgstr "\n"
-"      <p>Vous avez repris votre contribution à \"%(title)s\".</p>\n"
-"      <p>Ravi de vous compter à nouveau parmi nous ! Vous devez contribuer pendant environ <b>%(duration)s heures tous les %(period)s</b>.</p>\n"
-"    "
+msgid "<p>You have restarted your contribution to \"%(title)s\".</p> <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hour every %(period)s</b>.</p>"
+msgid_plural "<p>You have restarted your contribution to \"%(title)s\".</p> <p>Good to have you on board again! You are expected to contribute approximately <b>%(duration)s hours every %(period)s</b>.</p>"
+msgstr[0] "<p>Vous avez repris votre contribution à « %(title)s ».</p> <p>Ravi de vous compter à nouveau parmi nous ! Vous devez contribuer pendant environ <b>%(duration)s heure tous les %(period)s</b>.</p>"
+msgstr[1] "<p>Vous avez repris votre contribution à « %(title)s ».</p> <p>Ravi de vous compter à nouveau parmi nous ! Vous devez contribuer pendant environ <b>%(duration)s heures tous les %(period)s</b>.</p>"
 
 #: bluebottle/time_based/templates/mails/messages/registrations/user_stopped.html:5
 #, python-format

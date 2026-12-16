@@ -1227,6 +1227,14 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
 
         self.assertIn('around 2 hours every week', body)
 
+    def test_periodic_join_one_hour(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=1), period='months'
+        )
+        body = self.previews(self.get(activity))['join']['body']
+
+        self.assertIn('around 1 hour every month', body)
+
     def test_periodic_accept_without_duration_and_period(self):
         activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)
         body = self.previews(self.get(activity))['accept']['body']

@@ -64,6 +64,15 @@ class UserTeamRemovedNotification(UserTeamNotification):
     link_to_overview = True
 
 
+class UserTeamReAddedNotification(UserTeamNotification):
+    """
+    The team was re-added to the activity
+    """
+
+    subject = pgettext("platform-email", 'Your team was re-added to the activity "{title}"')
+    template = "messages/teams/user_team_readded"
+
+
 class UserTeamWithdrewNotification(UserTeamNotification):
     """
     Team withdrew from activity

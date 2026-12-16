@@ -173,7 +173,7 @@ class UserRegistrationRestartedNotification(UserRegistrationNotification):
         if self.obj.activity.period == 'weeks':
             context['period'] = pgettext('platform-email', 'week')
         if self.obj.activity.period == 'months':
-            context['period'] = pgettext('platform-email', 'months')
+            context['period'] = pgettext('platform-email', 'month')
         return context
 
 

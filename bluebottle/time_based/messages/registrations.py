@@ -78,7 +78,8 @@ class UserRegistrationNotification(BaseParticipantNotification):
         if isinstance(self.obj.activity, PeriodicActivity):
             context['start'] = self.obj.activity.start
             context['end'] = self.obj.activity.deadline
-            context['duration'] = duration_to_hours(self.obj.activity.duration)
+            context['hours'] = duration_to_hours(self.obj.activity.duration)
+            context['duration'] = context['hours']
             if self.obj.activity.period == 'days':
                 context['period'] = _('day')
             if self.obj.activity.period == 'weeks':
@@ -88,7 +89,8 @@ class UserRegistrationNotification(BaseParticipantNotification):
         if isinstance(self.obj.activity, DeadlineActivity):
             context['start'] = self.obj.activity.start
             context['end'] = self.obj.activity.deadline
-            context['duration'] = duration_to_hours(self.obj.activity.duration)
+            context['hours'] = duration_to_hours(self.obj.activity.duration)
+            context['duration'] = context['hours']
 
         settings = InitiativePlatformSettings.load()
         context['hour_registration'] = (
@@ -167,7 +169,8 @@ class UserRegistrationRestartedNotification(UserRegistrationNotification):
 
     def get_context(self, recipient):
         context = super(UserRegistrationNotification, self).get_context(recipient)
-        context['duration'] = duration_to_hours(self.obj.activity.duration)
+        context['hours'] = duration_to_hours(self.obj.activity.duration)
+        context['duration'] = context['hours']
         if self.obj.activity.period == 'days':
             context['period'] = pgettext('platform-email', 'day')
         if self.obj.activity.period == 'weeks':

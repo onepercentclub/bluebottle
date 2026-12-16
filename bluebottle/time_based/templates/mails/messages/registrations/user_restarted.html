@@ -2,15 +2,11 @@
 {% load i18n %}
 
 {% block message %}
-    {% if duration == 1 %}
-        {% blocktrans context 'platform-email' %}
-          <p>You have restarted your contribution to "{{ title }}".</p>
-          <p>Good to have you on board again! You are expected to contribute approximately <b>{{ duration }} hour every {{ period }}</b>.</p>
-        {% endblocktrans %}
-    {% else %}
-        {% blocktrans context 'platform-email' %}
-          <p>You have restarted your contribution to "{{ title }}".</p>
-          <p>Good to have you on board again! You are expected to contribute approximately <b>{{ duration }} hours every {{ period }}</b>.</p>
-        {% endblocktrans %}
-    {% endif %}
+    {% blocktrans trimmed count hours=hours context 'platform-email' %}
+        <p>You have restarted your contribution to "{{ title }}".</p>
+        <p>Good to have you on board again! You are expected to contribute approximately <b>{{ duration }} hour every {{ period }}</b>.</p>
+    {% plural %}
+        <p>You have restarted your contribution to "{{ title }}".</p>
+        <p>Good to have you on board again! You are expected to contribute approximately <b>{{ duration }} hours every {{ period }}</b>.</p>
+    {% endblocktrans %}
 {% endblock %}

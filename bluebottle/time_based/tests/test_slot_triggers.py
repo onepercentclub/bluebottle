@@ -11,6 +11,7 @@ from bluebottle.initiatives.tests.factories import (
 )
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import BluebottleTestCase, TriggerTestCase
+from bluebottle.time_based.models import DateParticipant
 from bluebottle.time_based.messages.teams import (
     CaptainTeamDetailsChangedNotification,
     UserTeamDetailsChangedNotification,
@@ -24,6 +25,7 @@ from bluebottle.time_based.tests.factories import (
     ScheduleSlotFactory,
     TeamScheduleRegistrationFactory,
     TeamMemberFactory, DateActivityFactory, DateActivitySlotFactory, DateParticipantFactory,
+    DateRegistrationFactory,
 )
 
 
@@ -362,6 +364,11 @@ class DateActivitySlotTriggerTestCase(BluebottleTestCase):
         self.participant = DateParticipantFactory.create(
             activity=self.activity,
             slot=self.slot1,
+            registration=DateRegistrationFactory.create(
+                activity=self.activity,
+                user=self.user,
+                as_user=self.user,
+            ),
         )
 
         self.splitter = DateParticipantFactory.create(
@@ -436,6 +443,19 @@ class DateActivitySlotTriggerTestCase(BluebottleTestCase):
         self.slot1.states.restore(save=True)
         self.assertStatus(self.slot1, "open")
         self.assertStatus(self.activity, "open")
+
+    def test_finish_participant_without_registration(self):
+        participant = DateParticipantFactory.create(
+            activity=self.activity,
+            slot=self.slot1,
+        )
+        DateParticipant.objects.filter(pk=participant.pk).update(registration=None)
+        self.slot1.start = now() - timedelta(days=2)
+        self.slot1.save()
+
+        self.assertStatus(self.slot1, "finished")
+        self.assertStatus(participant, "succeeded")
+        self.assertStatus(participant.contributions.get(), "succeeded")
 
     def test_cancel_past(self):
         self.slot1.start = now() - timedelta(days=2)

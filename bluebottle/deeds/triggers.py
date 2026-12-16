@@ -362,10 +362,7 @@ class DeedParticipantTriggers(ContributorTriggers):
                     ParticipantRemovedOwnerNotification,
                     conditions=[is_not_owner]
                 ),
-                NotificationEffect(
-                    ParticipantRemovedNotification,
-                    conditions=[is_not_owner]
-                ),
+                NotificationEffect(ParticipantRemovedNotification),
                 UnFollowActivityEffect
             ]
         ),

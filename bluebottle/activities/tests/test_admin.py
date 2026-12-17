@@ -18,21 +18,6 @@ class DateActivityAdminTestCase(BluebottleAdminTestCase):
 
     def test_admin_not_submit_when_complete(self):
         activity = DateActivityFactory.create(title='')
-        url = reverse('admin:time_based_dateactivity_change', args=(activity.id,))
-
-        page = self.app.get(url)
-
-        form = page.forms['dateactivity_form']
-        form['title'] = 'Complete activity'
-        form['description'] = json.dumps({'html': 'Description', 'delta': ''})
-        form.submit()
-
-        activity.refresh_from_db()
-
-        self.assertEqual(activity.status, 'draft')
-
-    def test_admin_not_approve_when_complete(self):
-        activity = DateActivityFactory.create(title='')
 
         activity.initiative.states.submit()
         activity.initiative.states.approve(save=True)
@@ -44,10 +29,11 @@ class DateActivityAdminTestCase(BluebottleAdminTestCase):
         form = page.forms['dateactivity_form']
         form['title'] = 'Complete activity'
         form['description'] = json.dumps({'html': 'Description', 'delta': ''})
-        form.submit()
+        page = form.submit()
+        page.forms[1].submit()
 
         activity.refresh_from_db()
-
+        self.assertEqual(activity.title, 'Complete activity')
         self.assertEqual(activity.status, 'draft')
 
     def test_admin_not_submit_when_incomplete(self):

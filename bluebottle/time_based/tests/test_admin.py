@@ -327,9 +327,8 @@ class RegisteredDateActivityAdminTestCase(BluebottleAdminTestCase):
         form = page.forms['registereddateactivity_form']
         form['initiative'] = self.initiative.id
         page = form.submit()
-        if 'registereddateactivity_form' not in page.forms and page.status_int == 200:
-            page.forms[1].submit()
 
+        self.assertEqual(page.status_int, 302)
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.initiative, self.initiative)
         self.assertEqual(self.activity.status, 'draft')

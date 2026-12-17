@@ -1672,11 +1672,18 @@ class Team(TriggerMixin, models.Model):
         return getattr(self.activity, 'team_participant_limit', None)
 
     @property
+    def participant_count(self):
+        annotated = getattr(self, 'annotated_participant_count', None)
+        if annotated is not None:
+            return annotated
+        return self.team_members.filter(status='active').count()
+
+    @property
     def is_full(self):
         limit = self.effective_participant_limit
         if limit is None:
             return False
-        return self.team_members.filter(status='active').count() >= limit
+        return self.participant_count >= limit
 
     @property
     def has_scheduled_slot(self):

@@ -5,7 +5,7 @@ from django.utils.timezone import now
 from bluebottle.test.utils import BluebottleTestCase
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateActivitySlotFactory, PeriodicActivityFactory,
-    ScheduleActivityFactory, TeamFactory,
+    ScheduleActivityFactory, TeamFactory, TeamMemberFactory,
 )
 
 
@@ -133,3 +133,29 @@ class TeamParticipantLimitTestCase(BluebottleTestCase):
         other_team.refresh_from_db()
         self.assertEqual(self.team.effective_participant_limit, 10)
         self.assertEqual(other_team.effective_participant_limit, 4)
+
+
+class TeamParticipantCountTestCase(BluebottleTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity)
+
+    def test_counts_the_captain(self):
+        self.assertEqual(self.team.participant_count, 1)
+
+    def test_counts_active_members(self):
+        TeamMemberFactory.create_batch(2, team=self.team)
+
+        self.assertEqual(self.team.participant_count, 3)
+
+    def test_ignores_withdrawn_members(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.withdraw(save=True)
+
+        self.assertEqual(self.team.participant_count, 1)
+
+    def test_ignores_removed_members(self):
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.remove(save=True)
+
+        self.assertEqual(self.team.participant_count, 1)

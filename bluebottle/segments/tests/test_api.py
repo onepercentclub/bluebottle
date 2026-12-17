@@ -455,6 +455,37 @@ class SegmentActivityDetailAPITestCase(APITestCase):
 
         self.assertStatus(status.HTTP_200_OK)
 
+    def test_retrieve_owner(self):
+        self.perform_get(user=self.model.owner)
+        self.assertStatus(status.HTTP_200_OK)
+
+    def test_retrieve_initiative_owner(self):
+        self.perform_get(user=self.model.initiative.owner)
+        self.assertStatus(status.HTTP_200_OK)
+
+    def test_retrieve_activity_manager(self):
+        manager = BlueBottleUserFactory.create()
+        self.model.initiative.activity_managers.add(manager)
+        self.perform_get(user=manager)
+        self.assertStatus(status.HTTP_200_OK)
+
+    def test_retrieve_owner_of_other_activity(self):
+        other = DeedFactory.create(status='open')
+        self.perform_get(user=other.owner)
+        self.assertStatus(status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.response.json()['errors'][0]['code'], 'closed_segment')
+
+    def test_retrieve_date_activity_owner(self):
+        activity = DateActivityFactory.create(status='open')
+        activity.segments.add(self.closed_segment)
+        self.url = reverse('date-detail', args=(activity.pk, ))
+
+        self.perform_get(user=BlueBottleUserFactory.create())
+        self.assertStatus(status.HTTP_403_FORBIDDEN)
+
+        self.perform_get(user=activity.owner)
+        self.assertStatus(status.HTTP_200_OK)
+
     def test_retrieve_activity_with_segment(self):
         self.model = DeedFactory.create()
         segment = SegmentFactory.create(segment_type=self.segment_type)

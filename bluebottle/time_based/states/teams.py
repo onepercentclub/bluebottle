@@ -4,8 +4,8 @@ from bluebottle.fsm.state import register, ModelStateMachine, Transition, EmptyS
 from bluebottle.time_based.models import TeamMember, Team
 
 
-def team_is_not_full(machine):
-    """The team is not full"""
+def team_status_is_not_full(machine):
+    """The team does not have the status full"""
     return machine.instance.team.status != 'full'
 
 
@@ -267,7 +267,7 @@ class TeamMemberStateMachine(ModelStateMachine):
         active,
         automatic=False,
         permission=is_manager,
-        conditions=[team_is_not_full],
+        conditions=[team_status_is_not_full],
         name=_("Re-add"),
         passed_label=_("re-added"),
         description=_("Re-add member to team."),
@@ -291,7 +291,7 @@ class TeamMemberStateMachine(ModelStateMachine):
         passed_label=_("re-applied"),
         hide_from_admin=True,
         permission=is_owner,
-        conditions=[team_is_not_full],
+        conditions=[team_status_is_not_full],
         description=_("Re-apply to team."),
         automatic=False,
     )

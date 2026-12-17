@@ -1,9 +1,12 @@
 import json
 
 from django.core import mail
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from bluebottle.initiatives.tests.factories import InitiativeFactory
+from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.notifications.models import ActivityMessageTemplate, Message
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import APITestCase
@@ -12,6 +15,11 @@ from bluebottle.time_based.serializers.teams import TeamSerializer, TeamMemberSe
 from bluebottle.time_based.tests.factories import (
     ScheduleActivityFactory, TeamFactory, TeamMemberFactory
 )
+
+
+class FullTeamErrorMixin:
+    def assertFullError(self):
+        self.assertIn('full', [error.get('code') for error in self.response.json()['errors']])
 
 
 class TeamDetailAPIViewTestCase(APITestCase):
@@ -58,6 +66,17 @@ class TeamDetailAPIViewTestCase(APITestCase):
             user=user
         )
         self.team.refresh_from_db()
+
+    def test_status_without_limit(self):
+        self.perform_get(self.user)
+        self.assertEqual(self.response.json()['data']['meta']['current-status']['value'], 'accepted')
+
+    def test_status_full_with_only_the_captain(self):
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.perform_get(self.user)
+        self.assertEqual(self.response.json()['data']['meta']['current-status']['value'], 'full')
 
     def test_participant_limit_defaults_to_none(self):
         self.perform_get(self.manager)
@@ -327,7 +346,7 @@ class TeamListAPIViewTestCase(APITestCase):
         self.assertEqual(welcome_mails[0].to, [self.captain.email])
 
 
-class TeamMemberListAPIViewTestCase(APITestCase):
+class TeamMemberListAPIViewTestCase(FullTeamErrorMixin, APITestCase):
     serializer = TeamMemberSerializer
 
     def setUp(self):
@@ -427,6 +446,167 @@ class TeamMemberListAPIViewTestCase(APITestCase):
         self.assertEqual(self.model.user, self.existing_member)
         self.assertEqual(self.model.team, self.other_team)
 
+    def sign_up_data(self, team):
+        return {
+            'data': {
+                'attributes': {
+                    'invite-code': team.invite_code,
+                },
+                'type': 'contributors/time-based/team-members',
+                'relationships': {
+                    'team': {
+                        'data': {
+                            'id': str(team.pk),
+                            'type': 'contributors/time-based/teams'
+                        }
+                    }
+                }
+            }
+        }
+
+    def test_sign_up_full_team(self):
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
+        self.assertStatus(400)
+        self.assertFullError()
+        self.assertFalse(self.team.team_members.filter(user=self.existing_member).exists())
+
+    def test_sign_up_team_with_full_status(self):
+        Team.objects.filter(pk=self.team.pk).update(status='full')
+
+        self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
+        self.assertStatus(400)
+        self.assertFullError()
+
+    def test_sign_up_full_team_with_activity_default(self):
+        self.activity.team_participant_limit = 1
+        self.activity.save()
+
+        self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
+        self.assertStatus(400)
+        self.assertFullError()
+
+    def test_sign_up_team_with_place_left(self):
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
+        self.assertStatus(201)
+
+    def test_sign_up_team_reopened_after_withdrawal(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        member = TeamMemberFactory.create(team=self.team)
+        member.states.withdraw(save=True)
+
+        self.perform_create(user=self.existing_member, data=self.sign_up_data(self.team))
+        self.assertStatus(201)
+
+    def test_captain_adds_team_member_to_full_team(self):
+        self.team.participant_limit = 1
+        self.team.save()
+        data = {
+            'data': {
+                'type': 'contributors/time-based/team-members',
+                'attributes': {
+                    'email': self.existing_member.email
+                },
+                'relationships': {
+                    'team': {
+                        'data': {
+                            'id': str(self.team.pk),
+                            'type': 'contributors/time-based/teams'
+                        }
+                    }
+                }
+            }
+        }
+
+        self.perform_create(user=self.captain, data=data)
+        self.assertStatus(400)
+        self.assertFullError()
+
+    def add_by_email_data(self, email):
+        return {
+            'data': {
+                'type': 'contributors/time-based/team-members',
+                'attributes': {
+                    'email': email
+                },
+                'relationships': {
+                    'team': {
+                        'data': {
+                            'id': str(self.team.pk),
+                            'type': 'contributors/time-based/teams'
+                        }
+                    }
+                }
+            }
+        }
+
+    def test_captain_adds_more_team_members_than_fit(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        members = BlueBottleUserFactory.create_batch(3)
+
+        statuses = []
+        for member in members:
+            self.perform_create(user=self.captain, data=self.add_by_email_data(member.email))
+            statuses.append(self.response.status_code)
+
+        self.assertEqual(statuses, [201, 201, 400])
+        self.assertFullError()
+        self.assertEqual(
+            set(self.team.team_members.exclude(user=self.captain).values_list('user', flat=True)),
+            {members[0].pk, members[1].pk}
+        )
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+
+    def test_captain_adds_team_member_to_team_without_limit(self):
+        self.perform_create(user=self.captain, data=self.add_by_email_data(self.existing_member.email))
+        self.assertStatus(201)
+        self.team.refresh_from_db()
+        self.assertNotEqual(self.team.status, 'full')
+
+    def test_captain_adds_unknown_email_to_full_team_on_closed_platform(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.perform_create(user=self.captain, data=self.add_by_email_data('new.member@example.com'))
+
+        self.assertStatus(400)
+        self.assertFullError()
+        self.assertFalse(Member.objects.filter(email='new.member@example.com').exists())
+
+    def test_captain_adds_unknown_email_to_team_with_room_on_closed_platform(self):
+        MemberPlatformSettings.objects.update(closed=True)
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.perform_create(user=self.captain, data=self.add_by_email_data('new.member@example.com'))
+
+        self.assertStatus(201)
+        self.assertEqual(self.model.user.email, 'new.member@example.com')
+
+    def test_captain_adds_team_member_locks_the_team(self):
+        self.team.participant_limit = 3
+        self.team.save()
+
+        with CaptureQueriesContext(connection) as queries:
+            self.perform_create(user=self.captain, data=self.add_by_email_data(self.existing_member.email))
+
+        self.assertStatus(201)
+        self.assertTrue(
+            any(
+                'FOR UPDATE' in query['sql'] and Team._meta.db_table in query['sql']
+                for query in queries.captured_queries
+            )
+        )
+
     def test_add_team_member_by_existing_email(self):
         data = {
             'data': {
@@ -523,3 +703,101 @@ class TeamMemberListAPIViewTestCase(APITestCase):
         self.assertTrue(
             any(self.existing_member.email in message.to for message in mail.outbox)
         )
+
+
+class TeamMemberTransitionAPIViewTestCase(APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.captain = BlueBottleUserFactory.create()
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(user=self.captain, activity=self.activity)
+        self.team_member = TeamMemberFactory.create(team=self.team)
+        self.team_member.states.withdraw(save=True)
+        self.url = reverse('team-member-transition-list')
+
+    def transition(self, user, transition):
+        self.response = self.client.post(
+            self.url,
+            json.dumps({'data': {
+                'type': 'contributors/time-based/team-member-transitions',
+                'attributes': {'transition': transition},
+                'relationships': {
+                    'resource': {
+                        'data': {
+                            'type': 'contributors/time-based/team-members',
+                            'id': str(self.team_member.pk),
+                        }
+                    }
+                },
+            }}),
+            user=user
+        )
+        self.team_member.refresh_from_db()
+
+    def assertNotAvailable(self):
+        self.assertIn('Transition is not available', self.response.content.decode())
+
+    def test_reapply(self):
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.transition(self.team_member.user, 'reapply')
+        self.assertStatus(201)
+        self.assertEqual(self.team_member.status, 'active')
+
+    def test_reapply_to_full_team(self):
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.transition(self.team_member.user, 'reapply')
+        self.assertStatus(400)
+        self.assertNotAvailable()
+        self.assertEqual(self.team_member.status, 'withdrawn')
+
+    def test_reapply_to_team_with_full_status(self):
+        Team.objects.filter(pk=self.team.pk).update(status='full')
+
+        self.transition(self.team_member.user, 'reapply')
+        self.assertStatus(400)
+        self.assertNotAvailable()
+
+    def test_captain_readds_member_to_full_team(self):
+        self.team_member.states.reapply(save=True)
+        self.team_member.states.remove(save=True)
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.transition(self.captain, 'readd')
+        self.assertStatus(400)
+        self.assertNotAvailable()
+        self.assertEqual(self.team_member.status, 'removed')
+
+    def test_captain_readds_member_to_team_with_place_left(self):
+        self.team_member.states.reapply(save=True)
+        self.team_member.states.remove(save=True)
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.transition(self.captain, 'readd')
+        self.assertStatus(201)
+        self.assertEqual(self.team_member.status, 'active')
+
+    def test_staff_readds_member_to_full_team(self):
+        self.team_member.states.reapply(save=True)
+        self.team_member.states.remove(save=True)
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.transition(BlueBottleUserFactory.create(is_staff=True), 'readd')
+        self.assertStatus(400)
+        self.assertNotAvailable()
+        self.assertEqual(self.team_member.status, 'removed')
+
+    def test_other_user_reapplies_to_full_team(self):
+        self.team.participant_limit = 1
+        self.team.save()
+
+        self.transition(BlueBottleUserFactory.create(), 'reapply')
+        self.assertStatus(400)
+        self.assertIn('Transition is not available', self.response.content.decode())
+        self.assertEqual(self.team_member.status, 'withdrawn')

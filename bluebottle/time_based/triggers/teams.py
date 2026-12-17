@@ -1,6 +1,7 @@
 from bluebottle.fsm.effects import RelatedTransitionEffect, TransitionEffect
 from bluebottle.fsm.triggers import (
     register,
+    ModelChangedTrigger,
     TransitionTrigger,
     TriggerManager,
     ModelDeletedTrigger
@@ -37,6 +38,52 @@ from bluebottle.time_based.states.participants import (
 )
 from bluebottle.time_based.states.slots import TeamScheduleSlotStateMachine
 from bluebottle.time_based.states.teams import TeamStateMachine, TeamMemberStateMachine
+
+
+def team_is_full(effect):
+    """The team is full"""
+    return bool(effect.instance.pk) and effect.instance.is_full
+
+
+def team_is_not_full(effect):
+    """The team is not full"""
+    return bool(effect.instance.pk) and not effect.instance.is_full
+
+
+def has_scheduled_slot(effect):
+    """The team has a scheduled slot"""
+    return effect.instance.has_scheduled_slot
+
+
+def has_no_scheduled_slot(effect):
+    """The team has no scheduled slot"""
+    return not effect.instance.has_scheduled_slot
+
+
+def team_has_scheduled_slot(effect):
+    """The team has a scheduled slot"""
+    return effect.instance.team.has_scheduled_slot
+
+
+def team_has_no_scheduled_slot(effect):
+    """The team has no scheduled slot"""
+    return not effect.instance.team.has_scheduled_slot
+
+
+def other_active_team_members(team_member):
+    return team_member.team.team_members.filter(status='active').exclude(pk=team_member.pk).count()
+
+
+def team_will_be_full(effect):
+    """The team will be full"""
+    limit = effect.instance.team.effective_participant_limit
+    return limit is not None and other_active_team_members(effect.instance) + 1 >= limit
+
+
+def team_will_not_be_full(effect):
+    """The team will not be full"""
+    limit = effect.instance.team.effective_participant_limit
+    return limit is None or other_active_team_members(effect.instance) < limit
 
 
 @register(Team)
@@ -113,6 +160,7 @@ class TeamTriggers(TriggerManager):
                     "team_members",
                     TeamMemberStateMachine.accept,
                 ),
+                TransitionEffect(TeamStateMachine.lock, conditions=[team_is_full]),
             ],
         ),
         TransitionTrigger(
@@ -120,6 +168,25 @@ class TeamTriggers(TriggerManager):
             effects=[
                 NotificationEffect(UserTeamScheduledNotification),
                 NotificationEffect(UserTeamMemberScheduledNotification),
+            ],
+        ),
+        TransitionTrigger(
+            TeamStateMachine.schedule_full,
+            effects=[
+                NotificationEffect(UserTeamScheduledNotification),
+                NotificationEffect(UserTeamMemberScheduledNotification),
+            ],
+        ),
+        ModelChangedTrigger(
+            'participant_limit',
+            effects=[
+                TransitionEffect(TeamStateMachine.lock, conditions=[team_is_full]),
+                TransitionEffect(
+                    TeamStateMachine.unlock, conditions=[team_is_not_full, has_no_scheduled_slot]
+                ),
+                TransitionEffect(
+                    TeamStateMachine.unlock_scheduled, conditions=[team_is_not_full, has_scheduled_slot]
+                ),
             ],
         ),
         TransitionTrigger(
@@ -147,6 +214,11 @@ class TeamTriggers(TriggerManager):
                 RelatedTransitionEffect(
                     "slots",
                     TeamScheduleSlotStateMachine.restore,
+                ),
+                # The team members are re-added in this same save, so the team can only be full
+                # after it. post_save checks team_is_full then, instead of before the save.
+                TransitionEffect(
+                    TeamStateMachine.lock, conditions=[team_is_full], post_save=True, display=False
                 ),
             ],
         ),
@@ -202,6 +274,11 @@ class TeamTriggers(TriggerManager):
                     'team_members',
                     TeamMemberStateMachine.auto_reapply,
                 ),
+                # The team members re-apply in this same save, so the team can only be full
+                # after it. post_save checks team_is_full then, instead of before the save.
+                TransitionEffect(
+                    TeamStateMachine.lock, conditions=[team_is_full], post_save=True, display=False
+                ),
             ]
         ),
     ]
@@ -219,6 +296,9 @@ class TeamMemberTriggers(TriggerManager):
             TeamMemberStateMachine.initiate,
             effects=[
                 CreateTeamMemberSlotParticipantsEffect,
+                RelatedTransitionEffect(
+                    "team", TeamStateMachine.lock, conditions=[team_will_be_full]
+                ),
                 NotificationEffect(
                     UserTeamMemberJoinedNotification,
                     conditions=[is_not_captain],
@@ -242,6 +322,16 @@ class TeamMemberTriggers(TriggerManager):
                 NotificationEffect(
                     UserTeamMemberWithdrewNotification
                 ),
+                RelatedTransitionEffect(
+                    "team",
+                    TeamStateMachine.unlock,
+                    conditions=[team_will_not_be_full, team_has_no_scheduled_slot],
+                ),
+                RelatedTransitionEffect(
+                    "team",
+                    TeamStateMachine.unlock_scheduled,
+                    conditions=[team_will_not_be_full, team_has_scheduled_slot],
+                ),
             ],
         ),
         TransitionTrigger(
@@ -250,7 +340,10 @@ class TeamMemberTriggers(TriggerManager):
                 RelatedTransitionEffect(
                     'participants',
                     TeamScheduleParticipantStateMachine.restore,
-                )
+                ),
+                RelatedTransitionEffect(
+                    "team", TeamStateMachine.lock, conditions=[team_will_be_full]
+                ),
             ]
         ),
         TransitionTrigger(
@@ -274,6 +367,16 @@ class TeamMemberTriggers(TriggerManager):
         ModelDeletedTrigger(
             effects=[
                 DeleteTeamMemberSlotParticipantsEffect,
+                RelatedTransitionEffect(
+                    "team",
+                    TeamStateMachine.unlock,
+                    conditions=[team_will_not_be_full, team_has_no_scheduled_slot],
+                ),
+                RelatedTransitionEffect(
+                    "team",
+                    TeamStateMachine.unlock_scheduled,
+                    conditions=[team_will_not_be_full, team_has_scheduled_slot],
+                ),
             ]
         ),
         TransitionTrigger(
@@ -342,6 +445,16 @@ class TeamMemberTriggers(TriggerManager):
                 NotificationEffect(
                     UserTeamMemberRemovedNotification
                 ),
+                RelatedTransitionEffect(
+                    "team",
+                    TeamStateMachine.unlock,
+                    conditions=[team_will_not_be_full, team_has_no_scheduled_slot],
+                ),
+                RelatedTransitionEffect(
+                    "team",
+                    TeamStateMachine.unlock_scheduled,
+                    conditions=[team_will_not_be_full, team_has_scheduled_slot],
+                ),
             ],
         ),
         TransitionTrigger(
@@ -350,6 +463,9 @@ class TeamMemberTriggers(TriggerManager):
                 RelatedTransitionEffect(
                     "participants",
                     TeamScheduleParticipantStateMachine.readd,
+                ),
+                RelatedTransitionEffect(
+                    "team", TeamStateMachine.lock, conditions=[team_will_be_full]
                 ),
             ],
         ),

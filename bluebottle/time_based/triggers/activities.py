@@ -65,6 +65,12 @@ from bluebottle.time_based.states.states import (
     PeriodicActivityStateMachine,
 )
 from bluebottle.time_based.states.teams import TeamStateMachine
+from bluebottle.time_based.triggers.teams import (
+    has_no_scheduled_slot,
+    has_scheduled_slot,
+    team_is_full,
+    team_is_not_full,
+)
 
 
 def is_full(effect):
@@ -661,6 +667,24 @@ class DeadlineActivityTriggers(RegistrationActivityTriggers):
 @register(ScheduleActivity)
 class ScheduleActivityTriggers(RegistrationActivityTriggers):
     triggers = RegistrationActivityTriggers.triggers + [
+        ModelChangedTrigger(
+            "team_participant_limit",
+            effects=[
+                RelatedTransitionEffect(
+                    "teams", TeamStateMachine.lock, related_conditions=[team_is_full]
+                ),
+                RelatedTransitionEffect(
+                    "teams",
+                    TeamStateMachine.unlock,
+                    related_conditions=[team_is_not_full, has_no_scheduled_slot],
+                ),
+                RelatedTransitionEffect(
+                    "teams",
+                    TeamStateMachine.unlock_scheduled,
+                    related_conditions=[team_is_not_full, has_scheduled_slot],
+                ),
+            ],
+        ),
         ModelChangedTrigger(
             "capacity",
             effects=[

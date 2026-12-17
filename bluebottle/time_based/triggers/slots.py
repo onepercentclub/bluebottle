@@ -257,6 +257,7 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
             effects=[
                 RelatedTransitionEffect("participants", TeamScheduleParticipantStateMachine.schedule),
                 RelatedTransitionEffect("team", TeamStateMachine.schedule),
+                RelatedTransitionEffect("team", TeamStateMachine.schedule_full, display=False),
                 RelatedTransitionEffect(
                     "participants", TeamScheduleParticipantStateMachine.schedule
                 ),

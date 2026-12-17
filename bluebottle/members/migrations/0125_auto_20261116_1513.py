@@ -25,6 +25,34 @@ USER_FIELD_ATTRIBUTES = {
     'location.slug': 'work_location_attribute',
 }
 
+# Name of the organization created for the SAML authentication method, by tenant schema name
+ORGANIZATION_NAMES = {
+    'accenture': 'Accenture',
+    'achmea_voor_elkaar': 'Achmea',
+    'apg': 'APG',
+    'arcadis': 'Arcadis',
+    'athlon': 'Athlon',
+    'deloitte_impact_foundation': 'Deloitte',
+    'deloitte_uk': 'Deloitte',
+    'dll': 'DLL',
+    'do_good_up': 'GoodUp',
+    'essent': 'Essent',
+    'ey': 'EY',
+    'gasunie': 'Gasunie',
+    'goodup_demo': 'GoodUp',
+    'mars': 'Mars',
+    'navara': 'Navara',
+    'nn': 'NN',
+    'pggm': 'PGGM',
+    'rabobank_cooperatief': 'Rabobank',
+    'rhi_magnesita': 'RHI Magnesita',
+    'shell_disaster_relief': 'Shell',
+    'shell_uk': 'Shell',
+    'startsomething': 'Shell',
+    'transavia': 'Transavia',
+    'unive': 'Unive',
+}
+
 
 
 def build_idp_metadata(idp, name_id_format=None):
@@ -103,20 +131,23 @@ def create_saml_authentication(apps, tenant):
 
     site_settings = SitePlatformSettings.objects.first()
 
-    organization = site_settings.organization if site_settings else None
-    if not organization:
-        organization = Organization.objects.create(name=tenant.name, slug=slugify(tenant.name)[:100])
+    organization_name = ORGANIZATION_NAMES.get(tenant.schema_name, tenant.name)
+    organization = Organization.objects.create(
+        name=organization_name,
+        slug=slugify(organization_name)[:100],
+        color=site_settings.action_color if site_settings else None,
+    )
 
-    if site_settings and site_settings.logo and not organization.logo:
+    if site_settings and site_settings.favicon:
         try:
-            with site_settings.logo.open('rb') as logo:
+            with site_settings.favicon.open('rb') as favicon:
                 organization.logo.save(
-                    os.path.basename(site_settings.logo.name),
-                    ContentFile(logo.read()),
+                    os.path.basename(site_settings.favicon.name),
+                    ContentFile(favicon.read()),
                     save=True
                 )
         except (IOError, OSError):
-            logger.warning('Could not copy platform logo for %s', tenant.client_name)
+            logger.warning('Could not copy platform favicon for %s', tenant.client_name)
 
     attributes = {field: '' for field in set(USER_FIELD_ATTRIBUTES.values())}
     segment_mappings = []
@@ -178,6 +209,7 @@ class Migration(migrations.Migration):
         ('clients', '0001_initial'),
         ('contenttypes', '0002_remove_content_type_name'),
         ('cms', '0119_remove_description_tint_stops'),
+        ('organizations', '0027_organization_color'),
     ]
 
     operations = [

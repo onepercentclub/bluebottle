@@ -34,6 +34,31 @@ class MapboxUtilsTestCase(BluebottleTestCase):
         self.assertFalse(mapbox_utils.is_mapbox_lookup_id('place.123'))
         self.assertFalse(mapbox_utils.is_mapbox_lookup_id(''))
 
+    @mock.patch('bluebottle.geo.mapbox.platform_language_param', return_value='en')
+    @mock.patch('bluebottle.geo.mapbox.geocode_request')
+    def test_mapbox_id_for_position(self, mock_request, mock_languages):
+        mock_request.return_value = {'features': [MAPBOX_V6_ADDRESS_FEATURE]}
+
+        self.assertEqual(
+            mapbox_utils.mapbox_id_for_position(Point(6.58, 53.22)),
+            MAPBOX_V6_ADDRESS_FEATURE['id'],
+        )
+        path, params = mock_request.call_args[0]
+        self.assertEqual(path, '/reverse')
+        self.assertEqual((params['longitude'], params['latitude']), (6.58, 53.22))
+        self.assertEqual(params['types'], 'neighborhood,locality,place')
+
+    @mock.patch('bluebottle.geo.mapbox.geocode_request', return_value={'features': []})
+    def test_mapbox_id_for_position_no_feature(self, mock_request):
+        self.assertIsNone(mapbox_utils.mapbox_id_for_position(Point(0, 0)))
+
+    @mock.patch(
+        'bluebottle.geo.mapbox.geocode_request',
+        side_effect=requests.RequestException('boom')
+    )
+    def test_mapbox_id_for_position_request_error(self, mock_request):
+        self.assertIsNone(mapbox_utils.mapbox_id_for_position(Point(0, 0)))
+
     def test_extract_housenumber_from_street_number(self):
         geolocation = Geolocation(street_number='30')
         self.assertEqual(migrate_mapbox.extract_housenumber(geolocation), '30')

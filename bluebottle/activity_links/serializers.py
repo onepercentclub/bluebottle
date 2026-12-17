@@ -20,6 +20,7 @@ from bluebottle.activity_pub.serializers.fields import MapboxIdField
 from bluebottle.files.models import Image
 from bluebottle.files.serializers import IMAGE_SIZES, ImageField, ImageSerializer
 from bluebottle.fsm.serializers import CurrentStatusField
+from bluebottle.geo.mapbox import mapbox_id_for_position
 from bluebottle.geo.models import Geolocation, Country
 from bluebottle.geo.serializers import GeolocationSerializer, PointSerializer
 from bluebottle.utils.fields import RichTextField
@@ -111,6 +112,25 @@ class LinkedLocationSerializer(GeolocationSerializer):
         )
 
 
+def add_mapbox_id(location_data, current=None):
+    # Partners without Mapbox can't send an id; without one the location gets no geofeatures
+    position = location_data.get('position')
+    if location_data.get('mapbox_id') or not position:
+        return location_data
+
+    if (
+        current and current.mapbox_id and current.position
+        and (round(current.position.x, 6), round(current.position.y, 6)) ==
+        (round(position.x, 6), round(position.y, 6))
+    ):
+        return location_data
+
+    mapbox_id = mapbox_id_for_position(position)
+    if mapbox_id:
+        location_data['mapbox_id'] = mapbox_id
+    return location_data
+
+
 class BaseLinkedActivitySerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='title')
     summary = RichTextField(source='description')
@@ -129,7 +149,7 @@ class BaseLinkedActivitySerializer(serializers.ModelSerializer):
 
         location_data = validated_data.pop('location', None)
         if location_data:
-            validated_data['location'] = Geolocation.objects.create(**location_data)
+            validated_data['location'] = Geolocation.objects.create(**add_mapbox_id(location_data))
 
         return super().create(validated_data)
 
@@ -146,12 +166,13 @@ class BaseLinkedActivitySerializer(serializers.ModelSerializer):
         if location_data:
             location_instance = getattr(instance, 'location', None)
             if location_instance:
+                add_mapbox_id(location_data, current=location_instance)
                 for k, v in location_data.items():
                     setattr(location_instance, k, v)
                 location_instance.save()
                 validated_data['location'] = location_instance
             else:
-                validated_data['location'] = Geolocation.objects.create(**location_data)
+                validated_data['location'] = Geolocation.objects.create(**add_mapbox_id(location_data))
 
         return super().update(instance, validated_data)
 

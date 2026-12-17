@@ -370,6 +370,15 @@ class AdoptTestCase(ActivityPubTestCase):
 class LinkTestCase(ActivityPubTestCase):
     expected_link_status = 'open'
 
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch(
+            'bluebottle.activity_links.serializers.mapbox_id_for_position',
+            return_value=None
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_follow(self):
         platform_url = self.build_absolute_url('/')
 

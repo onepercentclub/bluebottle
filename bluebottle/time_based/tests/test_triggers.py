@@ -2134,45 +2134,30 @@ class RegisteredDateActivityTriggerTestCase(TriggerTestCase):
         organizer = self.model.contributors.instance_of(Organizer).get()
         self.assertStatus(organizer, 'failed')
 
-    def _submit_with_initiative(self, start):
-        initiative = InitiativeFactory.create(status='submitted')
-        activity = self.factory.create(initiative=initiative, owner=self.manager, start=start)
-        participant = self.participant_factory.create(activity=activity)
-        activity.states.submit(save=True)
-        self.assertStatus(activity, 'submitted')
-        initiative.states.approve(save=True)
-        activity.refresh_from_db()
-        participant.refresh_from_db()
-        return activity, participant
-
-    def test_approve_initiative_past_activity_succeeds(self):
-        activity, participant = self._submit_with_initiative(now() - timedelta(days=10))
-        self.assertStatus(activity, 'succeeded')
-        self.assertStatus(participant, 'succeeded')
-        organizer = activity.contributors.instance_of(Organizer).get()
-        self.assertStatus(organizer, 'succeeded')
-
-    def test_approve_initiative_future_activity_is_planned(self):
-        activity, participant = self._submit_with_initiative(now() + timedelta(days=10))
-        self.assertStatus(activity, 'planned')
-        self.assertStatus(participant, 'accepted')
-        organizer = activity.contributors.instance_of(Organizer).get()
-        self.assertStatus(organizer, 'succeeded')
-
-    def test_approve_initiative_draft_past_activity_succeeds(self):
+    def test_approve_initiative_keeps_submitted_past_activity_submitted(self):
         initiative = InitiativeFactory.create(status='submitted')
         activity = self.factory.create(
             initiative=initiative, owner=self.manager, start=now() - timedelta(days=10)
         )
-        participant = self.participant_factory.create(activity=activity)
-        self.assertStatus(activity, 'draft')
+        self.participant_factory.create(activity=activity)
+        activity.states.submit(save=True)
 
         initiative.states.approve(save=True)
 
         activity.refresh_from_db()
-        participant.refresh_from_db()
-        self.assertStatus(activity, 'succeeded')
-        self.assertStatus(participant, 'succeeded')
+        self.assertStatus(activity, 'submitted')
+
+    def test_approve_initiative_keeps_draft_past_activity_draft(self):
+        initiative = InitiativeFactory.create(status='submitted')
+        activity = self.factory.create(
+            initiative=initiative, owner=self.manager, start=now() - timedelta(days=10)
+        )
+        self.participant_factory.create(activity=activity)
+
+        initiative.states.approve(save=True)
+
+        activity.refresh_from_db()
+        self.assertStatus(activity, 'draft')
 
     def test_register_with_approved_initiative_past_activity_succeeds(self):
         initiative = InitiativeFactory.create(status='approved')

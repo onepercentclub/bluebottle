@@ -272,10 +272,10 @@ class RegisteredDateActivityStateMachine(TimeBasedStateMachine):
         target=planned,
     )
 
-    # Removes the inherited auto_approve, which would move the activity to open.
+    # Removes the inherited automatic transitions to open, so an approved
+    # initiative never publishes a registered activity without it being registered.
     auto_approve = None
-
-    auto_publish = ActivityStateMachine.auto_publish.extend(target=planned)
+    auto_publish = None
 
     cancel = ActivityStateMachine.cancel.extend(
         sources=[

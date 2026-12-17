@@ -783,30 +783,6 @@ class RegisteredDateActivityTriggers(TimeBasedTriggers):
             ]
         ),
         TransitionTrigger(
-            RegisteredDateActivityStateMachine.auto_publish,
-            effects=[
-                RelatedTransitionEffect(
-                    'organizer',
-                    OrganizerStateMachine.succeed,
-                ),
-                PublishAdoptionEffect,
-                CreateEffect,
-                TransitionEffect(
-                    RegisteredDateActivityStateMachine.succeed,
-                    conditions=[
-                        start_has_passed
-                    ]
-                ),
-                RelatedTransitionEffect(
-                    'participants',
-                    RegisteredDateParticipantStateMachine.accept,
-                    conditions=[
-                        start_is_not_passed
-                    ]
-                ),
-            ]
-        ),
-        TransitionTrigger(
             RegisteredDateActivityStateMachine.approve,
             effects=[
                 CreateEffect,

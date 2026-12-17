@@ -695,6 +695,204 @@ class TeamFullTriggerTestCase(BluebottleTestCase):
         self.assertTeamStatus('cancelled')
 
 
+class TeamFullNotificationTriggerTestCase(BluebottleTestCase):
+    def setUp(self):
+        initiative = InitiativeFactory.create()
+        self.activity = ScheduleActivityFactory.create(
+            team_activity='teams', initiative=initiative
+        )
+        initiative.states.submit()
+        initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+
+        self.team = TeamFactory.create(activity=self.activity, participant_limit=2)
+        self.full_subject = f'Your team for the activity "{self.activity.title}" is full'
+        self.reopened_subject = f'Your team for the activity "{self.activity.title}" is open again'
+        mail.outbox = []
+
+    def recipients(self, subject):
+        return [message.to[0] for message in mail.outbox if message.subject == subject]
+
+    def assertFullSent(self):
+        self.assertEqual(self.recipients(self.full_subject), [self.team.user.email])
+
+    def assertReopenedSent(self):
+        self.assertEqual(self.recipients(self.reopened_subject), [self.team.user.email])
+
+    def assertNoneSent(self):
+        self.assertEqual(self.recipients(self.full_subject), [])
+        self.assertEqual(self.recipients(self.reopened_subject), [])
+
+    def schedule(self):
+        slot = self.team.slots.get()
+        slot.start = now() + timedelta(days=1)
+        slot.duration = timedelta(hours=2)
+        slot.is_online = True
+        slot.save()
+
+    def fill(self):
+        member = TeamMemberFactory.create(team=self.team)
+        self.team.refresh_from_db()
+        mail.outbox = []
+        return member
+
+    def test_join_fills_team(self):
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertFullSent()
+        self.assertEqual(self.recipients(self.reopened_subject), [])
+
+    def test_join_below_limit(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        mail.outbox = []
+
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertNoneSent()
+
+    def test_join_team_without_limit(self):
+        self.team.participant_limit = None
+        self.team.save()
+        mail.outbox = []
+
+        TeamMemberFactory.create(team=self.team)
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertNoneSent()
+
+    def test_add_member_to_full_team(self):
+        self.fill()
+
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertNoneSent()
+
+    def test_lower_limit_fills_team(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+        mail.outbox = []
+
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.assertFullSent()
+
+    def test_activity_limit_fills_team(self):
+        self.team.participant_limit = None
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+        mail.outbox = []
+
+        self.activity.team_participant_limit = 2
+        self.activity.save()
+
+        self.assertFullSent()
+
+    def test_withdraw_reopens_team(self):
+        member = self.fill()
+
+        member.states.withdraw(save=True)
+
+        self.assertReopenedSent()
+        self.assertEqual(self.recipients(self.full_subject), [])
+
+    def test_remove_reopens_team(self):
+        member = self.fill()
+
+        member.states.remove(save=True)
+
+        self.assertReopenedSent()
+
+    def test_delete_reopens_team(self):
+        member = self.fill()
+
+        member.delete()
+
+        self.assertReopenedSent()
+
+    def test_higher_limit_reopens_team(self):
+        self.fill()
+
+        self.team.participant_limit = 3
+        self.team.save()
+
+        self.assertReopenedSent()
+
+    def test_activity_limit_reopens_team(self):
+        self.team.participant_limit = None
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+        self.activity.team_participant_limit = 2
+        self.activity.save()
+        mail.outbox = []
+
+        self.activity.team_participant_limit = 3
+        self.activity.save()
+
+        self.assertReopenedSent()
+
+    def test_withdraw_reopens_scheduled_team(self):
+        self.schedule()
+        member = self.fill()
+
+        member.states.withdraw(save=True)
+
+        self.assertEqual(self.team.slots.get().status, 'scheduled')
+        self.assertReopenedSent()
+
+    def test_reapply_fills_team_again(self):
+        member = self.fill()
+        member.states.withdraw(save=True)
+        mail.outbox = []
+
+        member.states.reapply(save=True)
+
+        self.assertFullSent()
+
+    def test_join_fills_scheduled_team(self):
+        self.schedule()
+        mail.outbox = []
+
+        TeamMemberFactory.create(team=self.team)
+
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+        self.assertFullSent()
+
+    def test_accept_full_team(self):
+        activity = ScheduleActivityFactory.create(
+            team_activity='teams', initiative=self.activity.initiative, review=True
+        )
+        activity.states.publish(save=True)
+        self.team = TeamFactory.create(activity=activity, participant_limit=1)
+        self.full_subject = f'Your team for the activity "{activity.title}" is full'
+        mail.outbox = []
+
+        self.team.states.accept(save=True)
+
+        self.assertFullSent()
+
+    def test_rejoin_full_team(self):
+        self.fill()
+        self.team.states.withdraw(save=True)
+        mail.outbox = []
+
+        self.team.states.rejoin(save=True)
+
+        self.assertFullSent()
+
+    def test_readd_full_team(self):
+        self.fill()
+        self.team.states.remove(save=True)
+        mail.outbox = []
+
+        self.team.states.readd(save=True)
+
+        self.assertFullSent()
+
+
 class TeamNotificationTriggerTestCase(TriggerTestCase):
     def setUp(self):
         self.captain = BlueBottleUserFactory.create()

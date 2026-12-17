@@ -43,6 +43,7 @@ from bluebottle.time_based.messages.teams import (
     UserTeamMemberRemovedNotification, UserTeamMemberWithdrewNotification,
     UserTeamMemberScheduledNotification, UserTeamDetailsChangedNotification,
     CaptainTeamDetailsChangedNotification, UserTeamMemberTeamWithdrewNotification,
+    CaptainTeamFullNotification, CaptainTeamReopenedNotification,
 )
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
@@ -899,6 +900,28 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         self.assertSubject('Your team has been scheduled for the activity "Save the world!"')
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
+
+    def test_captain_team_full(self):
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team for the activity "Save the world!" is full')
+        self.assertBodyContains(
+            'Your team for the activity "Save the world!" has reached its participant limit.'
+        )
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('Open your team')
+
+    def test_captain_team_reopened(self):
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team for the activity "Save the world!" is open again')
+        self.assertBodyContains(
+            'A place has opened up in your team for the activity "Save the world!".'
+        )
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('Open your team')
 
     def test_team_thank_you(self):
         self.message_class = TeamThankYouNotification

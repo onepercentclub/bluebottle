@@ -1270,6 +1270,30 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         )
         self.assertFound(matching)
 
+    def test_filter_organization_includes_host_organization(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+
+        own = DeedFactory.create_batch(2, status="open", organization=organization)
+        hosted = DeedFactory.create_batch(
+            3, status="open", host_organization=organization
+        )
+        DeedFactory.create_batch(
+            2, status="open", host_organization=other_organization
+        )
+
+        self.search({
+            'organization': organization.pk,
+        })
+
+        self.assertFacets(
+            'organization',
+            {
+                f'{organization.pk}': (organization.name, len(own) + len(hosted)),
+                f'{other_organization.pk}': (other_organization.name, 2),
+            }
+        )
+        self.assertFound(own + hosted)
+
     def test_filter_organization_unknown(self):
         DeedFactory.create_batch(2, status="open")
 

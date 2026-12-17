@@ -375,6 +375,13 @@ class ActivitiesContent(TitledContent):
         blank=True, null=True
     )
 
+    organization = models.ForeignKey(
+        'organizations.Organization',
+        verbose_name=_('Organization'),
+        on_delete=models.CASCADE,
+        null=True, blank=True
+    )
+
     class Meta:
         verbose_name = _('Activities')
 

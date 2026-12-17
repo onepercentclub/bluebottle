@@ -2134,6 +2134,29 @@ class RegisteredDateActivityTriggerTestCase(TriggerTestCase):
         organizer = self.model.contributors.instance_of(Organizer).get()
         self.assertStatus(organizer, 'failed')
 
+    def _submit_with_initiative(self, start):
+        initiative = InitiativeFactory.create(status='submitted')
+        activity = self.factory.create(initiative=initiative, owner=self.manager, start=start)
+        participant = self.participant_factory.create(activity=activity)
+        activity.states.submit(save=True)
+        self.assertStatus(activity, 'submitted')
+        initiative.states.approve(save=True)
+        activity.refresh_from_db()
+        participant.refresh_from_db()
+        return activity, participant
+
+    def test_approve_initiative_past_activity_succeeds(self):
+        activity, participant = self._submit_with_initiative(now() - timedelta(days=10))
+        self.assertStatus(activity, 'succeeded')
+        self.assertStatus(participant, 'succeeded')
+        organizer = activity.contributors.instance_of(Organizer).get()
+        self.assertStatus(organizer, 'succeeded')
+
+    def test_approve_initiative_future_activity_is_planned(self):
+        activity, participant = self._submit_with_initiative(now() + timedelta(days=10))
+        self.assertStatus(activity, 'planned')
+        self.assertStatus(participant, 'accepted')
+
 
 class SpotsTakenAfterReleaseTestCase(BluebottleTestCase):
     def setUp(self):

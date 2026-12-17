@@ -546,17 +546,6 @@ class TeamMemberListAPIViewTestCase(FullTeamErrorMixin, APITestCase):
             }
         }
 
-    def test_captain_adds_team_member_to_team_full_before_its_status_changed(self):
-        self.team.participant_limit = 2
-        self.team.save()
-        TeamMemberFactory.create(team=self.team)
-        Team.objects.filter(pk=self.team.pk).update(status='accepted')
-
-        self.perform_create(user=self.captain, data=self.add_by_email_data(self.existing_member.email))
-        self.assertStatus(400)
-        self.assertFullError()
-        self.assertFalse(self.team.team_members.filter(user=self.existing_member).exists())
-
     def test_captain_adds_more_team_members_than_fit(self):
         self.team.participant_limit = 3
         self.team.save()

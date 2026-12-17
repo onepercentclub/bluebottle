@@ -272,6 +272,10 @@ class RegisteredDateActivityStateMachine(TimeBasedStateMachine):
         target=planned,
     )
 
+    auto_approve = None
+
+    auto_publish = ActivityStateMachine.auto_publish.extend(target=planned)
+
     cancel = ActivityStateMachine.cancel.extend(
         sources=[
             ActivityStateMachine.open,

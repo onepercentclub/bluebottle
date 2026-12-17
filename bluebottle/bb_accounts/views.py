@@ -255,6 +255,17 @@ class SignUpTokenConfirmation(JsonApiViewMixin, CreateAPIView):
         AuthenticationLog.log(serializer.instance, PasswordAuthentication.load())
 
 
+def can_reset_password(user):
+    """
+    Users without a password cannot get one through a password reset when
+    nobody is allowed to create an account: that would be a way to sign up.
+    """
+    password_authentication = PasswordAuthentication.load()
+    if password_authentication and password_authentication.account_creation_rules == 'nobody':
+        return bool(user.password) and user.has_usable_password()
+    return True
+
+
 class PasswordResetConfirm(JsonApiViewMixin, CreateAPIView):
     """
     Allows a new password to be set in the resource that is a valid password
@@ -276,6 +287,11 @@ class PasswordResetConfirm(JsonApiViewMixin, CreateAPIView):
             raise ValidationError('Token expired')
 
         if password_reset_token_generator.check_token(user, token):
+            if not can_reset_password(user):
+                raise ValidationError(
+                    _('Creating an account with email and password is not allowed.'),
+                    code='account_creation_disabled'
+                )
 
             user.set_password(serializer.validated_data['password'])
             user.save()
@@ -317,7 +333,9 @@ class PasswordReset(JsonApiViewMixin, CreateAPIView):
     def perform_create(self, serializer):
         try:
             user = USER_MODEL.objects.get(email__iexact=serializer.validated_data['email'], is_active=True)
-            PasswordResetMessage(user).compose_and_send()
+            # Respond the same as for unknown emails, so this does not reveal which accounts exist
+            if can_reset_password(user):
+                PasswordResetMessage(user).compose_and_send()
         except USER_MODEL.DoesNotExist:
             pass
 

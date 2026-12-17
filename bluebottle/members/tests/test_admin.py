@@ -801,7 +801,7 @@ class AuthenticationLogInlineTestCase(BluebottleAdminTestCase):
 
         page = self.app.get(url, user=self.superuser)
         self.assertEqual(page.status, '200 OK')
-        self.assertContains(page, 'Latest logins')
+        self.assertContains(page, 'Authentication logs')
 
         form = page.forms['{}_form'.format(method._meta.model_name)]
         self.assertEqual(form['logs-TOTAL_FORMS'].value, '20')
@@ -849,8 +849,8 @@ class AuthenticationLogInlineTestCase(BluebottleAdminTestCase):
             reverse('admin:members_member_change', args=(member.pk,)), user=self.superuser
         )
         self.assertEqual(page.status, '200 OK')
-        self.assertContains(page, 'Latest logins')
-        self.assertContains(page, 'Email/Password')
+        self.assertContains(page, 'Authentication logs')
+        self.assertContains(page, 'Email &amp; password')
 
         form = page.forms['member_form']
         self.assertEqual(form['logs-TOTAL_FORMS'].value, '20')
@@ -865,7 +865,7 @@ class AuthenticationLogInlineTestCase(BluebottleAdminTestCase):
         )
         self.assertEqual(page.forms['member_form']['logs-TOTAL_FORMS'].value, '2')
         self.assertContains(page, 'SAML for {}'.format(saml.organization.name))
-        self.assertNotContains(page, 'Email/Password')
+        self.assertNotContains(page, 'Email &amp; password')
 
         response = page.forms['member_form'].submit()
         self.assertEqual(response.status_code, 302)

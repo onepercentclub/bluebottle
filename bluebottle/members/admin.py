@@ -213,6 +213,7 @@ class SingletonAuthenticationMethodAdminMixin:
 
 @admin.register(PasswordAuthentication)
 class PasswordAuthenticationAdmin(
+    DynamicArrayMixin,
     SingletonAuthenticationMethodAdminMixin,
     TranslatableLabelAdminMixin,
     TranslatableAdmin,

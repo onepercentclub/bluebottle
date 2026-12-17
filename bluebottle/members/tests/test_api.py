@@ -356,7 +356,9 @@ class SignUpTokenTestCase(BluebottleTestCase):
     def test_create_already_active(self):
         email = 'test@example.com'
 
-        Member.objects.create(email=email, is_active=True)
+        member = Member.objects.create(email=email, is_active=True)
+        member.set_password('some-password')
+        member.save()
 
         response = self.client.post(
             reverse('user-signup-token'),
@@ -371,7 +373,9 @@ class SignUpTokenTestCase(BluebottleTestCase):
     def test_create_already_active_different_case(self):
         email = 'test@example.com'
 
-        Member.objects.create(email=email, is_active=True)
+        member = Member.objects.create(email=email, is_active=True)
+        member.set_password('some-password')
+        member.save()
 
         response = self.client.post(
             reverse('user-signup-token'),
@@ -1338,7 +1342,9 @@ class AccountCreationRulesTestCase(BluebottleTestCase):
 
     def test_account_already_active(self):
         """Test signup with email that already has active account"""
-        Member.objects.create(email='active@example.com', is_active=True)
+        member = Member.objects.create(email='active@example.com', is_active=True)
+        member.set_password('some-password')
+        member.save()
 
         response = self.client.post(
             self.url,
@@ -1348,6 +1354,36 @@ class AccountCreationRulesTestCase(BluebottleTestCase):
         self.assertEqual(
             response.json()['errors'][0]['code'],
             'email_in_use'
+        )
+
+    def test_account_already_active_without_password(self):
+        """Test signup with email that already has an active account without a password"""
+        member = Member.objects.create(email='active@example.com', is_active=True)
+        member.set_unusable_password()
+        member.save()
+
+        response = self.client.post(
+            self.url,
+            {'data': {'attributes': {'email': 'active@example.com'}, 'type': 'signup-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['code'],
+            'email_in_use_without_password'
+        )
+
+    def test_account_already_active_with_empty_password(self):
+        """Test signup with email of an active account created without a password, e.g. through SSO"""
+        Member.objects.create(email='active@example.com', is_active=True)
+
+        response = self.client.post(
+            self.url,
+            {'data': {'attributes': {'email': 'active@example.com'}, 'type': 'signup-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()['errors'][0]['code'],
+            'email_in_use_without_password'
         )
 
     def test_account_inactive_exists(self):

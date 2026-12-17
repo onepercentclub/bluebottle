@@ -461,12 +461,16 @@ class SignUpTokenSerializer(serializers.ModelSerializer):
 
     def validate_email(self, email):
         member = Member.objects.filter(email__iexact=email).first()
-        if member:
-            if member.is_active:
+        if member and member.is_active:
+            if not member.password or not member.has_usable_password():
                 raise serializers.ValidationError(
-                    'A member with this email address already exists.',
-                    code='email_in_use',
+                    _('A member with this email address already exists, but has no password.'),
+                    code='email_in_use_without_password',
                 )
+            raise serializers.ValidationError(
+                'A member with this email address already exists.',
+                code='email_in_use',
+            )
         return email
 
     def validate(self, attrs):

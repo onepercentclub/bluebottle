@@ -892,7 +892,6 @@ class FundingPlatformSettingsSerializer(ModelSerializer):
         fields = (
             'anonymous_donations',
             'stripe_publishable_key',
-            'public_accounts',
             'matching_name',
             'business_types',
             'enable_iban_check',

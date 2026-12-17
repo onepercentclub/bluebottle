@@ -6,7 +6,7 @@ from builtins import str
 from bluebottle.cms.utils.color_contrast import choose_on_color
 from bluebottle.cms.utils.color_contrast import ensure_readable_fill
 from bluebottle.fsm.triggers import TriggerMixin
-from bluebottle.utils.fields import ImageField
+from bluebottle.files.fields import ImageField
 from bluebottle.utils.models import ValidatedModelMixin, MergeableModel
 from bluebottle.utils.utils import get_current_host, get_current_language
 from colorfield.fields import ColorField

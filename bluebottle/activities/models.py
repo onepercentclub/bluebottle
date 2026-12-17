@@ -249,6 +249,12 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
             yield self.initiative.owner
             for manager in self.initiative.activity_managers.all():
                 yield manager
+        organization = self.organization
+        if organization is None and self.initiative:
+            organization = self.initiative.organization
+        if organization:
+            for membership in organization.members.select_related('member'):
+                yield membership.member
 
     @property
     def succeeded_contributor_count(self):

@@ -8,7 +8,9 @@ from bluebottle.organizations.models import (
 from bluebottle.organizations.models import (
     OrganizationMember
 )
-from bluebottle.organizations.permissions import IsOrganizationManagerOrStaff
+from bluebottle.organizations.permissions import (
+    IsOrganizationManagerOrStaff, IsOrganizationMemberOrStaff
+)
 from bluebottle.organizations.serializers import (
     OrganizationImageSerializer, OrganizationLogoSerializer, OrganizationMemberCreateSerializer,
     OrganizationMemberSerializer,
@@ -17,6 +19,7 @@ from bluebottle.organizations.serializers import (
 from bluebottle.organizations.serializers import (
     OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer
 )
+from bluebottle.organizations.utils import get_dashboard
 from bluebottle.updates.permissions import IsStaffMember
 from bluebottle.utils.permissions import (
     OneOf, IsAuthenticated, IsOwnerOrReadOnly, IsOwner, TenantConditionalOpenClose
@@ -28,6 +31,7 @@ from rest_framework import filters
 from rest_framework import generics
 from rest_framework import response
 from rest_framework.exceptions import ValidationError
+from rest_framework.renderers import JSONRenderer
 from rest_framework_json_api.pagination import JsonApiPageNumberPagination
 from rest_framework_json_api.parsers import JSONParser
 from rest_framework_json_api.views import AutoPrefetchMixin
@@ -103,8 +107,19 @@ class OrganizationDetail(JsonApiViewMixin, RetrieveUpdateAPIView):
     serializer_class = OrganizationDetailSerializer
     permission_classes = (
         TenantConditionalOpenClose,
-        IsOwnerOrReadOnly,
+        OneOf(IsOwnerOrReadOnly, IsOrganizationMemberOrStaff),
     )
+
+
+class OrganizationDashboard(generics.RetrieveAPIView):
+    model = Organization
+    queryset = Organization.objects.all()
+    renderer_classes = (JSONRenderer,)
+    authentication_classes = (JSONWebTokenAuthentication,)
+    permission_classes = (IsAuthenticated, IsOrganizationMemberOrStaff)
+
+    def retrieve(self, request, *args, **kwargs):
+        return response.Response(get_dashboard(self.get_object()))
 
 
 class OrganizationImage(ImageContentView):

@@ -825,7 +825,7 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
         ('skills', SortedUnionFieldListFilter),
         ('groups', UnionFieldListFilter)
     )
-    list_display = ('email', 'first_name', 'last_name', 'is_staff', 'organization_name',
+    list_display = ('email', 'first_name', 'last_name', 'is_staff',
                     'date_joined', 'is_active', 'login_as_frontend_link')
     ordering = ('-date_joined', 'email',)
 

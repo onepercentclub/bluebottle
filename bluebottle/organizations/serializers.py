@@ -2,10 +2,7 @@ import hashlib
 from builtins import object
 
 from bluebottle.activities.utils import get_stats_for_activities
-from bluebottle.bluebottle_drf2.serializers import (
-    ImageSerializer,
-)
-from bluebottle.files.serializers import IMAGE_SIZES, ImageField
+from bluebottle.files.serializers import IMAGE_SIZES, ImageField, ImageSerializer
 from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.organizations.models import Organization, OrganizationContact, OrganizationMember
 from bluebottle.organizations.permissions import IsOrganizationManagerOrStaff
@@ -219,6 +216,8 @@ class OrganizationDetailSerializer(OrganizationSerializer):
 
     included_serializers = {
         'owner': 'bluebottle.initiatives.serializers.MemberSerializer',
+        'logo': 'bluebottle.organizations.serializers.OrganizationLogoSerializer',
+        'image': 'bluebottle.organizations.serializers.OrganizationImageSerializer',
         'members': 'bluebottle.organizations.serializers.OrganizationMemberSerializer',
     }
 
@@ -246,7 +245,7 @@ class OrganizationDetailSerializer(OrganizationSerializer):
         meta_fields = OrganizationSerializer.Meta.meta_fields + ['stats']
 
     class JSONAPIMeta(OrganizationSerializer.JSONAPIMeta):
-        included_resources = ['owner', 'members', 'members.member']
+        included_resources = ['owner', 'logo', 'image', 'members', 'members.member']
 
 
 class OrganizationContactSerializer(NoCommitMixin, ModelSerializer):

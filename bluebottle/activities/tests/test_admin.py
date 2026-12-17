@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from bluebottle.offices.tests.factories import LocationFactory
 from bluebottle.test.utils import BluebottleAdminTestCase
+from bluebottle.time_based.models import DateActivity
 from bluebottle.time_based.tests.factories import DateActivityFactory
 
 
@@ -34,6 +35,26 @@ class DateActivityAdminTestCase(BluebottleAdminTestCase):
 
         activity.refresh_from_db()
         self.assertEqual(activity.title, 'Complete activity')
+        self.assertEqual(activity.status, 'draft')
+
+    def test_admin_save_keeps_reopened_activity_in_draft(self):
+        activity = DateActivityFactory.create()
+        activity.initiative.states.submit()
+        activity.initiative.states.approve(save=True)
+        DateActivity.objects.filter(pk=activity.pk).update(status='expired')
+        activity.refresh_from_db()
+        activity.states.reopen_manually(save=True)
+        self.assertEqual(activity.status, 'draft')
+
+        url = reverse('admin:time_based_dateactivity_change', args=(activity.id,))
+        form = self.app.get(url).forms['dateactivity_form']
+        form['title'] = 'Reopened activity'
+        form['description'] = json.dumps({'html': 'Description', 'delta': ''})
+        page = form.submit()
+        page.forms[1].submit()
+
+        activity.refresh_from_db()
+        self.assertEqual(activity.title, 'Reopened activity')
         self.assertEqual(activity.status, 'draft')
 
     def test_admin_not_submit_when_incomplete(self):

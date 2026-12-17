@@ -464,7 +464,7 @@ class SignUpTokenSerializer(serializers.ModelSerializer):
         if member and member.is_active:
             if not member.password or not member.has_usable_password():
                 raise serializers.ValidationError(
-                    _('A member with this email address already exists, but has no password.'),
+                    _('User cannot login with password. Use another method.'),
                     code='email_in_use_without_password',
                 )
             raise serializers.ValidationError(

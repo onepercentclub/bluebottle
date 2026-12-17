@@ -30,7 +30,6 @@ from bluebottle.time_based.models import (
     DateActivity,
     RegisteredDateActivity,
     Interest,
-    Team,
 )
 from bluebottle.time_based.permissions import CanExportParticipantsPermission
 from bluebottle.time_based.serializers.interest_link_field import (
@@ -171,6 +170,29 @@ class RelatedLinkFieldByStatus(HyperlinkedRelatedField):
             user=self.context['request'].user
         )
 
+    def count_by_status(self, queryset):
+        status_filter = getattr(queryset.model, 'status_filter', None)
+        if status_filter:
+            return {
+                name: queryset.filter(status_filter(statuses)).count()
+                for name, statuses in self.statuses.items()
+            }
+
+        all_statuses = list(
+            dict.fromkeys(s for group in self.statuses.values() for s in group)
+        )
+        count_by_status = {
+            row['status']: row['_c']
+            for row in queryset.filter(status__in=all_statuses)
+            .values('status')
+            .annotate(_c=Count('pk', distinct=True))
+        } if all_statuses else {}
+
+        return {
+            name: sum(count_by_status.get(s, 0) for s in statuses)
+            for name, statuses in self.statuses.items()
+        }
+
     def get_links(self, obj=None, lookup_field="pk"):
         return_data = super().get_links(obj, lookup_field)
         queryset = getattr(
@@ -186,23 +208,10 @@ class RelatedLinkFieldByStatus(HyperlinkedRelatedField):
                 self.related_link_view_name, args=(getattr(obj, lookup_field),)
             )
 
-        all_statuses = list(
-            dict.fromkeys(s for group in self.statuses.values() for s in group)
-        )
-        if all_statuses:
-            count_by_status = {
-                row['status']: row['_c']
-                for row in queryset.filter(status__in=all_statuses)
-                .values('status')
-                .annotate(_c=Count('pk', distinct=True))
-            }
-        else:
-            count_by_status = {}
-
-        for name, statuses in self.statuses.items():
+        for name, count in self.count_by_status(queryset).items():
             return_data[name] = {
-                "href": f'{url}?filter[status]={",".join(statuses)}',
-                "meta": {"count": sum(count_by_status.get(s, 0) for s in statuses)},
+                "href": f'{url}?filter[status]={",".join(self.statuses[name])}',
+                "meta": {"count": count},
             }
 
         if self.include_my:
@@ -344,10 +353,6 @@ class RegisteredDateActivitySerializer(TimeBasedBaseSerializer):
 class RelatedTeamsLinkField(RelatedLinkFieldByStatus):
     def get_links(self, obj=None, lookup_field="pk"):
         links = super().get_links(obj, lookup_field)
-
-        teams = getattr(obj, self.source or self.field_name or self.parent.field_name)
-        for name, statuses in self.statuses.items():
-            links[name]['meta']['count'] = teams.filter(Team.status_filter(statuses)).count()
 
         url = self.reverse(
             self.related_link_view_name, args=(getattr(obj, lookup_field),)

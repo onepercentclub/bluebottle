@@ -13,7 +13,6 @@ from bluebottle.time_based.effects.teams import (
     CreateTeamSlotEffect,
     CreateTeamMemberSlotParticipantsEffect,
     DeleteTeamMemberSlotParticipantsEffect,
-    LockFullTeamEffect,
 )
 from bluebottle.time_based.messages.registrations import TeamJoinedNotification
 from bluebottle.time_based.messages.teams import (
@@ -171,6 +170,13 @@ class TeamTriggers(TriggerManager):
                 NotificationEffect(UserTeamMemberScheduledNotification),
             ],
         ),
+        TransitionTrigger(
+            TeamStateMachine.schedule_full,
+            effects=[
+                NotificationEffect(UserTeamScheduledNotification),
+                NotificationEffect(UserTeamMemberScheduledNotification),
+            ],
+        ),
         ModelChangedTrigger(
             'participant_limit',
             effects=[
@@ -209,7 +215,11 @@ class TeamTriggers(TriggerManager):
                     "slots",
                     TeamScheduleSlotStateMachine.restore,
                 ),
-                LockFullTeamEffect,
+                # The team members are re-added in this same save, so the team can only be full
+                # after it. post_save checks team_is_full then, instead of before the save.
+                TransitionEffect(
+                    TeamStateMachine.lock, conditions=[team_is_full], post_save=True, display=False
+                ),
             ],
         ),
         TransitionTrigger(
@@ -264,7 +274,11 @@ class TeamTriggers(TriggerManager):
                     'team_members',
                     TeamMemberStateMachine.auto_reapply,
                 ),
-                LockFullTeamEffect,
+                # The team members re-apply in this same save, so the team can only be full
+                # after it. post_save checks team_is_full then, instead of before the save.
+                TransitionEffect(
+                    TeamStateMachine.lock, conditions=[team_is_full], post_save=True, display=False
+                ),
             ]
         ),
     ]

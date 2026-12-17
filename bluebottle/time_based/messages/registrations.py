@@ -6,8 +6,8 @@ from django.utils.translation import pgettext_lazy as pgettext
 from bluebottle.activities.messages.base import BaseParticipantNotification
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.notifications.messages import TransitionMessage
-from bluebottle.time_based.messages import get_slot_info
-from bluebottle.time_based.models import DateActivity, PeriodicActivity, DeadlineActivity, Team
+from bluebottle.time_based.messages.messages import TeamActionLinkMixin, get_slot_info
+from bluebottle.time_based.models import DateActivity, PeriodicActivity, DeadlineActivity
 from bluebottle.time_based.utils import duration_to_hours
 
 
@@ -63,18 +63,6 @@ class ManagerRegistrationRestartedNotification(ManagerRegistrationNotification):
         "platform-email", 'A participant for your activity "{title}" has restarted'
     )
     template = "messages/registrations/manager_registration_restarted"
-
-
-class TeamActionLinkMixin:
-    @property
-    def action_link(self):
-        url = self.obj.activity.get_absolute_url()
-        team = self.obj if isinstance(self.obj, Team) else self.obj.teams.first()
-        if team:
-            return url + f"?teamId={team.pk}"
-        return url
-
-    action_title = pgettext("platform-email", "View team")
 
 
 class UserRegistrationNotification(BaseParticipantNotification):
@@ -206,16 +194,6 @@ class ScheduleUserAppliedNotification(UserRegistrationNotification):
 class ScheduleUserJoinedNotification(UserRegistrationNotification):
     subject = pgettext('platform-email', 'You have joined the activity "{title}"')
     template = 'messages/registrations/schedule/user_joined'
-
-
-class TeamScheduleUserAppliedNotification(TeamActionLinkMixin, UserRegistrationNotification):
-    subject = pgettext('platform-email', 'Your team\'s application for "{title}" is being reviewed')
-    template = 'messages/registrations/schedule/team_applied'
-
-
-class TeamScheduleUserJoinedNotification(TeamActionLinkMixin, UserRegistrationNotification):
-    subject = pgettext('platform-email', 'You have joined the activity "{title}"')
-    template = 'messages/registrations/schedule/team_joined'
 
 
 class PeriodicUserAppliedNotification(UserRegistrationNotification):

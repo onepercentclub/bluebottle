@@ -3,24 +3,27 @@ from bluebottle.bluebottle_drf2.renderers import ElasticSearchJSONAPIRenderer
 from bluebottle.files.views import ImageContentView
 from bluebottle.organizations.filters import OrganizationSearchFilter
 from bluebottle.organizations.models import (
-    Organization, OrganizationContact, OrganizationMember
+    Organization, OrganizationContact
+)
+from bluebottle.organizations.models import (
+    OrganizationMember
 )
 from bluebottle.organizations.permissions import IsOrganizationManagerOrStaff
 from bluebottle.organizations.serializers import (
-    OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer,
     OrganizationImageSerializer, OrganizationLogoSerializer, OrganizationMemberCreateSerializer,
     OrganizationMemberSerializer,
     OrganizationPreviewSerializer
 )
+from bluebottle.organizations.serializers import (
+    OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer
+)
 from bluebottle.updates.permissions import IsStaffMember
-from rest_framework import filters
-
 from bluebottle.utils.permissions import (
     OneOf, IsAuthenticated, IsOwnerOrReadOnly, IsOwner, TenantConditionalOpenClose
 )
+from bluebottle.utils.views import CreateAPIView, RetrieveUpdateAPIView
 from bluebottle.utils.views import (
-    CreateAPIView, ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination, RetrieveUpdateAPIView,
-)
+    ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination, )
 from rest_framework import filters
 from rest_framework import generics
 from rest_framework import response
@@ -29,17 +32,6 @@ from rest_framework_json_api.pagination import JsonApiPageNumberPagination
 from rest_framework_json_api.parsers import JSONParser
 from rest_framework_json_api.views import AutoPrefetchMixin
 from rest_framework_jwt.authentication import JSONWebTokenAuthentication
-
-
-from bluebottle.bluebottle_drf2.renderers import BluebottleJSONAPIRenderer
-from bluebottle.utils.views import CreateAPIView, ListCreateAPIView, RetrieveUpdateAPIView
-
-from bluebottle.organizations.serializers import (
-    OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer
-)
-from bluebottle.organizations.models import (
-    Organization, OrganizationContact
-)
 
 
 class OrganizationPagination(JsonApiPageNumberPagination):

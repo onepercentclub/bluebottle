@@ -2156,6 +2156,8 @@ class RegisteredDateActivityTriggerTestCase(TriggerTestCase):
         activity, participant = self._submit_with_initiative(now() + timedelta(days=10))
         self.assertStatus(activity, 'planned')
         self.assertStatus(participant, 'accepted')
+        organizer = activity.contributors.instance_of(Organizer).get()
+        self.assertStatus(organizer, 'succeeded')
 
 
 class SpotsTakenAfterReleaseTestCase(BluebottleTestCase):

@@ -112,6 +112,7 @@ class FileContentView(RetrieveAPIView):
 
 
 class ImageContentView(FileContentView):
+    open_on_closed_platform = True
 
     def get_random_image_url(self):
         if 'x' in self.kwargs['size']:

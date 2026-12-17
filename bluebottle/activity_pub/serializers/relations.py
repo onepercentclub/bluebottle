@@ -80,7 +80,7 @@ class RelatedResourceField(RelatedField):
                     local_data = ActivityPubSerializer(instance=instance, context=self.context).data
                     return serializer.to_internal_value(local_data)
                 elif not is_local(data['id']):
-                    fetched_data = client.fetch(data['id'])
+                    fetched_data = client.fetch(data['id'], actor=self.context.get('local_actor'))
                     return serializer.to_internal_value(fetched_data)
             else:
                 raise e

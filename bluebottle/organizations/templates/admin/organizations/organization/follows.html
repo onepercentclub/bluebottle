@@ -1,0 +1,26 @@
+{% load i18n %}
+<div>
+    {% if follows %}
+        <table>
+            <thead>
+                <tr>
+                    <th>{% trans "Partner" %}</th>
+                    <th>{% trans "Accepted" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for follow in follows %}
+                    <tr>
+                        <td><a href="{{ follow.url }}">{{ follow.object }}</a></td>
+                        <td>{% if follow.accepted %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <span class="empty-comment">{% trans "No GoodUp Connect follows for this organisation" %}</span>
+    {% endif %}
+
+    <br/>
+    <a href="{{ follow_url }}" class="button">{% trans "Follow" %}</a>
+</div>

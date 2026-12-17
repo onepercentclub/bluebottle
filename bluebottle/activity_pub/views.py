@@ -34,10 +34,10 @@ class JSONLDView(generics.RetrieveAPIView):
 @app.task(
     autoretry_for=(Exception,), retry_backoff=True, retry_kwargs={'max_retries': 5},
 )
-def create_task(request, tenant):
+def create_task(request, local_actor, tenant):
     with LocalTenant(tenant):
         serializer = ActivityPubSerializer(
-            data=request.data, context={'request': request}
+            data=request.data, context={'request': request, 'local_actor': local_actor}
         )
 
         serializer.is_valid(raise_exception=True)
@@ -61,8 +61,12 @@ class InboxView(generics.CreateAPIView, JSONLDView):
     permission_classes = [InboxPermission]
 
     def get_serializer_context(self):
-        return {'request': PickableRequest(self.request)}
+        __import__('ipdb').set_trace()
+        return {
+            'request': PickableRequest(self.request),
+        }
 
     def create(self, request, *args, **kwargs):
-        create_task.delay(PickableRequest(request), connection.tenant)
+        local_actor = self.queryset.get(**self.kwargs).actor_set.get()
+        create_task.delay(PickableRequest(request), local_actor=local_actor, tenant=connection.tenant)
         return response.Response(status=status.HTTP_204_NO_CONTENT)

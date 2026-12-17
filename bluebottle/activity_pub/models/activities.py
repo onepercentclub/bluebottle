@@ -104,7 +104,7 @@ class Recipient(models.Model):
                         )
 
     def publish(self):
-        adapter.publish(self.activity, self.actor)
+        adapter.publish(self.activity, self.actor, actor=self.activity.actor)
 
         self.send = True
         self.save()
@@ -158,7 +158,7 @@ class Follow(Activity):
     )
 
     def follow(self, url, **kwargs):
-        self.object = adapter.discover(url)
+        self.object = adapter.discover(url, actor=self.actor)
 
     @property
     def default_recipients(self):

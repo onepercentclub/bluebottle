@@ -43,13 +43,13 @@ class JSONLDClient:
     def get(self, url, auth=None):
         return self.do_request("get", url, auth=auth)
 
-    def post(self, url, data):
-        auth = self.get_auth(get_platform_actor())
+    def post(self, url, data, actor=None):
+        auth = self.get_auth(actor or get_platform_actor())
         rendered_data = self.renderer.render(data)
         return self.do_request('post', url, data=rendered_data, auth=auth)
 
-    def fetch(self, url):
-        auth = self.get_auth(get_platform_actor())
+    def fetch(self, url, actor=None):
+        auth = self.get_auth(actor or get_platform_actor())
         return self.get(url, auth=auth)
 
 

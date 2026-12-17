@@ -1,0 +1,52 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script src="{% url 'admin:jsi18n' %}"></script>
+    {{ media }}
+{% endblock %}
+
+{% block breadcrumbs %}
+    <div class="breadcrumbs">
+        <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+        &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+        &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+        &rsaquo; <a href="{{ change_url }}">{{ obj }}</a>
+        &rsaquo; {% trans 'Follow' %}
+    </div>
+{% endblock %}
+
+{% block content %}
+    <p>
+        {% blocktrans with organization=obj %}
+            Send a follow request to the GoodUp Connect partner for {{ organization }}.
+        {% endblocktrans %}
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <p class="errornote">{{ form.non_field_errors|join:" " }}</p>
+        {% endif %}
+        <fieldset class="module aligned">
+            {% for field in form %}
+                <div class="form-row{% if field.errors %} errors{% endif %}">
+                    <div>
+                        {{ field.errors }}
+                        <label for="{{ field.id_for_label }}"{% if field.field.required %} class="required"{% endif %}>{{ field.label }}:</label>
+                        {{ field }}
+                        {% if field.help_text %}
+                            <p class="help">{{ field.help_text }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </fieldset>
+
+        <div class="submit-row flex-row">
+            <input type="submit" name="confirm" value="{% trans 'Follow' %}" class="default"/>
+            <a href="{{ change_url }}" class="button">{% trans 'Cancel' %}</a>
+        </div>
+    </form>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% load i18n %}
+<div>
+    {% if follows %}
+        <table>
+            <thead>
+                <tr>
+                    <th>{% trans "Partner" %}</th>
+                    <th>{% trans "Accepted" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for follow in follows %}
+                    <tr>
+                        <td><a href="{{ follow.url }}">{{ follow.actor }}</a></td>
+                        <td>
+                            {% if follow.accepted %}
+                                {% trans "Yes" %}
+                            {% else %}
+                                <a href="{{ follow.accept_url }}" class="button">{% trans "Accept" %}</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <span class="empty-comment">{% trans "No partners follow this organisation" %}</span>
+    {% endif %}
+</div>

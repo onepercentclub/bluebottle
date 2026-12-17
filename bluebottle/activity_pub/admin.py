@@ -416,6 +416,8 @@ class FollowingAddForm(EnabledActivityTypesFormMixin, forms.ModelForm):
         if 'instance' not in kwargs:
             kwargs['instance'] = Following()
 
+        self.actor = kwargs.pop('actor', None) or get_platform_actor()
+
         super().__init__(*args, **kwargs)
 
     def clean(self):
@@ -424,7 +426,7 @@ class FollowingAddForm(EnabledActivityTypesFormMixin, forms.ModelForm):
             try:
                 url = client.get(self.cleaned_data['platform_url'])
                 if self.Meta.model.objects.filter(
-                    object__iri=url, actor=get_platform_actor()
+                    object__iri=url, actor=self.actor
                 ).exists():
                     raise ValidationError({
                         'platform_url': _(
@@ -440,7 +442,7 @@ class FollowingAddForm(EnabledActivityTypesFormMixin, forms.ModelForm):
                 })
             try:
                 self.cleaned_data['object'] = adapter.discover(
-                    self.cleaned_data['platform_url']
+                    self.cleaned_data['platform_url'], actor=self.actor
                 )
             except requests.exceptions.HTTPError:
                 raise ValidationError({
@@ -467,6 +469,13 @@ class FollowingAddForm(EnabledActivityTypesFormMixin, forms.ModelForm):
             })
 
         return result
+
+    def save(self, commit=True):
+        # `object` is not in Meta.fields, so ModelForm does not copy it from
+        # cleaned_data; clean() already discovered the partner actor.
+        self.instance.object = self.cleaned_data['object']
+        self.instance.actor = self.actor
+        return super().save(commit=commit)
 
 
 class FollowingAdminForm(EnabledActivityTypesFormMixin, forms.ModelForm):

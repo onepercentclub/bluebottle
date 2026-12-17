@@ -42,3 +42,43 @@ class WebFingerTestCase(BluebottleTestCase):
                 }]
             }
         )
+
+    def test_get_other_organization(self):
+        other = OrganizationFactory.create()
+        response = self.client.get(
+            self.url, {'resource': f'http://test.localhost/en/organizations/{other.pk}/{other.slug}/activities/list'}
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        other.refresh_from_db()
+        path = reverse(
+            "activity_pub:resource",
+            args=('organization', other.activity_pub_model.pk, )
+        )
+        organization_url = f'http://test.localhost{path}'
+
+        self.assertEqual(
+            response.json(),
+            {
+                'subject': f'acct:{other.slug}@test.localhost',
+                'aliases': [organization_url],
+                'links': [{
+                    'rel': 'self',
+                    'type': "application/activity+json",
+                    'href': organization_url
+                }]
+            }
+        )
+
+    def test_get_unknown_organization(self):
+        response = self.client.get(
+            self.url, {'resource': 'http://test.localhost/en/organizations/0/unknown/activities/list'}
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_organization_other_host(self):
+        other = OrganizationFactory.create()
+        response = self.client.get(
+            self.url, {'resource': f'http://example.com/en/organizations/{other.pk}/{other.slug}/activities/list'}
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

@@ -6,21 +6,21 @@ from bluebottle.webfinger.client import client as webfinger_client
 
 
 class JSONLDAdapter():
-    def discover(self, url):
+    def discover(self, url, actor=None):
         from bluebottle.activity_pub.clients import client
         discovered_url = webfinger_client.get(url)
-        data = client.fetch(discovered_url)
+        data = client.fetch(discovered_url, actor=actor)
 
         serializer = ActivityPubSerializer(data=data)
         serializer.is_valid(raise_exception=True)
 
         return serializer.save()
 
-    def publish(self, event, actor):
+    def publish(self, event, recipient, actor=None):
         data = ActivityPubSerializer().to_representation(event)
         from bluebottle.activity_pub.clients import client
 
-        client.post(actor.inbox.iri, data=data)
+        client.post(recipient.inbox.iri, data=data, actor=actor)
 
     def adopt(self, instance, **kwargs):
         serializer = FederatedObjectSerializer(

@@ -215,6 +215,8 @@ class TeamTriggers(TriggerManager):
                     "slots",
                     TeamScheduleSlotStateMachine.restore,
                 ),
+                # The team members are re-added in this same save, so the team can only be full
+                # after it. post_save checks team_is_full then, instead of before the save.
                 TransitionEffect(
                     TeamStateMachine.lock, conditions=[team_is_full], post_save=True, display=False
                 ),
@@ -272,6 +274,8 @@ class TeamTriggers(TriggerManager):
                     'team_members',
                     TeamMemberStateMachine.auto_reapply,
                 ),
+                # The team members re-apply in this same save, so the team can only be full
+                # after it. post_save checks team_is_full then, instead of before the save.
                 TransitionEffect(
                     TeamStateMachine.lock, conditions=[team_is_full], post_save=True, display=False
                 ),

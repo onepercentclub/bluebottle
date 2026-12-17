@@ -13,7 +13,7 @@ from bluebottle.time_based.states import (
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateParticipantFactory, DateActivitySlotFactory, DeadlineActivityFactory,
-    DeadlineRegistrationFactory,
+    DeadlineRegistrationFactory, ScheduleActivityFactory, TeamFactory, TeamMemberFactory,
 )
 
 
@@ -303,3 +303,138 @@ class DeadlineRegistrationStatesTestCase(BluebottleTestCase):
 
         self.assertEqual(str(transitions['accept'].passed_label), 'accepted')
         self.assertEqual(str(transitions['reject'].passed_label), 'rejected')
+
+
+class TeamIsFullTestCase(BluebottleTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity)
+
+    def test_without_limit(self):
+        TeamMemberFactory.create_batch(5, team=self.team)
+
+        self.assertFalse(self.team.is_full)
+
+    def test_below_limit(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertFalse(self.team.is_full)
+
+    def test_limit_reached(self):
+        self.team.participant_limit = 3
+        self.team.save()
+        TeamMemberFactory.create_batch(2, team=self.team)
+
+        self.assertTrue(self.team.is_full)
+
+    def test_limit_reached_with_activity_default(self):
+        self.activity.team_participant_limit = 2
+        self.activity.save()
+        TeamMemberFactory.create(team=self.team)
+
+        self.assertTrue(self.team.is_full)
+
+    def test_limit_of_zero(self):
+        self.team.participant_limit = 0
+        self.team.save()
+
+        self.assertTrue(self.team.is_full)
+
+    def test_reopens_after_withdrawal(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        member = TeamMemberFactory.create(team=self.team)
+        self.assertTrue(self.team.is_full)
+
+        member.states.withdraw(save=True)
+
+        self.assertFalse(self.team.is_full)
+
+    def test_reopens_after_removal(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        member = TeamMemberFactory.create(team=self.team)
+        self.assertTrue(self.team.is_full)
+
+        member.states.remove(save=True)
+
+        self.assertFalse(self.team.is_full)
+
+    def test_reopens_after_higher_limit(self):
+        self.team.participant_limit = 2
+        self.team.save()
+        TeamMemberFactory.create(team=self.team)
+        self.assertTrue(self.team.is_full)
+
+        self.team.participant_limit = 3
+        self.team.save()
+
+        self.assertFalse(self.team.is_full)
+
+    def test_lower_limit_keeps_participants(self):
+        TeamMemberFactory.create_batch(3, team=self.team)
+
+        self.team.participant_limit = 2
+        self.team.save()
+
+        self.assertTrue(self.team.is_full)
+        self.assertEqual(self.team.team_members.filter(status='active').count(), 4)
+
+    def test_does_not_make_activity_full(self):
+        activity = ScheduleActivityFactory.create(
+            team_activity='teams',
+            initiative=InitiativeFactory.create(status='approved'),
+            status='open',
+            capacity=2,
+            review=False,
+        )
+        team = TeamFactory.create(activity=activity, participant_limit=2)
+        TeamMemberFactory.create(team=team)
+
+        activity.refresh_from_db()
+        self.assertTrue(team.is_full)
+        self.assertEqual(activity.status, 'open')
+
+
+class TeamMemberFullTeamStatesTestCase(BluebottleTestCase):
+    def setUp(self):
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity, participant_limit=2)
+        self.team_member = TeamMemberFactory.create(team=self.team)
+
+    def fill_team(self):
+        TeamMemberFactory.create(team=self.team)
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+
+    def assertTransitionPossible(self, transition, possible=True):
+        self.team_member.refresh_from_db()
+        transitions = [t.field for t in self.team_member.states.possible_transitions()]
+        if possible:
+            self.assertIn(transition, transitions)
+        else:
+            self.assertNotIn(transition, transitions)
+
+    def test_reapply_with_place_left(self):
+        self.team_member.states.withdraw(save=True)
+
+        self.assertTransitionPossible('reapply')
+
+    def test_reapply_to_full_team(self):
+        self.team_member.states.withdraw(save=True)
+        self.fill_team()
+
+        self.assertTransitionPossible('reapply', possible=False)
+
+    def test_readd_with_place_left(self):
+        self.team_member.states.remove(save=True)
+
+        self.assertTransitionPossible('readd')
+
+    def test_readd_to_full_team(self):
+        self.team_member.states.remove(save=True)
+        self.fill_team()
+
+        self.assertTransitionPossible('readd', possible=False)

@@ -4,6 +4,11 @@ from bluebottle.fsm.state import register, ModelStateMachine, Transition, EmptyS
 from bluebottle.time_based.models import TeamMember, Team
 
 
+def team_status_is_not_full(machine):
+    """The team does not have the status full"""
+    return machine.instance.team.status != 'full'
+
+
 @register(Team)
 class TeamStateMachine(ModelStateMachine):
     new = State(_("Pending"), "new", _("This team is pending review."))
@@ -112,6 +117,15 @@ class TeamStateMachine(ModelStateMachine):
             "People can join the scheduled team again. "
             "Triggered when the number of team members drops below the participant limit."
         ),
+        automatic=True,
+    )
+
+    schedule_full = Transition(
+        full,
+        full,
+        name=_("Schedule"),
+        passed_label=_("scheduled"),
+        description=_("Assign a slot to this team while it is full"),
         automatic=True,
     )
 
@@ -253,6 +267,7 @@ class TeamMemberStateMachine(ModelStateMachine):
         active,
         automatic=False,
         permission=is_manager,
+        conditions=[team_status_is_not_full],
         name=_("Re-add"),
         passed_label=_("re-added"),
         description=_("Re-add member to team."),
@@ -276,6 +291,7 @@ class TeamMemberStateMachine(ModelStateMachine):
         passed_label=_("re-applied"),
         hide_from_admin=True,
         permission=is_owner,
+        conditions=[team_status_is_not_full],
         description=_("Re-apply to team."),
         automatic=False,
     )

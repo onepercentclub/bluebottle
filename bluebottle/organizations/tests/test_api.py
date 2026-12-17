@@ -6,6 +6,7 @@ import datetime
 import json
 import os
 from datetime import timedelta
+from unittest import mock
 
 from django.conf import settings
 from django.test import tag
@@ -15,6 +16,7 @@ from django.utils.timezone import now
 from django_elasticsearch_dsl.test import ESTestCase
 from moneyed import Money
 from rest_framework import status
+from sorl.thumbnail.shortcuts import get_thumbnail
 
 from bluebottle.collect.tests.factories import CollectActivityFactory, CollectContributorFactory
 from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
@@ -1268,6 +1270,22 @@ class OrganizationImageTestCase(OrganizationsEndpointTestCase):
             response = self.client.get(reverse(name, args=(organization.pk, size)))
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             self.assertEqual(response['Content-Type'], 'image/png')
+
+    def test_content_crops_image_but_not_logo(self):
+        organization = OrganizationFactory.create(
+            image=ImageFactory.create(file__from_path=TEST_IMAGE, cropbox='0,19,94,72'),
+            logo=ImageFactory.create(file__from_path=TEST_IMAGE, cropbox='0,19,94,72'),
+        )
+
+        for name, size, cropbox in (
+            ('organization-image', '600x337', (0, 19, 94, 72)),
+            ('organization-logo', '600x600', None),
+        ):
+            with mock.patch('bluebottle.files.views.get_thumbnail', wraps=get_thumbnail) as thumbnail:
+                response = self.client.get(reverse(name, args=(organization.pk, size)))
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(thumbnail.call_args.kwargs['cropbox'], cropbox)
 
     def test_content_invalid_size(self):
         organization = OrganizationFactory.create(

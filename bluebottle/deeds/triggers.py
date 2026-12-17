@@ -389,7 +389,6 @@ class DeedParticipantTriggers(ContributorTriggers):
                     conditions=[is_not_owner]
                 ),
                 UnFollowActivityEffect,
-                # Notify source platform of leave for synced deeds
                 SendRemoveEffect,
                 SyncRelatedEvent
             ]

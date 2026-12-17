@@ -470,7 +470,7 @@ class DateActivityPeriodicTasksTest(TimeBasedActivityPeriodicTasksTestCase, Blue
 
         self.assertStatus(slot, 'finished')
         self.assertStatus(activity, 'succeeded')
-        self.assertStatus(participant, 'succeeded')
+        self.assertStatus(participant, 'new')
         self.assertStatus(registration, 'new')
 
     def test_finished_expired_slot_with_succeeded_slot(self):

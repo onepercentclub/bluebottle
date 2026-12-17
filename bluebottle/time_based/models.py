@@ -3,18 +3,6 @@ import uuid
 from urllib.parse import urlencode
 
 import pytz
-from django.contrib.contenttypes.fields import GenericRelation
-from django.core.exceptions import ObjectDoesNotExist
-from django.core.validators import MaxValueValidator
-from django.db import connection
-from django.db.models import Q, Sum
-from django.urls import reverse
-from django.utils import timezone
-from djchoices.choices import DjangoChoices, ChoiceItem
-from parler.models import TranslatableModel, TranslatedFields
-from polymorphic.models import PolymorphicModel
-from timezonefinder import TimezoneFinder
-
 from bluebottle.activities.models import Activity, Contributor, Contribution
 from bluebottle.files.fields import PrivateDocumentField
 from bluebottle.fsm.triggers import TriggerMixin
@@ -30,6 +18,18 @@ from bluebottle.time_based.validators import (
 from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.widgets import get_human_readable_duration
+from django.contrib.contenttypes.fields import GenericRelation
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.validators import MaxValueValidator
+from django.db import connection
+from django.db.models import Q
+from django.db.models import Sum
+from django.urls import reverse
+from django.utils import timezone
+from djchoices.choices import DjangoChoices, ChoiceItem
+from parler.models import TranslatableModel, TranslatedFields
+from polymorphic.models import PolymorphicModel
+from timezonefinder import TimezoneFinder
 
 tf = TimezoneFinder()
 
@@ -470,7 +470,7 @@ class ActivitySlot(TriggerMixin, ValidatedModelMixin, models.Model):
         if self.pk:
             return self.participants.filter(
                 status__in=['new', 'accepted', 'succeeded']
-            )
+            ).exclude(registration__status='new')
         else:
             return []
 

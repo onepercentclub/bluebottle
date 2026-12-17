@@ -280,6 +280,7 @@ class BaseActivitySerializer(ModelSerializer):
     permissions = ResourcePermissionField('activity-detail', view_args=('pk',))
     roles = ResourceRolesField(read_only=True)
     transitions = AvailableTransitionsField(source='states')
+    contributor_count = serializers.SerializerMethodField()
     team_count = serializers.SerializerMethodField()
     is_follower = serializers.SerializerMethodField()
     goals = ResourceRelatedField(required=False, many=True, read_only=True)
@@ -292,6 +293,9 @@ class BaseActivitySerializer(ModelSerializer):
         model=Organization,
         required=False,
         allow_null=True,
+    )
+    host_organization = ResourceRelatedField(
+        read_only=True
     )
 
     updates = RelativeHyperlinkedRelatedField(
@@ -430,6 +434,7 @@ class BaseActivitySerializer(ModelSerializer):
         'office_location.subregion': 'bluebottle.offices.serializers.SubregionSerializer',
         'office_location.subregion.region': 'bluebottle.offices.serializers.RegionSerializer',
         'partner_organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
+        'host_organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
         'answers': 'bluebottle.activities.serializers.ActivityAnswerSerializer',
         'answers.segment': 'bluebottle.segments.serializers.SegmentListSerializer',
         'answers.file': 'bluebottle.files.serializers.DocumentSerializer',
@@ -440,6 +445,11 @@ class BaseActivitySerializer(ModelSerializer):
     def get_is_follower(self, instance):
         user = self.context['request'].user
         return bool(user.is_authenticated) and instance.followers.filter(user=user).exists()
+
+    def get_contributor_count(self, instance):
+        return instance.deleted_successful_contributors + instance.contributors.not_instance_of(Organizer).filter(
+            status__in=['accepted', 'succeeded', 'activity_refunded']
+        ).count()
 
     def get_team_count(self, instance):
         return instance.old_teams.filter(status__in=['open', 'finished']).count()
@@ -476,6 +486,7 @@ class BaseActivitySerializer(ModelSerializer):
             'send_thank_you_message',
             'admin_url',
             'partner_organization',
+            'host_organization',
             'theme',
             'answers',
             'tos_accepted',
@@ -493,6 +504,7 @@ class BaseActivitySerializer(ModelSerializer):
             'required',
             'matching_properties',
             'deleted_successful_contributors',
+            'contributor_count',
             'team_count',
             'current_status',
             'admin_url',
@@ -524,6 +536,7 @@ class BaseActivitySerializer(ModelSerializer):
             'office_location.subregion',
             'office_location.subregion.region',
             'partner_organization',
+            'host_organization',
             'answers',
             'answers.segment',
             'answers.file',

@@ -14,6 +14,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.segments.tests.factories import SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 
 
@@ -158,6 +159,26 @@ class TimeBasedActivityDetailAPITestCase:
 
         self.assertTransition('publish')
         self.assertTransition('delete')
+
+    def test_get_host_organization(self):
+        host_organization = OrganizationFactory.create()
+        self.model.host_organization = host_organization
+        self.model.save()
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertRelationship('host-organization', [host_organization])
+        self.assertIncluded('host-organization', host_organization)
+
+    def test_get_without_host_organization(self):
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertRelationship('host-organization')
+        self.assertIsNone(
+            self.response.json()['data']['relationships']['host-organization']['data']
+        )
 
     def test_export_url_disabled(self):
         self.perform_get(user=self.model.owner)

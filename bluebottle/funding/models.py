@@ -33,6 +33,7 @@ from bluebottle.funding.validators import (
     TargetValidator, TosAcceptedValidator,
 )
 from bluebottle.funding_stripe.utils import get_stripe
+from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.utils.exchange_rates import convert
 from bluebottle.utils.fields import MoneyField
 from bluebottle.utils.models import BasePlatformSettings, ValidatedModelMixin
@@ -175,6 +176,23 @@ class Funding(Activity):
 
     needs_review = True
 
+    @property
+    def readonly_fields(self):
+        readonly_fields = super().readonly_fields
+
+        if hasattr(self, 'origin') and self.origin:
+            readonly_fields = readonly_fields + [
+                'start', 'deadline', 'target',
+                'duration', 'impact_location',
+            ]
+
+        if self.status not in ('draft', 'needs_work', 'submitted'):
+            readonly_fields = readonly_fields + [
+                'start', 'deadline', 'target'
+            ]
+
+        return readonly_fields
+
     validators = [
         DeadlineValidator,
         DeadlineMaxValidator,
@@ -207,7 +225,7 @@ class Funding(Activity):
 
     @property
     def required_fields(self):
-        settings = FundingPlatformSettings.load()
+        settings = InitiativePlatformSettings.load()
 
         fields = super().required_fields + [
             "title",
@@ -215,7 +233,7 @@ class Funding(Activity):
             "target",
         ]
 
-        if settings.public_accounts:
+        if settings.allowed_organizations == 'any':
             fields.append('bank_account')
 
         if not self.duration:
@@ -280,10 +298,6 @@ class Funding(Activity):
             return self.contributors.instance_of(Donor)
         else:
             return Donor.objects.none()
-
-    @property
-    def succeeded_contributor_count(self):
-        return self.donations.filter(status='succeeded').count()
 
     @property
     def genuine_amount_donated(self):
@@ -841,16 +855,6 @@ class FundingPlatformSettings(BasePlatformSettings):
     anonymous_donations = models.BooleanField(
         _('Hide names from all donations'), default=False
     )
-    public_accounts = models.BooleanField(
-        _('Crowdfunding for verified organisations'),
-        default=False,
-        help_text=_(
-            'When enabled, campaign initiators must select from a list of organisations with a '
-            'public payout account that will receive the raised money, rather than providing the '
-            'bank account details themselves.'
-        )
-    )
-
     enable_iban_check = models.BooleanField(
         _('Do IBAN bank account number vs. name checks'),
         default=False,

@@ -26,7 +26,7 @@ from bluebottle.categories.models import Category
 from bluebottle.geo.models import Country, Location, Place
 from bluebottle.initiatives.models import InitiativePlatformSettings, Theme
 from bluebottle.offices.models import OfficeRegion, OfficeSubRegion
-from bluebottle.organizations.models import Organization
+from bluebottle.organizations.models import Organization, OrganizationMember
 from bluebottle.segments.models import SegmentType
 from bluebottle.time_based.models import Skill
 from bluebottle.utils.filters import (
@@ -256,6 +256,7 @@ class MatchingFacet(BooleanFacet):
 
 class ManagingFacet(Facet):
     agg_type = "terms"
+    user_field = "manager"
 
     def get_aggregation(self):
         return A("filter", filter=MatchAll())
@@ -269,7 +270,25 @@ class ManagingFacet(Facet):
 
             if not user.is_authenticated:
                 return MatchNone()
-            return Term(manager=user.id)
+
+            organizations = [
+                str(pk) for pk in OrganizationMember.objects.filter(
+                    member=user
+                ).values_list('organization_id', flat=True)
+            ]
+            if organizations:
+                return Bool(
+                    should=[
+                        Term(**{self.user_field: user.id}),
+                        Nested(
+                            path="organization",
+                            query=Terms(organization__id=organizations),
+                        ),
+                    ],
+                    minimum_should_match=1,
+                )
+
+            return Term(**{self.user_field: user.id})
 
 
 class ReviewingFacet(Facet):
@@ -470,6 +489,7 @@ class ActivitySearch(Search):
         "draft": DraftFacet(),
         "activity-type": TermsFacet(field="activity_type", min_doc_count=0),
         "status": TermsFacet(field="status"),
+        "platform": TermsFacet(field="platform"),
         "matching": MatchingFacet(field="matching"),
         "highlight": BooleanFacet(field="highlight"),
         "distance": DistanceFacet(),
@@ -647,7 +667,7 @@ class ActivitySearch(Search):
 
         # Create new instance with existing search filters from settings
         result = super().__new__(
-            cls, settings.search_filters_activities.distinct().all()
+            cls, enabled_filters=settings.search_filters_activities.distinct().all()
         )
 
         # get filters from the request

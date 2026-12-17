@@ -17,12 +17,13 @@ class TriggerManager(object):
 
 
 class BoundTrigger(object):
-    def __init__(self, instance, trigger):
+    def __init__(self, instance, trigger, **options):
         self.instance = instance
         self.trigger = trigger
+        self.options = options
 
     def execute(self, previous_effects, **options):
-        return self.trigger.execute(self.instance, previous_effects, **options)
+        return self.trigger.execute(self.instance, previous_effects, **{**options, **self.options})
 
 
 @python_2_unicode_compatible
@@ -118,13 +119,13 @@ class TransitionTrigger(Trigger):
 
 
 @receiver(pre_state_transition)
-def transition_trigger(sender, instance, transition, **kwargs):
+def transition_trigger(sender, instance, transition, signal, **kwargs):
     if issubclass(sender, TriggerMixin):
         instance._transitions.append(transition)
         if hasattr(instance, 'triggers'):
             for trigger in instance.triggers.triggers:
                 if isinstance(trigger, TransitionTrigger) and trigger.transition == transition:
-                    instance._triggers.append(BoundTrigger(instance, trigger))
+                    instance._triggers.append(BoundTrigger(instance, trigger, **kwargs))
 
 
 def register(model_cls):
@@ -145,7 +146,7 @@ class TriggerMixin(object):
         # create a new statemachine when copying models.
         # Without this model.states.instance still points to the old model,
         # and state changes are only reflected on the old model.
-        for name, machine_class in list(result._state_machines.items()):
+        for name, machine_class in list(getattr(result, '_state_machines', {}).items()):
             machine = machine_class(result)
 
             setattr(result, name, machine)

@@ -2,6 +2,7 @@ import logging
 from builtins import object
 from itertools import groupby
 
+import inflection
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
@@ -16,7 +17,7 @@ from moneyed import Money
 from rest_framework import serializers
 from rest_framework.fields import SerializerMethodField
 from rest_framework_json_api.relations import (
-    ResourceRelatedField, SerializerMethodResourceRelatedField,
+    RelatedField, ResourceRelatedField, SerializerMethodResourceRelatedField,
     PolymorphicResourceRelatedField,
 )
 from rest_framework_json_api.serializers import ModelSerializer, PolymorphicModelSerializer
@@ -253,6 +254,23 @@ def relax_validation_for_draft(fields):
         field.required = False
 
 
+def organization_locked_to_owner(instance, user):
+    """
+    The organization a member's activity or initiative is tied to, or None if it may be chosen freely.
+
+    A new item always gets the organization of its owner (the requesting user). An existing item is
+    only locked while it still has the organization of its owner, so one that was set to something
+    else, for instance in the back office, can still be changed.
+    """
+    owner = instance.owner if instance else user
+    organization = getattr(owner, 'organization', None)
+
+    if organization and (instance is None or instance.organization_id == organization.pk):
+        return organization
+
+    return None
+
+
 class BaseActivitySerializer(ModelSerializer):
     title = serializers.CharField(max_length=255)
     description = RichTextField()
@@ -262,7 +280,6 @@ class BaseActivitySerializer(ModelSerializer):
     permissions = ResourcePermissionField('activity-detail', view_args=('pk',))
     roles = ResourceRolesField(read_only=True)
     transitions = AvailableTransitionsField(source='states')
-    contributor_count = serializers.SerializerMethodField()
     team_count = serializers.SerializerMethodField()
     is_follower = serializers.SerializerMethodField()
     goals = ResourceRelatedField(required=False, many=True, read_only=True)
@@ -275,9 +292,6 @@ class BaseActivitySerializer(ModelSerializer):
         model=Organization,
         required=False,
         allow_null=True,
-    )
-    host_organization = ResourceRelatedField(
-        read_only=True
     )
 
     updates = RelativeHyperlinkedRelatedField(
@@ -301,6 +315,14 @@ class BaseActivitySerializer(ModelSerializer):
     )
 
     translations = TranslationsSerializer(fields=['description', 'title'])
+    remote_contributor_count = serializers.SerializerMethodField()
+    source = SerializerMethodResourceRelatedField(
+        many=False,
+        read_only=True,
+        model=Organization
+    )
+
+    readonly_fields = serializers.SerializerMethodField()
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -326,6 +348,37 @@ class BaseActivitySerializer(ModelSerializer):
 
         if is_editable_draft(instance):
             relax_validation_for_draft(self.fields)
+
+        if instance:
+            for field in instance.readonly_fields:
+                try:
+                    self.fields[field].read_only = True
+                except KeyError:
+                    pass
+
+    def get_remote_contributor_count(self, obj):
+        from bluebottle.activity_pub.utils import get_platform_actor
+
+        if hasattr(obj, 'origin'):
+            local_source = get_platform_actor().pub_url
+            return sum(
+                item['count'] for item in obj.origin.contributor_count
+                if item['source'] != local_source
+            )
+        else:
+            return obj.active_contributors.filter(remote_user__isnull=False).count()
+
+    def get_source(self, obj):
+        if hasattr(obj, 'origin') and obj.origin.source:
+            return obj.origin.source.adopted
+
+    def get_readonly_fields(self, obj):
+        return [
+            f'relationships.{inflection.camelize(field, False)}' if
+            isinstance(self.fields[field], RelatedField) else
+            f'attributes.{inflection.camelize(field, False)}'
+            for field in obj.readonly_fields if field in self.fields
+        ]
 
     def get_segments(self, obj):
         return obj.segments.filter(segment_type__visibility=True)
@@ -377,21 +430,16 @@ class BaseActivitySerializer(ModelSerializer):
         'office_location.subregion': 'bluebottle.offices.serializers.SubregionSerializer',
         'office_location.subregion.region': 'bluebottle.offices.serializers.RegionSerializer',
         'partner_organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
-        'host_organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
         'answers': 'bluebottle.activities.serializers.ActivityAnswerSerializer',
         'answers.segment': 'bluebottle.segments.serializers.SegmentListSerializer',
         'answers.file': 'bluebottle.files.serializers.DocumentSerializer',
         'answers.question': 'bluebottle.activities.serializers.ActivityQuestionSerializer',
+        'source': 'bluebottle.organizations.serializers.OrganizationSerializer',
     }
 
     def get_is_follower(self, instance):
         user = self.context['request'].user
         return bool(user.is_authenticated) and instance.followers.filter(user=user).exists()
-
-    def get_contributor_count(self, instance):
-        return instance.deleted_successful_contributors + instance.contributors.not_instance_of(Organizer).filter(
-            status__in=['accepted', 'succeeded', 'activity_refunded']
-        ).count()
 
     def get_team_count(self, instance):
         return instance.old_teams.filter(status__in=['open', 'finished']).count()
@@ -428,10 +476,10 @@ class BaseActivitySerializer(ModelSerializer):
             'send_thank_you_message',
             'admin_url',
             'partner_organization',
-            'host_organization',
             'theme',
             'answers',
             'tos_accepted',
+            'source',
         )
 
         meta_fields = (
@@ -445,16 +493,18 @@ class BaseActivitySerializer(ModelSerializer):
             'required',
             'matching_properties',
             'deleted_successful_contributors',
-            'contributor_count',
             'team_count',
             'current_status',
             'admin_url',
+            'readonly_fields',
+            'remote_contributor_count',
         )
 
     class JSONAPIMeta(object):
         included_resources = [
             'owner',
             'owner.avatar',
+            'owner.organization',
             'image',
             'initiative',
             'theme',
@@ -474,11 +524,11 @@ class BaseActivitySerializer(ModelSerializer):
             'office_location.subregion',
             'office_location.subregion.region',
             'partner_organization',
-            'host_organization',
             'answers',
             'answers.segment',
             'answers.file',
-            'answers.question'
+            'answers.question',
+            'source'
         ]
 
 
@@ -495,6 +545,7 @@ class BaseActivityListSerializer(ModelSerializer):
     matching_properties = MatchingPropertiesField()
     team_activity = SerializerMethodField()
     current_status = CurrentStatusField(source='states.current_state')
+    remote_contributor_count = serializers.SerializerMethodField()
 
     def get_team_activity(self, instance):
         if InitiativePlatformSettings.load().team_activities:
@@ -513,6 +564,18 @@ class BaseActivityListSerializer(ModelSerializer):
         user = self.context['request'].user
         return bool(user.is_authenticated) and instance.followers.filter(user=user).exists()
 
+    def get_remote_contributor_count(self, obj):
+        from bluebottle.activity_pub.utils import get_platform_actor
+
+        if hasattr(obj, 'origin'):
+            local_source = get_platform_actor().pub_url
+            return sum(
+                item['count'] for item in obj.origin.contributor_count
+                if item['source'] != local_source
+            )
+        else:
+            return 0
+
     class Meta(object):
         model = Activity
         fields = (
@@ -528,7 +591,7 @@ class BaseActivityListSerializer(ModelSerializer):
             'stats',
             'goals',
             'team_activity',
-            'current_status'
+            'current_status',
         )
 
         meta_fields = (
@@ -536,7 +599,8 @@ class BaseActivityListSerializer(ModelSerializer):
             'created',
             'updated',
             'matching_properties',
-            'current_status'
+            'current_status',
+            'remote_contributor_count'
         )
 
     class JSONAPIMeta(object):
@@ -645,17 +709,12 @@ class BaseContributorSerializer(ModelSerializer):
     start = serializers.SerializerMethodField()
     email = serializers.CharField(write_only=True, required=False)
     send_messages = serializers.BooleanField(write_only=True, required=False)
+    remote_user = ResourceRelatedField(read_only=True)
 
     def get_start(self, obj):
         if obj.contributions.exists():
             return obj.contributions.last().start
         return None
-
-    included_serializers = {
-        'activity': 'bluebottle.activities.serializers.ActivityListSerializer',
-        'user': 'bluebottle.initiatives.serializers.MemberSerializer',
-        'user.avatar': 'bluebottle.initiatives.serializers.AvatarImageSerializer',
-    }
 
     allow_multiple = False
 
@@ -704,6 +763,7 @@ class BaseContributorSerializer(ModelSerializer):
         model = Contributor
         fields = (
             'user',
+            'remote_user',
             'activity',
             'status',
             'current_status',
@@ -722,10 +782,20 @@ class BaseContributorSerializer(ModelSerializer):
     class JSONAPIMeta(object):
         included_resources = [
             'user',
+            'remote_user',
+            'remote_user.source',
             'user.avatar',
             'activity',
         ]
         resource_name = 'contributors'
+
+    included_serializers = {
+        'activity': 'bluebottle.activities.serializers.ActivityListSerializer',
+        'user': 'bluebottle.initiatives.serializers.MemberSerializer',
+        'remote_user': 'bluebottle.activities.serializers.RemoteMemberSerializer',
+        'remote_user.source': 'bluebottle.organizations.serializers.OrganizationSerializer',
+        'user.avatar': 'bluebottle.initiatives.serializers.AvatarImageSerializer',
+    }
 
 
 # This can't be in serializers because of circular imports

@@ -2677,12 +2677,12 @@ msgid "username"
 msgstr "потребителско име"
 
 #: bluebottle/bb_accounts/models.py:116
-msgid "Back office access"
-msgstr "Достъп до back office"
+msgid "staff status"
+msgstr "статус на персонала"
 
 #: bluebottle/bb_accounts/models.py:118
-msgid "Allow this user to access the back office."
-msgstr "Позволете на този потребител достъп до back office."
+msgid "Designates whether the user can log into this admin site."
+msgstr "Определя дали потребителят може да влезе в този админски сайт."
 
 #: bluebottle/bb_accounts/models.py:119 bluebottle/impact/models.py:42
 msgid "active"
@@ -14153,20 +14153,20 @@ msgstr "Последни актуализации на стената"
 #: bluebottle/updates/messages.py:21
 #, python-brace-format
 msgctxt "platform-email"
-msgid "New update from \"{title}\""
-msgstr "Нова актуализация от \"{title}\""
+msgid "New update from '{title}'"
+msgstr "Нова актуализация от '{title}'"
 
 #: bluebottle/updates/messages.py:37
 #, python-brace-format
 msgctxt "platform-email"
-msgid "A new message is posted on \"{title}\""
-msgstr "Новото съобщение е публикувано в \"{title}\""
+msgid "A new message is posted on '{title}'"
+msgstr "Новото съобщение е публикувано в '{title}'"
 
 #: bluebottle/updates/messages.py:49
 #, python-brace-format
 msgctxt "platform-email"
-msgid "You have a reply on \"{title}\""
-msgstr "Имате отговор на \"{title}\""
+msgid "You have a reply on '{title}'"
+msgstr "Имате отговор на '{title}'"
 
 #: bluebottle/updates/models.py:15
 msgid "Author"

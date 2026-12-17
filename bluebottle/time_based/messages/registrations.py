@@ -23,12 +23,22 @@ def get_upcoming_slots(registration):
 class ManagerRegistrationNotification(TransitionMessage):
     context = {
         'title': 'activity.title',
-        'applicant_name': 'user.full_name',
         'team_name': 'team.name',
-        'captain_email': 'team.user.email',
         'question': 'activity.review_title',
         'answer': 'answer',
     }
+
+    def get_context(self, recipient):
+        context = super().get_context(recipient)
+        team = getattr(self.obj, 'team', None) or (
+            self.obj.teams.first() if hasattr(self.obj, 'teams') else None
+        )
+        if team:
+            captain = team.user or team.remote_user
+            context['captain_email'] = captain.email if captain else None
+
+        context['applicant_name'] = self.obj.actual_user.full_name
+        return context
 
     @property
     def action_link(self):
@@ -38,7 +48,10 @@ class ManagerRegistrationNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
-        return [self.obj.activity.owner]
+        if not self.obj.activity.is_adopted:
+            return [self.obj.activity.owner]
+        else:
+            return []
 
     class Meta:
         abstract = True

@@ -1,17 +1,19 @@
-import json
 from urllib.parse import urlparse
 from cryptography.hazmat.primitives.serialization import load_pem_public_key, load_pem_private_key
 
 from django.urls import reverse
 
-from bluebottle.activity_pub.tests.factories import FollowFactory, PersonFactory, OrganizationFactory, PublicKeyFactory
+from bluebottle.activity_pub.tests.factories import (
+    FollowFactory, PersonFactory, OrganizationFactory, PublicKeyFactory, DoGoodEventFactory
+)
 from bluebottle.cms.models import SitePlatformSettings
-from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
     OrganizationFactory as BluebottleOrganizationFactory
 )
 from bluebottle.test.utils import BluebottleTestCase
-from bluebottle.activity_pub.models import ActivityPubModel, Person, Organization
+from bluebottle.activity_pub.models import (
+    ActivityPubModel, Actor, Event, DoGoodEvent, Tombstone
+)
 
 
 class ActivityPubModelTestCase(BluebottleTestCase):
@@ -24,6 +26,39 @@ class ActivityPubModelTestCase(BluebottleTestCase):
             ActivityPubModel(iri='https://example.com').pub_url, 'https://example.com'
         )
 
+    def test_delete_creates_tombstone(self):
+        event = DoGoodEventFactory.create()
+        pk = event.pk
+
+        event.delete()
+
+        self.assertFalse(DoGoodEvent.objects.filter(pk=pk).exists())
+        self.assertFalse(Event.objects.non_polymorphic().filter(pk=pk).exists())
+
+        tombstone = ActivityPubModel.objects.get(pk=pk)
+        self.assertIsInstance(tombstone, Tombstone)
+        self.assertEqual(tombstone.former_type, 'DoGoodEvent')
+
+    def test_delete_direct_subclass_creates_tombstone(self):
+        person = PersonFactory.create()
+        pk = person.pk
+
+        person.delete()
+
+        self.assertFalse(Actor.objects.non_polymorphic().filter(pk=pk).exists())
+        tombstone = Tombstone.objects.get(pk=pk)
+        self.assertEqual(tombstone.former_type, 'Person')
+        self.assertIsNone(tombstone.iri)
+
+    def test_delete_tombstone(self):
+        person = PersonFactory.create()
+        pk = person.pk
+        person.delete()
+
+        Tombstone.objects.get(pk=pk).delete()
+
+        self.assertFalse(ActivityPubModel.objects.filter(pk=pk).exists())
+
 
 class PersonTestCase(BluebottleTestCase):
     def setUp(self):
@@ -31,18 +66,8 @@ class PersonTestCase(BluebottleTestCase):
 
     def test_pub_url(self):
         self.assertEqual(
-            urlparse(self.model.pub_url).path, reverse('json-ld:person', args=(self.model.pk, ))
+            urlparse(self.model.pub_url).path, reverse('json-ld:resource', args=('person', self.model.pk, ))
         )
-
-    def test_from_object(self):
-        member = BlueBottleUserFactory.create()
-
-        model = Person.objects.from_model(member)
-        self.assertTrue(model.inbox_id)
-        self.assertTrue(model.outbox_id)
-        self.assertTrue(model.public_key_id)
-        self.assertTrue(model.name, member.full_name)
-        self.assertTrue(model.member, member)
 
 
 class OrganizationTestCase(BluebottleTestCase):
@@ -51,23 +76,8 @@ class OrganizationTestCase(BluebottleTestCase):
 
     def test_pub_url(self):
         self.assertEqual(
-            urlparse(self.model.pub_url).path, reverse('json-ld:organization', args=(self.model.pk, ))
+            urlparse(self.model.pub_url).path, reverse('json-ld:resource', args=('organization', self.model.pk, ))
         )
-
-    def test_from_object(self):
-        organization = BluebottleOrganizationFactory.create(
-            slogan='Our slogan',
-            story=json.dumps({'html': '<p>Our story</p>', 'delta': ''}),
-        )
-
-        model = Organization.objects.from_model(organization)
-        self.assertTrue(model.inbox_id)
-        self.assertTrue(model.outbox_id)
-        self.assertTrue(model.public_key_id)
-        self.assertEqual(model.name, organization.name)
-        self.assertEqual(model.organization, organization)
-        self.assertEqual(model.summary, 'Our slogan')
-        self.assertIn('Our story', model.content)
 
 
 class PublicKeyTestCase(BluebottleTestCase):
@@ -103,7 +113,7 @@ class FollowTestCase(BluebottleTestCase):
         self.model = FollowFactory.create(actor=None)
 
     def test_actor(self):
-        self.assertEqual(self.model.actor.organization, self.settings.organization)
+        self.assertEqual(self.model.actor.origin, self.settings.organization)
 
     def test_recipients(self):
         self.assertEqual(

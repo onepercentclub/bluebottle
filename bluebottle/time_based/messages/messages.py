@@ -11,7 +11,7 @@ from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.notifications.messages import TransitionMessage
 from bluebottle.notifications.models import Message
 from bluebottle.time_based.models import (
-    DateParticipant, PeriodParticipant, DateActivitySlot
+    DateParticipant, DateActivitySlot
 )
 from bluebottle.utils.utils import get_current_timezone_for_location
 
@@ -44,7 +44,7 @@ class TimeBasedInfoMixin(object):
 
     def get_context(self, recipient):
         context = super().get_context(recipient)
-        if isinstance(self.obj, (DateParticipant, PeriodParticipant)):
+        if isinstance(self.obj, (DateParticipant, )):
             participant = self.obj
         elif isinstance(self.obj, DateActivitySlot):
             participant = self.obj.activity.participants.filter(user=recipient).first()
@@ -61,11 +61,6 @@ class TimeBasedInfoMixin(object):
 
             context.update({'slots': slots})
 
-        elif isinstance(participant, PeriodParticipant):
-            context.update({
-                'start': participant.activity.start,
-                'end': participant.activity.deadline,
-            })
         return context
 
 
@@ -402,7 +397,10 @@ class ParticipantCreatedNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
-        return [self.obj.activity.owner]
+        if not self.obj.activity.is_adopted:
+            return [self.obj.activity.owner]
+        else:
+            return []
 
 
 class NewParticipantNotification(TransitionMessage):
@@ -426,7 +424,7 @@ class NewParticipantNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
-        if self.obj.user:
+        if self.obj.user and not self.obj.activity.is_adopted:
             return [self.obj.activity.owner]
         else:
             return []
@@ -734,7 +732,10 @@ class ParticipantWithdrewNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
-        return [self.obj.activity.owner]
+        if not self.obj.activity.is_adopted:
+            return [self.obj.activity.owner]
+        else:
+            return []
 
 
 class ManagerSlotParticipantWithdrewNotification(TransitionMessage):
@@ -761,7 +762,10 @@ class ManagerSlotParticipantWithdrewNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
-        return [self.obj.slot.activity.owner]
+        if not self.obj.slot.activity.is_adopted:
+            return [self.obj.slot.activity.owner]
+        else:
+            return []
 
 
 class ManagerSlotParticipantRegisteredNotification(TransitionMessage):
@@ -773,13 +777,14 @@ class ManagerSlotParticipantRegisteredNotification(TransitionMessage):
     context = {
         'title': 'activity.title',
         'participant_name': 'user.full_name',
+        'question': 'activity.review_title',
         'answer': 'registration.answer',
-        'question': 'activity.review_title'
     }
 
     def get_context(self, recipient):
         context = super().get_context(recipient)
         context['slot'] = get_slot_info(self.obj.slot)
+        context['participant_name'] = self.obj.actual_user.full_name
         settings = InitiativePlatformSettings.load()
         context['hour_registration'] = (
             settings.hour_registration != 'disabled'
@@ -795,8 +800,69 @@ class ManagerSlotParticipantRegisteredNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
+        if not self.obj.slot.activity.is_adopted:
+            return [self.obj.slot.activity.owner]
+        else:
+            return []
 
-        return [self.obj.slot.activity.owner]
+
+class ManagerSlotParticipantRemovedNotification(TransitionMessage):
+    """
+    A slot participant was removed from a time slot for your activity
+    """
+    subject = pgettext('platform-email', 'A participant has been removed from a time slot for your activity "{title}"')
+    template = 'messages/manager/slot_participant_removed'
+    context = {
+        'title': 'activity.title',
+        'participant_name': 'user.full_name',
+    }
+
+    def get_context(self, recipient):
+        context = super().get_context(recipient)
+        context['slot'] = get_slot_info(self.obj.slot)
+
+        return context
+
+    @property
+    def action_link(self):
+        return self.obj.slot.activity.get_absolute_url()
+
+    action_title = pgettext('platform-email', 'View your activity')
+
+    def get_recipients(self):
+        """activity owner"""
+        if not self.obj.slot.activity.is_adopted:
+            return [self.obj.slot.activity.owner]
+        else:
+            return []
+
+
+class ParticipantSlotParticipantRemovedNotification(TransitionMessage):
+    """
+    Slot participant removed from a time slot for an activity
+    """
+    subject = pgettext('platform-email', 'You have been removed from a time slot for the activity "{title}"')
+    template = 'messages/participants/slot_participant_removed'
+    context = {
+        'title': 'activity.title',
+        'participant_name': 'user.full_name',
+    }
+
+    def get_context(self, recipient):
+        context = super().get_context(recipient)
+        context['slot'] = get_slot_info(self.obj.slot)
+        return context
+
+    @property
+    def action_link(self):
+        return self.obj.slot.get_absolute_url()
+
+    action_title = pgettext('platform-email', 'View activity')
+
+    def get_recipients(self):
+        """participant"""
+
+        return [self.obj.user]
 
 
 class ParticipantSlotParticipantRegisteredNotification(TransitionMessage):
@@ -854,7 +920,7 @@ class ManagerParticipantAddedOwnerNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
-        if self.obj.user:
+        if self.obj.user and not self.obj.activity.is_adopted:
             return [self.obj.activity.owner]
         else:
             return []
@@ -877,7 +943,7 @@ class ManagerTeamAddedOwnerNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
-        if self.obj.user:
+        if self.obj.user and not self.obj.activity.is_adopted:
             return [self.obj.activity.owner]
         else:
             return []
@@ -902,7 +968,10 @@ class ParticipantRemovedOwnerNotification(TransitionMessage):
 
     def get_recipients(self):
         """activity owner"""
-        return [self.obj.activity.owner]
+        if not self.obj.activity.is_adopted:
+            return [self.obj.activity.owner]
+        else:
+            return []
 
 
 class SlotCancelledNotification(TransitionMessage):

@@ -3,8 +3,15 @@ from __future__ import absolute_import
 from builtins import object
 from builtins import str
 
+from bluebottle.cms.utils.color_contrast import choose_on_color
+from bluebottle.cms.utils.color_contrast import ensure_readable_fill
+from bluebottle.fsm.triggers import TriggerMixin
+from bluebottle.utils.fields import ImageField
+from bluebottle.utils.models import ValidatedModelMixin, MergeableModel
+from bluebottle.utils.utils import get_current_host, get_current_language
 from colorfield.fields import ColorField
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.template.defaultfilters import slugify
 from django.utils.translation import gettext_lazy as _
@@ -12,16 +19,9 @@ from django_quill.fields import QuillField
 from future.utils import python_2_unicode_compatible
 from parler.models import TranslatableModel, TranslatedFields
 
-from bluebottle.cms.utils.color_contrast import choose_on_color
-from bluebottle.cms.utils.color_contrast import ensure_readable_fill
-from bluebottle.utils.fields import ImageField
-from bluebottle.utils.models import ValidatedModelMixin
-from bluebottle.utils.utils import get_current_host, get_current_language
-from bluebottle.utils.validators import FileMimetypeValidator, validate_file_infection
-
 
 @python_2_unicode_compatible
-class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
+class Organization(MergeableModel, TriggerMixin, ValidatedModelMixin, TranslatableModel, models.Model):
     """
     Organizations can run Projects. An organization has one or more members.
     """
@@ -45,45 +45,34 @@ class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
     updated = models.DateTimeField(_('Updated'), auto_now=True)
 
     verified = models.BooleanField(_('Verified'), default=False)
+    archived = models.BooleanField(
+        _('Archived'),
+        default=False,
+        help_text=_('Archived organisations are hidden from the default organisation list in the back office.')
+    )
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name=_('owner'), null=True, on_delete=models.CASCADE
     )
 
-    origin = models.ForeignKey(
+    origin_old = models.ForeignKey(
         'activity_pub.Organization', null=True, related_name="organizations", on_delete=models.SET_NULL
     )
 
-    website = models.URLField(_('website'), blank=True)
+    website = models.URLField(_('website'), blank=True, null=True)
     logo = ImageField(
-        _('Logo'),
+        verbose_name=_('Logo'),
         blank=True,
-        help_text=_('Organization logo'),
-        max_length=5000,
         null=True,
-        upload_to='organizations/',
-
-        validators=[
-            FileMimetypeValidator(
-                allowed_mimetypes=settings.IMAGE_ALLOWED_MIME_TYPES,
-            ),
-            validate_file_infection
-        ]
+        help_text=_('Organization logo'),
+        related_name='organization_logo_set',
     )
     image = ImageField(
-        _('Main image'),
+        verbose_name=_('Main image'),
         blank=True,
-        help_text=_('Organization image'),
-        max_length=5000,
         null=True,
-        upload_to='organizations/',
-
-        validators=[
-            FileMimetypeValidator(
-                allowed_mimetypes=settings.IMAGE_ALLOWED_MIME_TYPES,
-            ),
-            validate_file_infection
-        ]
+        help_text=_('Organization image'),
+        related_name='organization_image_set',
     )
     color = ColorField(
         _('Colour'),
@@ -93,6 +82,8 @@ class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
     )
 
     required_fields = ['name']
+
+    merge_fields = ('website', 'logo', 'image', 'color')
 
     def __str__(self):
         if self.verified:
@@ -138,6 +129,15 @@ class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
         except ActivityPubOrganization.DoesNotExist:
             return None
 
+    def merge(self, sources):
+        if hasattr(self, 'activity_pub_model'):
+            ap_organizations = [
+                source.activity_pub_model for source in sources if hasattr(source, 'activity_pub_model')
+            ]
+            self.activity_pub_model.merge(ap_organizations)
+
+        super().merge(sources)
+
     class Meta(object):
         ordering = ['name']
         verbose_name = _("organisation")
@@ -145,6 +145,53 @@ class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
 
     class JSONAPIMeta:
         resource_name = 'organizations'
+
+
+class OrganizationMember(models.Model):
+    class Roles(models.TextChoices):
+        member = 'member', _('Member')
+        manager = 'manager', _('Manager')
+
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_('member'),
+        related_name='organization_memberships',
+        on_delete=models.CASCADE
+    )
+    organization = models.ForeignKey(
+        Organization,
+        verbose_name=_('organisation'),
+        related_name='members',
+        on_delete=models.CASCADE
+    )
+    role = models.CharField(
+        _('role'), max_length=20, choices=Roles.choices, default=Roles.member
+    )
+    created = models.DateTimeField(_('created'), auto_now_add=True)
+
+    class Meta(object):
+        ordering = ['created', 'id']
+        unique_together = (('member', 'organization'),)
+        verbose_name = _('organisation member')
+        verbose_name_plural = _('organisation members')
+
+    class JSONAPIMeta:
+        resource_name = 'organization-members'
+
+    def clean(self):
+        if self.member_id is None:
+            return
+
+        other = OrganizationMember.objects.filter(member_id=self.member_id)
+        if self.pk:
+            other = other.exclude(pk=self.pk)
+        if other.exists():
+            raise ValidationError(
+                _('This member already belongs to another organisation.')
+            )
+
+    def __str__(self):
+        return f'{self.member} - {self.organization}'
 
 
 class OrganizationContact(ValidatedModelMixin, models.Model):
@@ -169,3 +216,6 @@ class OrganizationContact(ValidatedModelMixin, models.Model):
 
     def __str__(self):
         return str(self.name)
+
+
+from . import signals  # noqa

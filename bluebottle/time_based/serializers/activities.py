@@ -14,9 +14,7 @@ from rest_framework_json_api.relations import (
 from rest_framework_json_api.serializers import ModelSerializer
 
 from bluebottle.activities.models import Activity, Organizer
-from bluebottle.activities.utils import (
-    BaseActivitySerializer
-)
+from bluebottle.activities.utils import BaseActivitySerializer
 from bluebottle.bluebottle_drf2.serializers import PrivateFileSerializer
 from bluebottle.fsm.serializers import TransitionSerializer
 from bluebottle.geo.serializers import activity_geolocation_display
@@ -284,6 +282,7 @@ class DeadlineActivitySerializer(TimeBasedBaseSerializer):
             'is_online',
             'location',
             'location_hint',
+            'online_meeting_url',
             'my_interest',
             'interests',
         )
@@ -509,13 +508,11 @@ class PeriodicActivitySerializer(TimeBasedBaseSerializer):
         related_link_url_kwarg='activity_id',
     )
 
-    def get_contributor_count(self, instance):
-        return (
-            instance.deleted_successful_contributors
-            + instance.contributors.not_instance_of(Organizer)
-            .filter(status__in=["accepted", "participating"])
-            .count()
-        )
+    def get_contributor_count(self, obj):
+        if hasattr(obj, 'origin'):
+            return obj.origin.contributor_count
+        else:
+            return obj.active_contributors.count()
 
     class Meta(TimeBasedBaseSerializer.Meta):
         model = PeriodicActivity
@@ -768,8 +765,8 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
 
         user = self.context['request'].user
         if (
-                user.is_authenticated and
-                obj.contributors.filter(user=user, status='accepted').instance_of(DateParticipant).count()
+            user.is_authenticated and
+            obj.contributors.filter(user=user, status='accepted').instance_of(DateParticipant).count()
         ):
             meeting_url = slot.online_meeting_url or None
         else:

@@ -1,6 +1,5 @@
 from colorfield.fields import ColorField
 from django.conf import settings
-from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -13,6 +12,7 @@ from parler.models import TranslatableModel, TranslatedFields
 
 from bluebottle.cms.utils.color_contrast import WHITE, choose_on_color, ensure_readable_fill
 from bluebottle.utils.fields import ImageField
+from bluebottle.utils.models import MergeableModel
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.validators import FileMimetypeValidator, validate_file_infection
 
@@ -89,14 +89,15 @@ class SegmentType(TranslatableModel, models.Model):
 
     def save(self, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
-        if not self.name:
+            name = self.safe_translation_getter('name', any_language=True) or ''
+            self.slug = slugify(name)
+        if not self.safe_translation_getter('name', any_language=True):
             self.name = self.slug.replace('-', ' ').title()
 
         super(SegmentType, self).save(**kwargs)
 
     def __str__(self):
-        return self.name
+        return self.safe_translation_getter('name', any_language=True) or self.slug or '---'
 
     class Meta(object):
         ordering = ['pk']
@@ -106,7 +107,7 @@ class SegmentType(TranslatableModel, models.Model):
 
 
 @python_2_unicode_compatible
-class Segment(TranslatableModel, models.Model):
+class Segment(MergeableModel, TranslatableModel, models.Model):
     translations = TranslatedFields(
         name=models.CharField(_('name'), max_length=255),
         slogan=models.CharField(
@@ -217,19 +218,12 @@ class Segment(TranslatableModel, models.Model):
 
         super().save(*args, **kwargs)
 
-    def merge(self, other):
-        self.alternate_names += other.alternate_names
-
-        activities_through = self.activities.through
-        activities_through.objects.filter(segment_id=other.pk).update(
-            segment_id=self.pk
-        )
-
-        users_through = self.users.through
-        users_through.objects.filter(segment_id=other.pk).update(segment_id=self.pk)
-
-        other.delete()
+    def merge(self, sources):
+        for source in sources:
+            self.alternate_names += source.alternate_names
         self.save()
+
+        super().merge(sources)
 
     @property
     def accessible_background_color(self):
@@ -247,10 +241,7 @@ class Segment(TranslatableModel, models.Model):
         return choose_on_color(self.accessible_background_color or WHITE)
 
     def __str__(self):
-        try:
-            return self.name
-        except ObjectDoesNotExist:
-            return '---'
+        return self.safe_translation_getter('name', any_language=True) or '---'
 
     def get_absolute_url(self):
         domain = get_current_host()

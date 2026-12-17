@@ -26144,8 +26144,8 @@ COPY test.updates_updateimage (id, image_id, update_id) FROM stdin;
 --
 
 COPY test.utils_language (id, code, language_name, native_name, "default", sub_code) FROM stdin;
-172	en	English	English	t	
-173	nl	Dutch	Nederlands	f	
+172	en	English	English	t
+173	nl	Dutch	Nederlands	f
 \.
 
 
@@ -34817,8 +34817,8 @@ COPY test2.updates_updateimage (id, image_id, update_id) FROM stdin;
 --
 
 COPY test2.utils_language (id, code, language_name, native_name, "default", sub_code) FROM stdin;
-140	en	English	English	t	
-141	nl	Dutch	Nederlands	f	
+140	en	English	English	t
+141	nl	Dutch	Nederlands	f
 \.
 
 
@@ -59445,5 +59445,5 @@ ALTER TABLE ONLY test2.voting_pollvote
 -- PostgreSQL database dump complete
 --
 
+\unrestrict VigDjBRRsmMNPm3lwmI51240K66Wpokdb8xFSRIYKmsdNjQyXmpjU6EATBZyjzz
 \unrestrict L8MbnKKyXjzum2Ib4Nuwcxmm0sR4TVUs5n5UrjYoKaAm2wBBYMHQgOZe8O3lG5h
-

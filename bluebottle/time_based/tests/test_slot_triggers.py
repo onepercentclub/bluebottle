@@ -323,6 +323,10 @@ class TeamScheduleSlotTriggerTestCase(BluebottleTestCase):
 
         self.assertStatus("new")
         self.assertStatus("full", self.team)
+        self.assertEqual(
+            set(message.to[0] for message in mail.outbox),
+            set(member.user.email for member in self.team.team_members.all()),
+        )
         self.assertEqual(len(mail.outbox), 4)
         for message in mail.outbox:
             self.assertEqual(
@@ -389,6 +393,30 @@ class TeamScheduleSlotNotificationTriggerTestCase(TriggerTestCase):
             self.assertNotificationEffect(CaptainTeamUnscheduledNotification)
             self.assertNoNotificationEffect(UserTeamDetailsChangedNotification)
             self.assertNoNotificationEffect(CaptainTeamDetailsChangedNotification)
+
+    def test_untick_online_without_location_after_schedule(self):
+        self.model.is_online = True
+        self.model.location = None
+        self.model.start = now() + timedelta(days=2)
+        self.model.save()
+
+        self.model.is_online = False
+
+        with self.execute():
+            self.assertNotificationEffect(UserTeamUnscheduledNotification)
+            self.assertNotificationEffect(CaptainTeamUnscheduledNotification)
+            self.assertNoNotificationEffect(UserTeamDetailsChangedNotification)
+            self.assertNoNotificationEffect(CaptainTeamDetailsChangedNotification)
+
+    def test_unschedule_finished_slot_no_unscheduled_notification(self):
+        self.model.start = now() - timedelta(days=2)
+        self.model.save()
+
+        self.model.start = None
+
+        with self.execute():
+            self.assertNoNotificationEffect(UserTeamUnscheduledNotification)
+            self.assertNoNotificationEffect(CaptainTeamUnscheduledNotification)
 
     def test_first_schedule_no_unscheduled_notification(self):
         self.model.start = now() + timedelta(days=2)

@@ -1051,8 +1051,10 @@ class TeamSlotMessagesNotificationTestCase(TeamNotificationTestCase):
         self.assertRecipients([self.member])
         self.assertSubject('Your team has been unscheduled for the activity "Save the world!"')
         self.assertBodyContains('Your team has been unscheduled for the activity "Save the world!".')
-        self.assertBodyContains("You don't need to show up at the previous date and time.")
-        self.assertBodyContains("We'll let you know when a new date is set.")
+        self.assertBodyContains(
+            "The planned date, time or location has been removed, so you don't need to show up as planned."
+        )
+        self.assertBodyContains("We'll let you know when your team is scheduled again.")
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
         self.assertNotIn('attachments', self.message.get_context(self.member))

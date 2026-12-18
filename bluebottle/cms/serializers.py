@@ -1,17 +1,5 @@
 from builtins import object
 
-from django.db.models import Q
-from django.urls import reverse
-from django_tools.middlewares.ThreadLocal import get_current_user
-from fluent_contents.models import ContentItem, Placeholder
-from fluent_contents.plugins.oembeditem.models import OEmbedItem
-from fluent_contents.plugins.rawhtml.models import RawHtmlItem
-from fluent_contents.plugins.text.models import TextItem
-from rest_framework import serializers
-from rest_framework_json_api.relations import ResourceRelatedField, SerializerMethodResourceRelatedField, \
-    HyperlinkedRelatedField
-from rest_framework_json_api.serializers import ModelSerializer, PolymorphicModelSerializer
-
 from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer, SorlImageField
 )
@@ -33,6 +21,17 @@ from bluebottle.pages.models import (
 from bluebottle.slides.models import Slide
 from bluebottle.utils.fields import PolymorphicSerializerMethodResourceRelatedField, RichTextField, SafeField
 from bluebottle.utils.models import get_default_language
+from django.db.models import Q
+from django.urls import reverse
+from django_tools.middlewares.ThreadLocal import get_current_user
+from fluent_contents.models import ContentItem, Placeholder
+from fluent_contents.plugins.oembeditem.models import OEmbedItem
+from fluent_contents.plugins.rawhtml.models import RawHtmlItem
+from fluent_contents.plugins.text.models import TextItem
+from rest_framework import serializers
+from rest_framework_json_api.relations import ResourceRelatedField, SerializerMethodResourceRelatedField, \
+    HyperlinkedRelatedField
+from rest_framework_json_api.serializers import ModelSerializer, PolymorphicModelSerializer
 
 
 def get_staff_admin_url(obj):
@@ -184,6 +183,10 @@ class ActivitySearchRelatedSerializer(HyperlinkedRelatedField):
     def get_links(self, *args, **kwargs):
         link = reverse('activity-preview-list')
         link += '?page[size]=4'
+        organization = self.root.data['organization']
+        if organization:
+            link += '&filter[organization]=' + organization['id']
+
         activity_type = self.root.data['activity_type']
         if activity_type == 'highlighted':
             link += '&filter[highlight]=1'
@@ -204,20 +207,23 @@ class ActivitySearchRelatedSerializer(HyperlinkedRelatedField):
 
 class ActivitiesBlockSerializer(BaseBlockSerializer):
     activities = ActivitySearchRelatedSerializer()
-
-    def get_links(self, *args, **kwargs):
-        link = reverse('activity-preview-list')
-        link = "/api/activities/search?filter[highlight]=true&page[size]=4"
-        return {
-            'related': link
-        }
+    organization = ResourceRelatedField(
+        read_only=True
+    )
 
     class Meta(object):
         model = ActivitiesContent
-        fields = BaseBlockSerializer.Meta.fields + ('action_text', 'action_link', 'activities', 'activity_type')
+        fields = BaseBlockSerializer.Meta.fields + (
+            'action_text', 'action_link', 'activities', 'activity_type', 'organization'
+        )
+        included_resources = ['organization']
 
     class JSONAPIMeta:
         resource_name = 'pages/blocks/activities'
+
+    included_serializers = {
+        'organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
+    }
 
 
 class DonateButtonBlockSerializer(BaseBlockSerializer):
@@ -632,11 +638,12 @@ class BlockSerializer(PolymorphicModelSerializer):
     class JSONAPIMeta:
         included_resources = [
             'links', 'steps', 'quotes', 'slides', 'logos', 'categories', 'funding',
-            'poll', 'poll.options', 'full_page', 'persons'
+            'poll', 'poll.options', 'full_page', 'persons', 'organization',
 
         ]
 
     included_serializers = {
+        'organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
         'steps': 'bluebottle.cms.serializers.StepSerializer',
         'links': 'bluebottle.cms.serializers.LinkSerializer',
         'slides': 'bluebottle.cms.serializers.SlideSerializer',

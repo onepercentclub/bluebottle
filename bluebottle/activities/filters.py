@@ -30,6 +30,7 @@ from bluebottle.organizations.models import Organization
 from bluebottle.segments.models import SegmentType
 from bluebottle.time_based.models import Skill
 from bluebottle.utils.filters import (
+    FACET_LIMIT,
     ElasticSearchFilter,
     ModelFacet,
     Search,
@@ -444,6 +445,109 @@ class UntranslatedModelFacet(ModelFacet):
         return MatchAll()
 
 
+class OrganizationFacet(ModelFacet):
+    """
+    Match activities where the organization is either the organization
+    or the host organization of the activity.
+    """
+
+    paths = ("organization", "host_organization")
+    max_id = 2**63 - 1
+
+    def __init__(self):
+        super().__init__("organization", Organization)
+
+    def get_aggregation(self):
+        # Per organisation, the "organization" path also counts the activities that have
+        # that same organisation as host, so they are not counted twice below.
+        host_aggregation = A(
+            "reverse_nested",
+            aggs={
+                "host": A(
+                    "nested",
+                    path="host_organization",
+                    aggs={
+                        "ids": A(
+                            "terms", size=FACET_LIMIT, field="host_organization.id"
+                        )
+                    },
+                )
+            },
+        )
+
+        return A(
+            "filter",
+            filter=MatchAll(),
+            aggs={
+                path: A(
+                    "nested",
+                    path=path,
+                    aggs={
+                        "inner": A(
+                            "terms",
+                            size=FACET_LIMIT,
+                            field=f"{path}.id",
+                            aggs={"activity": host_aggregation}
+                            if path == "organization"
+                            else {},
+                        )
+                    },
+                )
+                for path in self.paths
+            },
+        )
+
+    def get_values(self, data, filter_values):
+        counts = {}
+        for bucket in data.organization.inner.buckets:
+            key = str(bucket.key)
+            both = sum(
+                host.doc_count
+                for host in bucket.activity.host.ids.buckets
+                if str(host.key) == key
+            )
+            counts[key] = bucket.doc_count - both
+
+        for bucket in data.host_organization.inner.buckets:
+            key = str(bucket.key)
+            counts[key] = counts.get(key, 0) + bucket.doc_count
+
+        for value in self.valid_ids(filter_values):
+            counts.setdefault(value, 0)
+
+        models = Organization.objects.in_bulk([int(key) for key in counts])
+
+        return [
+            ((models[int(key)].name, key), count, key in filter_values)
+            for key, count in sorted(
+                counts.items(), key=lambda item: (-item[1], int(item[0]))
+            )
+            if int(key) in models
+        ]
+
+    def valid_ids(self, filter_values):
+        # host_organization.id is a long field, so anything that is not a plain
+        # integer within range would make Elasticsearch reject the whole request.
+        return [
+            value for value in filter_values
+            if value.isascii() and value.isdigit() and int(value) <= self.max_id
+        ]
+
+    def add_filter(self, filter_values):
+        if filter_values:
+            ids = self.valid_ids(filter_values)
+            if not ids:
+                return MatchNone()
+
+            return Bool(
+                should=[
+                    Nested(path=path, query=Terms(**{f"{path}.id": ids}))
+                    for path in self.paths
+                ],
+                minimum_should_match=1,
+            )
+
+
 class ActivitySearch(Search):
     doc_types = [activity]
 
@@ -465,7 +569,7 @@ class ActivitySearch(Search):
 
     facets = {
         "initiative.id": InitiativeFacet(),
-        "organization": UntranslatedModelFacet("organization", Organization),
+        "organization": OrganizationFacet(),
         "upcoming": UpcomingFacet(),
         "draft": DraftFacet(),
         "activity-type": TermsFacet(field="activity_type", min_doc_count=0),

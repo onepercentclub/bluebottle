@@ -290,13 +290,14 @@ SEARCH_FILTERS = {
     "office_region": (_("Work location region"), _("Select a region")),
     'open': (_('Open initiatives'), _("Make a choice")),
     "is_local": (_("Local / From partner"), _("Make a choice")),
-
+    "organization": (_("Organization"), _("Select an organization")),
 }
 
 ACTIVITY_SEARCH_FILTERS = [
     (k, v[0]) for k, v in SEARCH_FILTERS.items() if k in [
         "country", "date", "distance", "is_online", "is_local", "skill",
-        "team_activity", "theme", "category", "office", "office_subregion", "office_region"
+        "team_activity", "theme", "category", "office", "office_subregion", "office_region",
+        "organization"
     ]
 ]
 

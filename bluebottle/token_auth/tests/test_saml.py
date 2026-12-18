@@ -274,6 +274,34 @@ class TestSAMLTokenAuthentication(TestCase):
         self.assertEqual(user.email, 'smartin@yaco.es')
         self.assertEqual(user.remote_id, '492882615acf31c8096b627245d76ae53036c090')
 
+    def test_auth_success_unusable_password(self):
+        auth_backend = SAMLAuthentication(self._auth_request(), self.method)
+
+        user, created = auth_backend.authenticate()
+
+        self.assertTrue(created)
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+
+    def test_auth_existing_unsets_password(self):
+        existing = BlueBottleUserFactory.create(
+            remote_id='492882615acf31c8096b627245d76ae53036c090',
+            email='smartin@yaco.es',
+            username='smartin',
+            password='some-password'
+        )
+        self.assertTrue(existing.has_usable_password())
+
+        auth_backend = SAMLAuthentication(self._auth_request(), self.method)
+
+        user, created = auth_backend.authenticate()
+        self.assertFalse(created)
+        self.assertEqual(user.pk, existing.pk)
+
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.check_password('some-password'))
+
     def test_auth_existing_inactive_success(self):
         # Create user with remote_id with caps
         BlueBottleUserFactory.create(

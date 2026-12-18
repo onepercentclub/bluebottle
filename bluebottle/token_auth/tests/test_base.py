@@ -52,6 +52,26 @@ class TestBaseTokenAuthentication(TestCase):
     @patch.object(
         BaseTokenAuthentication,
         'authenticate_request',
+        return_value={
+            'remote_id': 'test@example.com',
+            'email': 'test@example.com'
+        }
+    )
+    def test_user_already_exists_password_unset(self, authenticate_request):
+        existing = get_user_model()(remote_id='test@example.com', email='test@example.com')
+        existing.set_password('some-password')
+        existing.save()
+
+        user, created = self.auth.authenticate()
+
+        self.assertFalse(created)
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.check_password('some-password'))
+
+    @patch.object(
+        BaseTokenAuthentication,
+        'authenticate_request',
         return_value={'remote_id': 'test@example.com'}
     )
     def test_user_already_exists_only_remote_id(self, authenticate_request):

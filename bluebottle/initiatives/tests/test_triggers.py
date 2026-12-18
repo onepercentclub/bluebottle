@@ -114,6 +114,21 @@ class InitiativeTriggerTestCase(TriggerTestCase):
         activity.refresh_from_db()
         self.assertEqual(activity.status, 'draft')
 
+    def test_approve_keeps_submitted_activity_submitted(self):
+        self.create()
+        activity = DeedFactory.create(initiative=self.model)
+        self.model.states.submit(save=True)
+        activity.states.submit(save=True)
+
+        self.model.states.approve(save=True)
+
+        activity.refresh_from_db()
+        self.assertEqual(activity.status, 'submitted')
+        self.assertIn(
+            activity.states.transitions['publish'],
+            activity.states.possible_transitions(user=activity.owner)
+        )
+
     def test_cancel_initiative_cancels_date_activity(self):
         """Test that cancelling an Initiative auto-cancels all DateActivities"""
         self.create()

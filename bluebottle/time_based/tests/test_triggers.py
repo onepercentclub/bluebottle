@@ -2162,6 +2162,25 @@ class RegisteredDateActivityTriggerTestCase(TriggerTestCase):
         activity.refresh_from_db()
         self.assertStatus(activity, 'submitted')
 
+    def test_register_after_initiative_approved_past_activity_succeeds(self):
+        initiative = InitiativeFactory.create(status='submitted')
+        activity = self.factory.create(
+            initiative=initiative, owner=self.manager, start=now() - timedelta(days=10)
+        )
+        participant = self.participant_factory.create(activity=activity)
+        activity.states.submit(save=True)
+        initiative.states.approve(save=True)
+        activity.refresh_from_db()
+        self.assertStatus(activity, 'submitted')
+
+        activity.states.register(save=True)
+
+        participant.refresh_from_db()
+        self.assertStatus(activity, 'succeeded')
+        self.assertStatus(participant, 'succeeded')
+        organizer = activity.contributors.instance_of(Organizer).get()
+        self.assertStatus(organizer, 'succeeded')
+
     def test_approve_initiative_keeps_submitted_future_activity_submitted(self):
         initiative = InitiativeFactory.create(status='submitted')
         activity = self.factory.create(

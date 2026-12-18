@@ -1328,7 +1328,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         DeedFactory.create_batch(3, status="open", organization=large)
         DeedFactory.create_batch(2, status="open", host_organization=medium)
 
-        self.search()
+        self.search({})
 
         facets = self.data['meta']['facets']['organization']
         self.assertEqual(

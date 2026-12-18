@@ -1,3 +1,9 @@
+import hashlib
+
+from django.urls import reverse
+from bluebottle.utils.utils import reverse_signed
+
+
 def get_default_cropbox(image, ratio=16 / 9, border=0.0):
     try:
         current_ratio = image.width / image.height
@@ -30,3 +36,17 @@ def get_default_cropbox(image, ratio=16 / 9, border=0.0):
         bottom = bottom - border
 
     return f'{left},{top},{right},{bottom}'
+
+
+def reverse_image(name, args, file_name=None):
+    from bluebottle.members.models import MemberPlatformSettings
+
+    settings = MemberPlatformSettings.load()
+
+    if settings.closed:
+        return reverse_signed(name, args=args)
+
+    url = reverse(name, args=args)
+    if file_name:
+        url = '{}?_={}'.format(url, hashlib.md5(file_name.encode('utf-8')).hexdigest())
+    return url

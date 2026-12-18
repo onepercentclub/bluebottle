@@ -1,4 +1,3 @@
-import hashlib
 from builtins import object
 
 from django.db.models import Q
@@ -21,6 +20,7 @@ from bluebottle.bluebottle_drf2.serializers import (
 from bluebottle.categories.models import Category
 from bluebottle.files.models import RelatedImage
 from bluebottle.files.serializers import ImageSerializer, ImageField
+from bluebottle.files.utils import reverse_image
 from bluebottle.fsm.serializers import (
     AvailableTransitionsField, CurrentStatusField, TransitionSerializer
 )
@@ -253,10 +253,9 @@ class InitiativePreviewSerializer(ModelSerializer):
 
     def get_image(self, obj):
         if obj.image:
-            hash = hashlib.md5(obj.image.file.encode('utf-8')).hexdigest()
-            url = reverse('initiative-image', args=(obj.image.id, IMAGE_SIZES['large'],))
-
-            return f'{url}?_={hash}'
+            return reverse_image(
+                'initiative-image', (obj.image.id, IMAGE_SIZES['large'],), file_name=obj.image.file
+            )
 
     def get_activity_count(self, obj):
         return {

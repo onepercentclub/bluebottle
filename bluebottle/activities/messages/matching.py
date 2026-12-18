@@ -2,11 +2,11 @@ from datetime import timedelta
 
 from django.db.models import Sum, Q
 from django.template.defaultfilters import time, date
-from django.urls import reverse
 from django.utils.timezone import now
 from django.utils.translation import pgettext_lazy as pgettext
 
 from bluebottle.clients.utils import tenant_url
+from bluebottle.files.utils import reverse_image
 from bluebottle.notifications.messages import TransitionMessage
 from bluebottle.notifications.models import Message
 from bluebottle.utils.utils import (
@@ -46,10 +46,10 @@ class MatchingActivitiesNotification(TransitionMessage):
             "title": activity.title,
             "url": activity.get_absolute_url(),
             "image": (
-                reverse("activity-image", args=(activity.pk, "200x200"))
+                reverse_image("activity-image", (activity.pk, "200x200"))
                 if activity.image
-                else reverse(
-                    "initiative-image", args=(activity.initiative.pk, "200x200")
+                else reverse_image(
+                    "initiative-image", (activity.initiative.pk, "200x200")
                 )
             ),
             'expertise': (

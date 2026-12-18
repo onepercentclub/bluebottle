@@ -7,7 +7,6 @@ import requests
 from django.contrib.gis.geos import Point
 from django.core.files import File
 from django.db import connection, models
-from django.urls import reverse
 from djmoney.money import Money
 from rest_framework import exceptions
 from rest_framework import serializers
@@ -25,6 +24,7 @@ from bluebottle.collect.models import CollectActivity, CollectType
 from bluebottle.deeds.models import Deed
 from bluebottle.files.models import Image
 from bluebottle.files.serializers import ORIGINAL_SIZE
+from bluebottle.files.utils import reverse_image
 from bluebottle.funding.models import Funding
 from bluebottle.geo.models import Country, Geolocation
 from bluebottle.grant_management.models import GrantApplication
@@ -44,7 +44,7 @@ class ImageSerializer(FederatedObjectSerializer):
 
     def get_url(self, instance):
         return connection.tenant.build_absolute_url(
-            reverse('activity-image', args=(instance.activity_set.first().pk, ORIGINAL_SIZE))
+            reverse_image('activity-image', (instance.activity_set.first().pk, ORIGINAL_SIZE))
         )
 
     def create(self, validated_data):

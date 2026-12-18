@@ -1125,6 +1125,7 @@ class DoGoodEventAdmin(EventChildAdmin):
         'end_time',
         'duration',
         'application_deadline',
+        'location',
         'event_attendance_mode',
         'repetition_mode',
         'join_mode',

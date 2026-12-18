@@ -1,0 +1,12 @@
+{% extends "mails/messages/participant_base.html" %}
+{% load i18n %}
+
+{% block message %}
+    <p>
+        {% blocktrans context 'platform-email' %}Your team for the activity "{{ title }}" has reached its participant limit.{% endblocktrans %}
+    </p>
+
+    <p>
+        {% blocktrans context 'platform-email' %}New people can no longer join your team. If a place opens up, we will let you know.{% endblocktrans %}
+    </p>
+{% endblock %}

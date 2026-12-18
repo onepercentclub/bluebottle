@@ -292,6 +292,7 @@ class UserTeamDetailsChangedNotification(TransitionMessage):
     def attachments(self, recipient=None):
         if self.obj.start:
             return [ActivityIcal(self.obj).to_attachment()]
+        return []
 
     @property
     def action_link(self):
@@ -332,6 +333,7 @@ class CaptainTeamDetailsChangedNotification(TransitionMessage):
     def attachments(self, recipient=None):
         if self.obj.start:
             return [ActivityIcal(self.obj).to_attachment()]
+        return []
 
     @property
     def action_link(self):

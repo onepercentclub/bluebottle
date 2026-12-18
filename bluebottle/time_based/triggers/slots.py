@@ -115,6 +115,16 @@ def slot_was_already_scheduled(effect):
     return bool(initial.get('start'))
 
 
+def slot_was_not_finished(effect):
+    """
+    Slot had an end date/time in the future before this save.
+    """
+    initial = effect.instance._initial_values
+    start = initial.get('start')
+    duration = initial.get('duration')
+    return bool(start and duration and start + duration > now())
+
+
 def slot_has_no_end(effect):
     """
     Slot has no end date/time.
@@ -290,8 +300,8 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
         TransitionTrigger(
             TeamScheduleSlotStateMachine.unschedule,
             effects=[
-                NotificationEffect(CaptainTeamUnscheduledNotification),
-                NotificationEffect(UserTeamUnscheduledNotification),
+                NotificationEffect(CaptainTeamUnscheduledNotification, conditions=[slot_was_not_finished]),
+                NotificationEffect(UserTeamUnscheduledNotification, conditions=[slot_was_not_finished]),
             ],
         ),
 

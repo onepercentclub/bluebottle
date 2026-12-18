@@ -45,6 +45,10 @@ class TimeBasedActivityListAPITestCase:
 
         super().setUp()
 
+    def test_get_not_allowed(self):
+        self.perform_get()
+        self.assertStatus(status.HTTP_405_METHOD_NOT_ALLOWED)
+
     def test_create_complete(self):
         self.perform_create(user=self.defaults['initiative'].owner)
         self.assertStatus(status.HTTP_201_CREATED)
@@ -828,7 +832,7 @@ class TimeBasedRegistrationTransitionListAPITestCase:
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(
             mail.outbox[0].subject,
-            'You have been selected for the activity "{}"'.format(
+            'You have been accepted to the activity "{}"'.format(
                 self.activity.title
             ),
         )
@@ -864,7 +868,7 @@ class TimeBasedRegistrationTransitionListAPITestCase:
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(
             mail.outbox[0].subject,
-            'You have not been selected for the activity "{}"'.format(
+            'You have been rejected from the activity "{}"'.format(
                 self.activity.title
             ),
         )

@@ -339,6 +339,7 @@ class UserStatisticListListAPITestCase(BluebottleTestCase):
         slot = activity.slots.get()
 
         registration = DateRegistrationFactory.create(activity=activity, user=self.user)
+        registration.states.accept(save=True)
         DateParticipantFactory.create(
             registration=registration,
             activity=activity,

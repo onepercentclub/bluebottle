@@ -1,3 +1,4 @@
+import csv
 import datetime
 import json
 from datetime import timedelta
@@ -23,8 +24,10 @@ from bluebottle.time_based.admin import (
     ScheduleActivityAdmin,
     SkillAdmin,
     SlotInterestAdminInline,
+    TeamAdmin,
+    TeamScheduleSlotAdminInline,
 )
-from bluebottle.time_based.models import DateActivity, DateParticipant, DeadlineActivity, ScheduleActivity, Skill
+from bluebottle.time_based.models import DateActivity, DateParticipant, DeadlineActivity, ScheduleActivity, Skill, Team
 from bluebottle.time_based.models import TimeContribution
 from bluebottle.time_based.states import TimeContributionStateMachine
 from bluebottle.time_based.tests.factories import (
@@ -33,6 +36,7 @@ from bluebottle.time_based.tests.factories import (
     DeadlineActivityFactory,
     InterestFactory,
     ScheduleActivityFactory, ScheduleRegistrationFactory,
+    TeamFactory, TeamMemberFactory,
     TimeContributionFactory,
 )
 from bluebottle.time_based.triggers.contributions import should_succeed_instantly
@@ -346,6 +350,76 @@ class ScheduleActivityAdminRegistrationWarningTest(BluebottleAdminTestCase):
             "change between teams/individuals anymore because there are already registrations",
             page.text,
         )
+
+
+class TeamAdminListTestCase(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.activity = ScheduleActivityFactory.create(
+            title='An activity with a title that is far too long to show'
+        )
+        self.url = reverse('admin:time_based_team_changelist')
+
+    def test_activity_link_truncated(self):
+        TeamFactory.create(activity=self.activity)
+        page = self.app.get(self.url)
+
+        link = reverse('admin:time_based_scheduleactivity_change', args=(self.activity.pk,))
+        self.assertIn(link, page.text)
+        self.assertIn('An activity with a title that…', page.text)
+        self.assertNotIn(self.activity.title, page.text)
+
+    def test_change_view_has_schedule_slot_inline(self):
+        team = TeamFactory.create(activity=self.activity)
+        request = RequestFactory().get('/')
+        request.user = self.staff_member
+        model_admin = TeamAdmin(Team, AdminSite())
+
+        obj = model_admin.get_queryset(request).get(pk=team.pk)
+        self.assertIn(TeamScheduleSlotAdminInline, model_admin.get_inlines(request, obj))
+
+    def test_export_as_csv(self):
+        captain = BlueBottleUserFactory.create(email='captain@example.com')
+        team = TeamFactory.create(activity=self.activity, user=captain, name='The A-team')
+        TeamMemberFactory.create(team=team, status='active')
+
+        response = self.app.post(
+            self.url,
+            {
+                'action': 'export_as_csv',
+                '_selected_action': [team.pk],
+                'index': 0,
+            },
+        )
+        rows = list(csv.reader(response.text.splitlines(), delimiter=';'))
+
+        self.assertEqual(rows[0][2:4], ['Captain', 'Captain email'])
+        self.assertEqual(rows[1][1], 'The A-team')
+        self.assertEqual(rows[1][3], 'captain@example.com')
+        self.assertEqual(rows[1][6], '2')
+        self.assertEqual(rows[1][8], self.activity.title)
+
+    def test_sort_by_member_count(self):
+        small = TeamFactory.create(activity=self.activity)
+        large = TeamFactory.create(activity=self.activity)
+        TeamMemberFactory.create(team=small, status='active')
+        TeamMemberFactory.create_batch(2, team=large, status='active')
+        TeamMemberFactory.create(team=large, status='withdrawn')
+
+        column = list(TeamAdmin.list_display).index('member_count') + 1
+        page = self.app.get(self.url, {'o': column})
+        teams = [t.pk for t in page.context['cl'].result_list]
+        self.assertEqual(teams, [small.pk, large.pk])
+        self.assertEqual(page.context['cl'].result_list[1].members_count, 3)
+
+        page = self.app.get(self.url, {'o': -column})
+        teams = [t.pk for t in page.context['cl'].result_list]
+        self.assertEqual(teams, [large.pk, small.pk])
 
 
 class DateActivityAdminTestCase(BluebottleAdminTestCase):

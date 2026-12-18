@@ -254,23 +254,6 @@ def relax_validation_for_draft(fields):
         field.required = False
 
 
-def organization_locked_to_owner(instance, user):
-    """
-    The organization a member's activity or initiative is tied to, or None if it may be chosen freely.
-
-    A new item always gets the organization of its owner (the requesting user). An existing item is
-    only locked while it still has the organization of its owner, so one that was set to something
-    else, for instance in the back office, can still be changed.
-    """
-    owner = instance.owner if instance else user
-    organization = getattr(owner, 'organization', None)
-
-    if organization and (instance is None or instance.organization_id == organization.pk):
-        return organization
-
-    return None
-
-
 class BaseActivitySerializer(ModelSerializer):
     title = serializers.CharField(max_length=255)
     description = RichTextField()

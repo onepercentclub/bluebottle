@@ -14,7 +14,7 @@ from rest_framework_json_api.serializers import ModelSerializer
 from bluebottle.activities.models import Activity
 from bluebottle.activities.serializers.serializers import ActivityListSerializer
 from bluebottle.activities.states import ActivityStateMachine
-from bluebottle.activities.utils import get_stats_for_activities, organization_locked_to_owner
+from bluebottle.activities.utils import get_stats_for_activities
 from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer as OldImageSerializer
 )
@@ -340,10 +340,10 @@ class InitiativeSerializer(NoCommitMixin, ModelSerializer):
     def validate(self, data):
         data = super().validate(data)
 
-        organization = organization_locked_to_owner(self.instance, self.context['request'].user)
+        if self.instance is None and 'organization' not in data:
+            data['organization'] = getattr(self.context['request'].user, 'organization', None)
 
-        if organization:
-            data['organization'] = organization
+        if data.get('organization'):
             data['has_organization'] = True
 
         return data

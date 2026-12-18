@@ -157,15 +157,6 @@ class DeedTriggers(ActivityTriggers):
         ),
 
         TransitionTrigger(
-            DeedStateMachine.auto_approve,
-            effects=[
-                TransitionEffect(DeedStateMachine.reopen, conditions=[is_not_finished]),
-                TransitionEffect(DeedStateMachine.succeed, conditions=[is_finished, has_participants]),
-                TransitionEffect(DeedStateMachine.expire, conditions=[is_finished, has_no_participants]),
-                StartEffect
-            ]
-        ),
-        TransitionTrigger(
             ActivityStateMachine.approve,
             effects=[
                 PublishAdoptionEffect,

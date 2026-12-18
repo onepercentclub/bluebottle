@@ -162,6 +162,20 @@ class DeedsDetailViewAPITestCase(APITestCase):
 
         self.fields = ['initiative', 'start', 'end', 'title', 'description']
 
+    def test_owner_can_publish_after_initiative_approved(self):
+        initiative = InitiativeFactory.create(status='submitted', owner=self.model.owner)
+        self.model.initiative = initiative
+        self.model.save()
+
+        initiative.states.approve(save=True)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.status, 'draft')
+        self.assertTransition('publish')
+
     def test_get(self):
         self.perform_get(user=self.model.owner)
 

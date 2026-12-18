@@ -202,8 +202,6 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
 
     activity_type = _("Activity")
 
-    auto_approve = True
-
     tos_accepted = models.BooleanField(
         _("Terms of Service accepted"),
         default=False,

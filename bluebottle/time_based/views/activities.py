@@ -24,11 +24,11 @@ from bluebottle.utils.permissions import (
     OneOf, ResourcePermission
 )
 from bluebottle.utils.views import (
-    ListCreateAPIView, JsonApiViewMixin,
+    CreateAPIView, JsonApiViewMixin,
 )
 
 
-class TimeBasedActivityListView(JsonApiViewMixin, ListCreateAPIView, CreatePermissionMixin):
+class TimeBasedActivityListView(JsonApiViewMixin, CreateAPIView, CreatePermissionMixin):
     permission_classes = (
         ActivityTypePermission,
         OneOf(ResourcePermission, ActivityOwnerPermission),

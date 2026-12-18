@@ -35,11 +35,13 @@ from bluebottle.time_based.messages import (
 )
 from bluebottle.time_based.messages.registrations import (
     DateUserAppliedNotification,
+    DeadlineUserAppliedNotification,
     PeriodicUserJoinedNotification,
     ScheduleUserJoinedNotification,
     TeamJoinedNotification,
     UserRegistrationAcceptedNotification,
     UserRegistrationRejectedNotification,
+    UserRegistrationRestartedNotification,
     UserTeamRegistrationAcceptedNotification,
 )
 from bluebottle.time_based.tests.factories import (
@@ -587,6 +589,52 @@ class TimeBasedMessageTemplateSendTestCase(BluebottleTestCase):
 
         self.assertIn('Hi there, see you soon!', mail.outbox[0].body)
 
+    def test_periodic_joined_one_hour(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=1), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        PeriodicUserJoinedNotification(registration).compose_and_send()
+
+        self.assertIn('Expect to spend around 1 hour every week', mail.outbox[0].body)
+
+    def test_periodic_restarted_one_hour(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=1), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        UserRegistrationRestartedNotification(registration).compose_and_send()
+
+        self.assertIn('1 hour every week', mail.outbox[0].body)
+
+    def test_periodic_restarted_multiple_hours(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        UserRegistrationRestartedNotification(registration).compose_and_send()
+
+        self.assertIn('2 hours every week', mail.outbox[0].body)
+
+    def test_deadline_applied_one_hour(self):
+        activity = DeadlineActivityFactory.create(duration=timedelta(hours=1), review=True)
+        registration = DeadlineRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        DeadlineUserAppliedNotification(registration).compose_and_send()
+
+        self.assertIn('expected to spend around 1 hour during the set period', mail.outbox[0].body)
+
+    def test_periodic_restarted_multiple_hours_monthly(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='months')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+        mail.outbox = []
+
+        UserRegistrationRestartedNotification(registration).compose_and_send()
+
+        self.assertIn('2 hours every month', mail.outbox[0].body)
+        self.assertNotIn('every months', mail.outbox[0].body)
+
     def test_date_joined(self):
         activity = DateActivityFactory.create(slots=[])
         slot = DateActivitySlotFactory.create(activity=activity)
@@ -668,6 +716,14 @@ class AcceptedWelcomeEmailTestCase(BluebottleTestCase):
         self.assertIn('Expect to spend around 3 hours', message.body)
         self.assertNotIn('specific date, time and location', message.body)
 
+    def test_deadline_one_hour(self):
+        activity = DeadlineActivityFactory.create(duration=timedelta(hours=1))
+        registration = DeadlineRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertIn('Expect to spend around 1 hour during the set period', message.body)
+
     def test_periodic(self):
         activity = PeriodicActivityFactory.create(duration=timedelta(hours=2), period='weeks')
         registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
@@ -676,9 +732,25 @@ class AcceptedWelcomeEmailTestCase(BluebottleTestCase):
 
         self.assertSubject(message, activity)
         self.assertIn("What's next", message.body)
-        self.assertIn('Expect to spend around 2 hour(s) every week', message.body)
+        self.assertIn('Expect to spend around 2 hours every week', message.body)
         self.assertIn('If you would like to stop contributing', message.body)
         self.assertNotIn('You can always stop your contributions', message.body)
+
+    def test_periodic_one_hour(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(hours=1), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertIn('Expect to spend around 1 hour every week', message.body)
+
+    def test_periodic_rounded_to_one_hour(self):
+        activity = PeriodicActivityFactory.create(duration=timedelta(minutes=80), period='weeks')
+        registration = PeriodicRegistrationFactory.create(activity=activity, user=self.user)
+
+        message = self.send(UserRegistrationAcceptedNotification, registration)
+
+        self.assertIn('Expect to spend around 1 hour every week', message.body)
 
     def test_schedule_participant(self):
         activity = ScheduleActivityFactory.create()
@@ -1197,11 +1269,19 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
 
         self.assertIn('around 3 hours', body)
 
+    def test_deadline_one_hour(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner, duration=timedelta(hours=1))
+        previews = self.previews(self.get(activity))
+
+        self.assertIn('Expect to spend around 1 hour during the set period', previews['join']['body'])
+        self.assertIn('Expect to spend around 1 hour during the set period', previews['accept']['body'])
+        self.assertIn('expected to spend around 1 hour during the set period', previews['apply']['body'])
+
     def test_periodic_without_duration_and_period(self):
         activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)
         body = self.previews(self.get(activity))['join']['body']
 
-        self.assertIn('around (x) hour(s) every (period)', body)
+        self.assertIn('around (x) hours every (period)', body)
 
     def test_periodic_with_duration_and_period(self):
         activity = PeriodicActivityFactory.create(
@@ -1209,13 +1289,37 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         )
         body = self.previews(self.get(activity))['join']['body']
 
-        self.assertIn('around 2 hour(s) every week', body)
+        self.assertIn('around 2 hours every week', body)
+
+    def test_periodic_join_one_hour(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=1), period='months'
+        )
+        body = self.previews(self.get(activity))['join']['body']
+
+        self.assertIn('around 1 hour every month', body)
+
+    def test_periodic_apply_one_hour(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=1), period='weeks', review=True
+        )
+        body = self.previews(self.get(activity))['apply']['body']
+
+        self.assertIn('expected to spend around 1 hour every week', body)
+
+    def test_periodic_apply_multiple_hours(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=2), period='weeks', review=True
+        )
+        body = self.previews(self.get(activity))['apply']['body']
+
+        self.assertIn('expected to spend around 2 hours every week', body)
 
     def test_periodic_accept_without_duration_and_period(self):
         activity = PeriodicActivityFactory.create(owner=self.owner, duration=None, period=None)
         body = self.previews(self.get(activity))['accept']['body']
 
-        self.assertIn('Expect to spend around (x) hour(s) every (period)', body)
+        self.assertIn('Expect to spend around (x) hours every (period)', body)
 
     def test_periodic_accept_with_duration_and_period(self):
         activity = PeriodicActivityFactory.create(
@@ -1223,7 +1327,7 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         )
         body = self.previews(self.get(activity))['accept']['body']
 
-        self.assertIn('Expect to spend around 2 hour(s) every week', body)
+        self.assertIn('Expect to spend around 2 hours every week', body)
 
     def test_date_single_slot(self):
         activity = DateActivityFactory.create(owner=self.owner, slots=[])
@@ -1301,9 +1405,17 @@ class ActivityMessageDefaultListAPITestCase(BluebottleTestCase):
         body = self.previews(self.get(activity))['accept']['body']
 
         self.assertAcceptIntro(body)
-        self.assertIn('Expect to spend around 2 hour(s) every week', body)
+        self.assertIn('Expect to spend around 2 hours every week', body)
         self.assertIn('stop your participation from the activity detail page', body)
         self.assertNotIn('You can always stop your contributions', body)
+
+    def test_periodic_accept_one_hour(self):
+        activity = PeriodicActivityFactory.create(
+            owner=self.owner, duration=timedelta(hours=1), period='weeks'
+        )
+        body = self.previews(self.get(activity))['accept']['body']
+
+        self.assertIn('Expect to spend around 1 hour every week', body)
 
     def test_schedule_accept_whats_next(self):
         activity = ScheduleActivityFactory.create(owner=self.owner)

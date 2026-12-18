@@ -431,35 +431,6 @@ class DateActivityTriggers(TimeBasedTriggers):
         ),
 
         TransitionTrigger(
-            DateStateMachine.auto_approve,
-            effects=[
-                TransitionEffect(
-                    DateStateMachine.succeed,
-                    conditions=[
-                        is_finished, has_participants
-                    ]
-                ),
-                TransitionEffect(
-                    DateStateMachine.expire,
-                    conditions=[
-                        is_finished, has_no_participants
-                    ]
-                ),
-            ]
-        ),
-
-        TransitionTrigger(
-            DateStateMachine.auto_publish,
-            effects=[
-                RelatedTransitionEffect(
-                    'organizer',
-                    OrganizerStateMachine.succeed,
-                    conditions=[has_organizer]
-                ),
-            ]
-        ),
-
-        TransitionTrigger(
             RegistrationActivityStateMachine.approve,
             effects=[
                 PublishAdoptionEffect,
@@ -747,12 +718,6 @@ class PeriodicActivityTriggers(RegistrationActivityTriggers):
                 CreateFirstSlotEffect,
             ]
         ),
-        TransitionTrigger(
-            PeriodicActivityStateMachine.auto_publish,
-            effects=[
-                CreateFirstSlotEffect,
-            ]
-        ),
         ModelChangedTrigger(
             ['title', 'description', 'start', 'deadline', 'location', 'duration', 'period'],
             effects=[
@@ -804,25 +769,6 @@ class RegisteredDateActivityTriggers(TimeBasedTriggers):
                 NotificationEffect(
                     ActivitySubmittedReviewerNotification,
                 )
-            ]
-        ),
-        TransitionTrigger(
-            RegisteredDateActivityStateMachine.auto_publish,
-            effects=[
-                PublishAdoptionEffect,
-                CreateEffect,
-                TransitionEffect(
-                    RegisteredDateActivityStateMachine.succeed,
-                    conditions=[
-                        start_has_passed
-                    ]
-                ),
-                TransitionEffect(
-                    RegisteredDateActivityStateMachine.register,
-                    conditions=[
-                        start_is_not_passed
-                    ]
-                ),
             ]
         ),
         TransitionTrigger(

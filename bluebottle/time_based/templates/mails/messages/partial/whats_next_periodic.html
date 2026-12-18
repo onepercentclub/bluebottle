@@ -4,8 +4,10 @@
         <ul>
             <li>
                 <b>{% translate "Contribute" context 'platform-email' %}</b> -
-                {% blocktrans context 'platform-email' %}
-                    Expect to spend around {{ duration }} hour(s) every {{ period }}, although the actual time may vary.
+                {% blocktrans trimmed count hours=hours context 'platform-email' %}
+                    Expect to spend around {{ duration }} hour every {{ period }}, although the actual time may vary.
+                {% plural %}
+                    Expect to spend around {{ duration }} hours every {{ period }}, although the actual time may vary.
                 {% endblocktrans %}
             </li>
             <li>

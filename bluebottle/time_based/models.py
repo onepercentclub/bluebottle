@@ -1,17 +1,8 @@
+import datetime
 import uuid
 from urllib.parse import urlencode
-import datetime
 
 import pytz
-from django.core.validators import MaxValueValidator
-from django.db import connection
-from django.db.models import Exists, OuterRef, Q, Sum
-from django.utils import timezone
-from djchoices.choices import DjangoChoices, ChoiceItem
-from parler.models import TranslatableModel, TranslatedFields
-from polymorphic.models import PolymorphicModel
-from timezonefinder import TimezoneFinder
-
 from bluebottle.activities.models import Activity, Contributor, Contribution
 from bluebottle.files.fields import PrivateDocumentField
 from bluebottle.fsm.triggers import TriggerMixin
@@ -27,6 +18,14 @@ from bluebottle.time_based.validators import (
 from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.widgets import get_human_readable_duration
+from django.core.validators import MaxValueValidator
+from django.db import connection
+from django.db.models import Exists, OuterRef, Q, Sum
+from django.utils import timezone
+from djchoices.choices import DjangoChoices, ChoiceItem
+from parler.models import TranslatableModel, TranslatedFields
+from polymorphic.models import PolymorphicModel
+from timezonefinder import TimezoneFinder
 
 tf = TimezoneFinder()
 
@@ -425,7 +424,7 @@ class ActivitySlot(TriggerMixin, ValidatedModelMixin, models.Model):
         if self.pk:
             return self.participants.filter(
                 status__in=['new', 'accepted', 'succeeded']
-            )
+            ).exclude(registration__status='new')
         else:
             return []
 
@@ -1955,7 +1954,6 @@ class OldSlotParticipant(TriggerMixin, models.Model):
     updated = models.DateTimeField(auto_now=True)
 
     status = models.CharField(max_length=40)
-    auto_approve = True
 
     def __str__(self):
         return '{name} / {slot}'.format(name=self.participant.user, slot=self.slot)

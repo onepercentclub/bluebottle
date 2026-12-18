@@ -944,7 +944,6 @@ class MemberPlatformSettingsSerializer(serializers.ModelSerializer):
             'disable_cookie_consent',
             'gtm_code',
             'closed',
-            'email_domains',
             'session_only',
             'confirm_signup',
             'account_creation_rules',

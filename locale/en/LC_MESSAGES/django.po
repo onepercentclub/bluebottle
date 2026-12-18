@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 09:16+0100\n"
+"POT-Creation-Date: 2026-12-18 13:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,54 +18,54 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: bluebottle/activities/admin.py:133 bluebottle/activities/admin.py:1124
-#: bluebottle/contact/models.py:24 bluebottle/fsm/admin.py:259
-#: bluebottle/fsm/admin.py:267 bluebottle/utils/models.py:202
+#: bluebottle/activities/admin.py:133 bluebottle/activities/admin.py:1121
+#: bluebottle/contact/models.py:24 bluebottle/fsm/admin.py:254
+#: bluebottle/fsm/admin.py:262 bluebottle/utils/models.py:202
 msgid "status"
 msgstr ""
 
 #: bluebottle/activities/admin.py:144 bluebottle/activities/admin.py:176
 #: bluebottle/activities/admin.py:178 bluebottle/activities/admin.py:429
-#: bluebottle/activities/admin.py:1134 bluebottle/grant_management/admin.py:80
-#: bluebottle/grant_management/admin.py:345 bluebottle/time_based/admin.py:353
-#: bluebottle/time_based/admin.py:383 bluebottle/time_based/admin.py:563
-#: bluebottle/time_based/admin.py:640 bluebottle/time_based/admin.py:642
-#: bluebottle/time_based/admin.py:1044 bluebottle/time_based/admin.py:1126
-#: bluebottle/time_based/admin.py:1127 bluebottle/time_based/admin.py:1466
+#: bluebottle/activities/admin.py:1131 bluebottle/grant_management/admin.py:80
+#: bluebottle/grant_management/admin.py:345 bluebottle/time_based/admin.py:354
+#: bluebottle/time_based/admin.py:384 bluebottle/time_based/admin.py:604
+#: bluebottle/time_based/admin.py:681 bluebottle/time_based/admin.py:683
+#: bluebottle/time_based/admin.py:1082 bluebottle/time_based/admin.py:1164
+#: bluebottle/time_based/admin.py:1165 bluebottle/time_based/admin.py:1504
 msgid "Edit"
 msgstr ""
 
-#: bluebottle/activities/admin.py:171 bluebottle/activities/models.py:410
-#: bluebottle/activities/models.py:508 bluebottle/time_based/admin.py:555
+#: bluebottle/activities/admin.py:171 bluebottle/activities/models.py:408
+#: bluebottle/activities/models.py:506 bluebottle/time_based/admin.py:596
 msgid "Anonymous"
 msgstr ""
 
 #: bluebottle/activities/admin.py:223 bluebottle/activities/admin.py:361
 #: bluebottle/activity_links/admin.py:20 bluebottle/funding_stripe/admin.py:203
 #: bluebottle/funding_stripe/admin.py:275 bluebottle/geo/admin.py:177
-#: bluebottle/geo/admin.py:178 bluebottle/time_based/admin.py:320
-#: bluebottle/time_based/admin.py:469 bluebottle/voting/admin.py:102
+#: bluebottle/geo/admin.py:178 bluebottle/time_based/admin.py:321
+#: bluebottle/time_based/admin.py:510 bluebottle/voting/admin.py:102
 msgid "Details"
 msgstr ""
 
 #: bluebottle/activities/admin.py:227 bluebottle/activities/admin.py:365
-#: bluebottle/activities/admin.py:920 bluebottle/activity_links/admin.py:24
+#: bluebottle/activities/admin.py:917 bluebottle/activity_links/admin.py:24
 #: bluebottle/funding/admin.py:238 bluebottle/funding/admin.py:484
 #: bluebottle/funding/admin.py:662 bluebottle/funding/admin.py:870
 #: bluebottle/funding_stripe/admin.py:245
 #: bluebottle/grant_management/admin.py:301
 #: bluebottle/grant_management/admin.py:558 bluebottle/initiatives/admin.py:256
-#: bluebottle/time_based/admin.py:324 bluebottle/time_based/admin.py:473
-#: bluebottle/time_based/admin.py:927 bluebottle/time_based/admin.py:974
-#: bluebottle/time_based/admin.py:1249 bluebottle/time_based/admin.py:1914
+#: bluebottle/time_based/admin.py:325 bluebottle/time_based/admin.py:514
+#: bluebottle/time_based/admin.py:965 bluebottle/time_based/admin.py:1012
+#: bluebottle/time_based/admin.py:1287 bluebottle/time_based/admin.py:1952
 #: bluebottle/voting/admin.py:106
 msgid "Super admin"
 msgstr ""
 
 #: bluebottle/activities/admin.py:239 bluebottle/activities/models.py:203
-#: bluebottle/activities/models.py:289 bluebottle/collect/admin.py:101
-#: bluebottle/funding/models.py:354 bluebottle/time_based/admin.py:1166
-#: bluebottle/updates/models.py:28
+#: bluebottle/activities/models.py:287 bluebottle/collect/admin.py:101
+#: bluebottle/funding/models.py:352 bluebottle/time_based/admin.py:496
+#: bluebottle/time_based/admin.py:1204 bluebottle/updates/models.py:28
 msgid "Activity"
 msgstr ""
 
@@ -81,11 +81,11 @@ msgstr ""
 msgid "Time slot"
 msgstr ""
 
-#: bluebottle/activities/admin.py:456 bluebottle/time_based/admin.py:1337
+#: bluebottle/activities/admin.py:456 bluebottle/time_based/admin.py:1375
 msgid "Emails"
 msgstr ""
 
-#: bluebottle/activities/admin.py:458 bluebottle/time_based/admin.py:1339
+#: bluebottle/activities/admin.py:458 bluebottle/time_based/admin.py:1377
 msgid ""
 "Separate the email addresses by commas, one per line or copy & paste a "
 "column from a spreadsheet."
@@ -94,7 +94,7 @@ msgstr ""
 #: bluebottle/activities/admin.py:465
 #: bluebottle/members/templates/admin/members/set_retention_confirmation.html:75
 #: bluebottle/notifications/templates/admin/change_confirmation.html:46
-#: bluebottle/time_based/admin.py:424 bluebottle/time_based/admin.py:1346
+#: bluebottle/time_based/admin.py:425 bluebottle/time_based/admin.py:1384
 #: bluebottle/utils/forms.py:89
 msgid "Send messages"
 msgstr ""
@@ -107,7 +107,7 @@ msgstr ""
 #: bluebottle/activities/templates/admin/activities/bulk_add.html:15
 #: bluebottle/collect/templates/admin/collect/collectactivity/change_form.html:6
 #: bluebottle/deeds/templates/admin/deeds/deed/change_form.html:6
-#: bluebottle/time_based/admin.py:430 bluebottle/time_based/admin.py:1352
+#: bluebottle/time_based/admin.py:431 bluebottle/time_based/admin.py:1390
 #: bluebottle/time_based/templates/admin/time_based/bulk_add.html:15
 #: bluebottle/time_based/templates/admin/time_based/dateactivityslot/change_form.html:9
 #: bluebottle/time_based/templates/admin/time_based/deadlineactivity/change_form.html:6
@@ -148,100 +148,100 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: bluebottle/activities/admin.py:786 bluebottle/activity_links/states.py:45
+#: bluebottle/activities/admin.py:783 bluebottle/activity_links/states.py:45
 #: bluebottle/initiatives/models.py:179
 msgid "Initiative"
 msgstr ""
 
-#: bluebottle/activities/admin.py:835
+#: bluebottle/activities/admin.py:832
 #: bluebottle/activities/templates/admin/activities/share_publish.html:10
 #: bluebottle/activity_pub/forms.py:10
 msgid "Share activity"
 msgstr ""
 
-#: bluebottle/activities/admin.py:875 bluebottle/funding/admin.py:226
+#: bluebottle/activities/admin.py:872 bluebottle/funding/admin.py:226
 #: bluebottle/grant_management/admin.py:548 bluebottle/initiatives/admin.py:226
 #: bluebottle/initiatives/admin.py:388
 msgid "Management"
 msgstr ""
 
-#: bluebottle/activities/admin.py:876 bluebottle/funding/admin.py:227
+#: bluebottle/activities/admin.py:873 bluebottle/funding/admin.py:227
 #: bluebottle/grant_management/admin.py:549 bluebottle/initiatives/admin.py:243
 msgid "Information"
 msgstr ""
 
-#: bluebottle/activities/admin.py:887 bluebottle/cms/admin.py:432
-#: bluebottle/settings/admin_dashboard.py:170
+#: bluebottle/activities/admin.py:884 bluebottle/cms/admin.py:432
+#: bluebottle/settings/admin_dashboard.py:174
 msgid "GoodUp Connect"
 msgstr ""
 
-#: bluebottle/activities/admin.py:893 bluebottle/time_based/admin.py:533
-#: bluebottle/time_based/admin.py:534
+#: bluebottle/activities/admin.py:890 bluebottle/time_based/admin.py:574
+#: bluebottle/time_based/admin.py:575
 msgid "Participation"
 msgstr ""
 
-#: bluebottle/activities/admin.py:905 bluebottle/bb_accounts/models.py:179
+#: bluebottle/activities/admin.py:902 bluebottle/bb_accounts/models.py:174
 #: bluebottle/funding/admin.py:235 bluebottle/grant_management/admin.py:555
 #: bluebottle/initiatives/models.py:141 bluebottle/initiatives/models.py:288
 #: bluebottle/members/models.py:294
 msgid "Work location"
 msgstr ""
 
-#: bluebottle/activities/admin.py:910 bluebottle/funding/admin.py:243
+#: bluebottle/activities/admin.py:907 bluebottle/funding/admin.py:243
 #: bluebottle/grant_management/admin.py:563 bluebottle/members/admin.py:664
-#: bluebottle/settings/admin_dashboard.py:222
+#: bluebottle/settings/admin_dashboard.py:226
 msgid "Segments"
 msgstr ""
 
-#: bluebottle/activities/admin.py:934 bluebottle/cms/models.py:342
-#: bluebottle/settings/admin_dashboard.py:267
+#: bluebottle/activities/admin.py:931 bluebottle/cms/models.py:342
+#: bluebottle/settings/admin_dashboard.py:271
 #: bluebottle/statistics/models.py:45
 msgid "Statistics"
 msgstr ""
 
-#: bluebottle/activities/admin.py:951 bluebottle/initiatives/admin.py:281
-#: bluebottle/time_based/admin.py:1205
+#: bluebottle/activities/admin.py:948 bluebottle/initiatives/admin.py:281
+#: bluebottle/time_based/admin.py:1243
 msgid "{} is required"
 msgstr ""
 
-#: bluebottle/activities/admin.py:955
+#: bluebottle/activities/admin.py:952
 msgid "The initiative is not approved"
 msgstr ""
 
-#: bluebottle/activities/admin.py:962 bluebottle/time_based/admin.py:1214
+#: bluebottle/activities/admin.py:959 bluebottle/time_based/admin.py:1252
 msgid "Validation"
 msgstr ""
 
-#: bluebottle/activities/admin.py:1001
+#: bluebottle/activities/admin.py:998
 #, python-brace-format
 msgid "User {name} will receive a message."
 msgstr ""
 
-#: bluebottle/activities/admin.py:1007
+#: bluebottle/activities/admin.py:1004
 msgid "impact reminder"
 msgstr ""
 
-#: bluebottle/activities/admin.py:1019
+#: bluebottle/activities/admin.py:1016
 msgid "Send reminder message"
 msgstr ""
 
-#: bluebottle/activities/admin.py:1022
+#: bluebottle/activities/admin.py:1019
 msgid "Impact Reminder"
 msgstr ""
 
-#: bluebottle/activities/admin.py:1028
+#: bluebottle/activities/admin.py:1025
 msgid "Request the activity manager to fill in the impact of this activity."
 msgstr ""
 
-#: bluebottle/activities/admin.py:1092 bluebottle/geo/models.py:179
+#: bluebottle/activities/admin.py:1089 bluebottle/geo/models.py:179
 msgid "work location"
 msgstr ""
 
-#: bluebottle/activities/admin.py:1107 bluebottle/initiatives/admin.py:269
+#: bluebottle/activities/admin.py:1104 bluebottle/initiatives/admin.py:269
 msgid "Show on site"
 msgstr ""
 
-#: bluebottle/activities/admin.py:1113
+#: bluebottle/activities/admin.py:1110
 msgid "Team activity"
 msgstr ""
 
@@ -305,7 +305,7 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: bluebottle/activities/filters.py:147 bluebottle/time_based/models.py:69
+#: bluebottle/activities/filters.py:147 bluebottle/time_based/models.py:68
 msgid "No"
 msgstr ""
 
@@ -325,17 +325,17 @@ msgstr ""
 msgid "As an individual"
 msgstr ""
 
-#: bluebottle/activities/filters.py:406 bluebottle/activities/filters.py:413
-#: bluebottle/activities/filters.py:502 bluebottle/activities/filters.py:592
-#: bluebottle/activities/filters.py:621
+#: bluebottle/activities/filters.py:410 bluebottle/activities/filters.py:417
+#: bluebottle/activities/filters.py:506 bluebottle/activities/filters.py:596
+#: bluebottle/activities/filters.py:625
 msgid "Enter a date range as two ISO-8601 datetimes separated by a comma."
 msgstr ""
 
-#: bluebottle/activities/filters.py:474
+#: bluebottle/activities/filters.py:478
 msgid "In-person"
 msgstr ""
 
-#: bluebottle/activities/filters.py:474
+#: bluebottle/activities/filters.py:478
 msgid "Online/remote"
 msgstr ""
 
@@ -616,7 +616,7 @@ msgstr ""
 #: bluebottle/time_based/messages/messages.py:901
 #: bluebottle/time_based/messages/messages.py:938
 #: bluebottle/time_based/messages/participants.py:19
-#: bluebottle/time_based/messages/registrations.py:36
+#: bluebottle/time_based/messages/registrations.py:37
 msgctxt "platform-email"
 msgid "View this activity"
 msgstr ""
@@ -634,7 +634,7 @@ msgid "A new activity has been published on {site_name}"
 msgstr ""
 
 #: bluebottle/activities/models.py:37 bluebottle/notifications/models.py:58
-#: bluebottle/time_based/models.py:1680
+#: bluebottle/time_based/models.py:1656
 msgid "Teams"
 msgstr ""
 
@@ -650,8 +650,8 @@ msgstr ""
 msgid "Highlight this activity to show it on homepage"
 msgstr ""
 
-#: bluebottle/activities/models.py:73 bluebottle/bb_accounts/models.py:270
-#: bluebottle/funding/models.py:707 bluebottle/notifications/admin.py:189
+#: bluebottle/activities/models.py:73 bluebottle/bb_accounts/models.py:261
+#: bluebottle/funding/models.py:705 bluebottle/notifications/admin.py:189
 msgid "Partner organisation"
 msgstr ""
 
@@ -687,7 +687,7 @@ msgstr ""
 
 #: bluebottle/activities/models.py:119 bluebottle/cms/models.py:50
 #: bluebottle/cms/models.py:130 bluebottle/cms/models.py:147
-#: bluebottle/funding/models.py:351 bluebottle/news/models.py:22
+#: bluebottle/funding/models.py:349 bluebottle/news/models.py:22
 #: bluebottle/pages/models.py:234 bluebottle/pages/models.py:328
 #: bluebottle/slides/models.py:46 bluebottle/statistics/models.py:237
 msgid "Title"
@@ -702,7 +702,7 @@ msgstr ""
 #: bluebottle/activities/models.py:121 bluebottle/activity_links/models.py:57
 #: bluebottle/activity_pub/admin.py:833 bluebottle/cms/models.py:52
 #: bluebottle/cms/templates/admin/cms/color_contrast_panel.html:26
-#: bluebottle/cms/utils/color_contrast.py:291 bluebottle/funding/models.py:352
+#: bluebottle/cms/utils/color_contrast.py:291 bluebottle/funding/models.py:350
 #: bluebottle/funding_stripe/templates/admin/funding_stripe/stripepayoutaccount/business_fields.html:7
 #: bluebottle/grant_management/models.py:498
 msgid "Description"
@@ -771,133 +771,133 @@ msgstr ""
 msgid "Segment"
 msgstr ""
 
-#: bluebottle/activities/models.py:208
+#: bluebottle/activities/models.py:206
 msgid "Terms of Service accepted"
 msgstr ""
 
-#: bluebottle/activities/models.py:210
+#: bluebottle/activities/models.py:208
 msgid "Has the user accepted the terms of service for this activity?"
 msgstr ""
 
-#: bluebottle/activities/models.py:290
+#: bluebottle/activities/models.py:288
 #: bluebottle/bluebottle_dashboard/templates/admin/base.html:96
 #: bluebottle/cms/models.py:379 bluebottle/segments/admin.py:198
 msgid "Activities"
 msgstr ""
 
-#: bluebottle/activities/models.py:298 bluebottle/initiatives/models.py:200
+#: bluebottle/activities/models.py:296 bluebottle/initiatives/models.py:200
 #: bluebottle/slides/models.py:107
 msgid "-empty-"
 msgstr ""
 
-#: bluebottle/activities/models.py:363
+#: bluebottle/activities/models.py:361
 msgid "Old team"
 msgstr ""
 
-#: bluebottle/activities/models.py:371 bluebottle/voting/models.py:162
+#: bluebottle/activities/models.py:369 bluebottle/voting/models.py:162
 msgid "user"
 msgstr ""
 
-#: bluebottle/activities/models.py:400
+#: bluebottle/activities/models.py:398
 msgid "Contribution"
 msgstr ""
 
-#: bluebottle/activities/models.py:401 bluebottle/activities/models.py:464
-#: bluebottle/funding/models.py:602 bluebottle/time_based/models.py:1154
+#: bluebottle/activities/models.py:399 bluebottle/activities/models.py:462
+#: bluebottle/funding/models.py:600 bluebottle/time_based/models.py:1146
 msgid "Contributions"
 msgstr ""
 
-#: bluebottle/activities/models.py:416
+#: bluebottle/activities/models.py:414
 msgid "Activity owner"
 msgstr ""
 
-#: bluebottle/activities/models.py:417
+#: bluebottle/activities/models.py:415
 msgid "Activity owners"
 msgstr ""
 
-#: bluebottle/activities/models.py:427
+#: bluebottle/activities/models.py:425
 msgid "start"
 msgstr ""
 
-#: bluebottle/activities/models.py:428
+#: bluebottle/activities/models.py:426
 msgid "end"
 msgstr ""
 
-#: bluebottle/activities/models.py:444 bluebottle/activities/models.py:448
+#: bluebottle/activities/models.py:442 bluebottle/activities/models.py:446
 msgid "Contribution amount"
 msgstr ""
 
-#: bluebottle/activities/models.py:445
+#: bluebottle/activities/models.py:443
 msgid "Contribution amounts"
 msgstr ""
 
-#: bluebottle/activities/models.py:453
+#: bluebottle/activities/models.py:451
 msgid "Activity Organizer"
 msgstr ""
 
-#: bluebottle/activities/models.py:454 bluebottle/deeds/models.py:137
+#: bluebottle/activities/models.py:452 bluebottle/deeds/models.py:137
 msgid "Deed participant"
 msgstr ""
 
-#: bluebottle/activities/models.py:457 bluebottle/time_based/models.py:1135
+#: bluebottle/activities/models.py:455 bluebottle/time_based/models.py:1127
 msgid "Contribution type"
 msgstr ""
 
-#: bluebottle/activities/models.py:463
+#: bluebottle/activities/models.py:461
 msgid "Effort"
 msgstr ""
 
-#: bluebottle/activities/models.py:497 bluebottle/time_based/models.py:1679
+#: bluebottle/activities/models.py:495 bluebottle/time_based/models.py:1655
 msgid "Team"
 msgstr ""
 
-#: bluebottle/activities/models.py:507 bluebottle/time_based/models.py:1707
+#: bluebottle/activities/models.py:505 bluebottle/time_based/models.py:1683
 #, python-brace-format
 msgid "Team {name}"
 msgstr ""
 
-#: bluebottle/activities/models.py:527 bluebottle/activities/models.py:533
+#: bluebottle/activities/models.py:525 bluebottle/activities/models.py:531
 #: bluebottle/updates/models.py:14
 msgid "Everyone"
 msgstr ""
 
-#: bluebottle/activities/models.py:528 bluebottle/activities/models.py:534
+#: bluebottle/activities/models.py:526 bluebottle/activities/models.py:532
 msgid "Managers"
 msgstr ""
 
-#: bluebottle/activities/models.py:538
+#: bluebottle/activities/models.py:536
 msgid "Label"
 msgstr ""
 
-#: bluebottle/activities/models.py:540
+#: bluebottle/activities/models.py:538
 msgid ""
 "The label for this question. This is used for validation messages e.g. "
 "\"[label] is required\"."
 msgstr ""
 
-#: bluebottle/activities/models.py:556
+#: bluebottle/activities/models.py:554
 msgid "Who can see the answers?"
 msgstr ""
 
-#: bluebottle/activities/models.py:566
+#: bluebottle/activities/models.py:564
 msgid "Form question"
 msgstr ""
 
-#: bluebottle/activities/models.py:567
+#: bluebottle/activities/models.py:565
 msgid "Form questions"
 msgstr ""
 
-#: bluebottle/activities/models.py:585 bluebottle/contact/models.py:33
+#: bluebottle/activities/models.py:583 bluebottle/contact/models.py:33
 #: bluebottle/notifications/models.py:111
 #: bluebottle/notifications/models.py:138 bluebottle/updates/models.py:53
 msgid "Message"
 msgstr ""
 
-#: bluebottle/activities/models.py:590
+#: bluebottle/activities/models.py:588
 msgid "Activity message"
 msgstr ""
 
-#: bluebottle/activities/models.py:591
+#: bluebottle/activities/models.py:589
 msgid "Activity messages"
 msgstr ""
 
@@ -941,7 +941,7 @@ msgstr ""
 #: bluebottle/grant_management/states.py:341
 #: bluebottle/time_based/states/registrations.py:88
 #: bluebottle/time_based/states/teams.py:54
-#: bluebottle/time_based/states/teams.py:264
+#: bluebottle/time_based/states/teams.py:241
 msgid "rejected"
 msgstr ""
 
@@ -952,7 +952,7 @@ msgid ""
 "activity cannot be edited by an activity manager."
 msgstr ""
 
-#: bluebottle/activities/states.py:46 bluebottle/bb_accounts/models.py:171
+#: bluebottle/activities/states.py:46 bluebottle/bb_accounts/models.py:166
 msgid "deleted"
 msgstr ""
 
@@ -970,7 +970,7 @@ msgstr ""
 #: bluebottle/time_based/states/slots.py:172
 #: bluebottle/time_based/states/states.py:138
 #: bluebottle/time_based/states/teams.py:129
-#: bluebottle/time_based/states/teams.py:281
+#: bluebottle/time_based/states/teams.py:258
 msgid "cancelled"
 msgstr ""
 
@@ -1012,27 +1012,26 @@ msgstr ""
 msgid "The activity has ended successfully."
 msgstr ""
 
-#: bluebottle/activities/states.py:177
+#: bluebottle/activities/states.py:173
 msgid "Create"
 msgstr ""
 
-#: bluebottle/activities/states.py:178
+#: bluebottle/activities/states.py:174
 msgid "The activity will be created."
 msgstr ""
 
-#: bluebottle/activities/states.py:187 bluebottle/activities/states.py:200
+#: bluebottle/activities/states.py:183
 msgid "The activity will be submitted for review."
 msgstr ""
 
-#: bluebottle/activities/states.py:189 bluebottle/activities/states.py:202
-#: bluebottle/funding/states.py:88 bluebottle/funding/states.py:672
-#: bluebottle/grant_management/states.py:64
+#: bluebottle/activities/states.py:185 bluebottle/funding/states.py:88
+#: bluebottle/funding/states.py:672 bluebottle/grant_management/states.py:64
 #: bluebottle/grant_management/states.py:373
 #: bluebottle/initiatives/states.py:123
 msgid "Submit"
 msgstr ""
 
-#: bluebottle/activities/states.py:209 bluebottle/funding/states.py:170
+#: bluebottle/activities/states.py:193 bluebottle/funding/states.py:170
 #: bluebottle/funding/states.py:609 bluebottle/funding/states.py:689
 #: bluebottle/funding/states.py:727 bluebottle/funding_stripe/states.py:218
 #: bluebottle/grant_management/states.py:117
@@ -1047,7 +1046,7 @@ msgstr ""
 msgid "Reject"
 msgstr ""
 
-#: bluebottle/activities/states.py:211
+#: bluebottle/activities/states.py:195
 msgid ""
 "Reject if the activity does not align with your program or guidelines The "
 "activity manager will not be able to edit or resubmit it, and it will not "
@@ -1055,61 +1054,46 @@ msgid ""
 "available in the back office and appear in your reporting."
 msgstr ""
 
-#: bluebottle/activities/states.py:228 bluebottle/initiatives/states.py:132
+#: bluebottle/activities/states.py:212 bluebottle/initiatives/states.py:132
 #: bluebottle/news/templates/admin/blogs/change_form.html:119
 #: bluebottle/slides/templates/admin/banners/change_form.html:130
 #: bluebottle/voting/states.py:46
 msgid "Publish"
 msgstr ""
 
-#: bluebottle/activities/states.py:229
+#: bluebottle/activities/states.py:213
 msgid "Your activity will be open to contributions."
 msgstr ""
 
-#: bluebottle/activities/states.py:231
+#: bluebottle/activities/states.py:215
 msgid "published"
 msgstr ""
 
-#: bluebottle/activities/states.py:243
-msgid "Automatically publish activity when initiative is approved"
-msgstr ""
-
-#: bluebottle/activities/states.py:245
-msgid "Auto-publish"
-msgstr ""
-
-#: bluebottle/activities/states.py:252 bluebottle/activities/states.py:268
-#: bluebottle/funding/states.py:105 bluebottle/funding/states.py:520
-#: bluebottle/grant_management/states.py:78
+#: bluebottle/activities/states.py:227 bluebottle/funding/states.py:105
+#: bluebottle/funding/states.py:520 bluebottle/grant_management/states.py:78
 #: bluebottle/initiatives/states.py:141
 msgid "Approve"
 msgstr ""
 
-#: bluebottle/activities/states.py:256
-msgid ""
-"The activity will be visible in the frontend and people can apply to the "
-"activity."
-msgstr ""
-
-#: bluebottle/activities/states.py:273
+#: bluebottle/activities/states.py:232
 msgid ""
 "The activity will be published and visible in the frontend for people to "
 "contribute to,"
 msgstr ""
 
-#: bluebottle/activities/states.py:281 bluebottle/funding/states.py:601
+#: bluebottle/activities/states.py:240 bluebottle/funding/states.py:601
 #: bluebottle/grant_management/states.py:302
 msgid "Request changes"
 msgstr ""
 
-#: bluebottle/activities/states.py:283
+#: bluebottle/activities/states.py:242
 msgid ""
 "The activity needs changes before it can be approved. Inform the activity "
 "manager of the changes required. The activity manager will then be able to "
 "edit and resubmit the activity."
 msgstr ""
 
-#: bluebottle/activities/states.py:301
+#: bluebottle/activities/states.py:260
 #: bluebottle/activities/templates/admin/activities/bulk_add.html:49
 #: bluebottle/activities/templates/admin/activities/share_publish.html:53
 #: bluebottle/activity_links/states.py:67
@@ -1127,14 +1111,14 @@ msgstr ""
 #: bluebottle/time_based/states/slots.py:215
 #: bluebottle/time_based/states/states.py:129
 #: bluebottle/time_based/states/teams.py:128
-#: bluebottle/time_based/states/teams.py:280
+#: bluebottle/time_based/states/teams.py:257
 #: bluebottle/time_based/templates/admin/time_based/bulk_add.html:49
 #: bluebottle/time_based/templates/admin/time_based/duplicate_slot.html:48
 #: bluebottle/voting/states.py:62
 msgid "Cancel"
 msgstr ""
 
-#: bluebottle/activities/states.py:303
+#: bluebottle/activities/states.py:262
 msgid ""
 "Cancel if the activity will not be executed. An activity manager will no "
 "longer be able edit the activity and it won't show up on the search page in "
@@ -1142,46 +1126,46 @@ msgid ""
 "appear in your reporting."
 msgstr ""
 
-#: bluebottle/activities/states.py:311
+#: bluebottle/activities/states.py:270
 msgid ""
 "The activity ends and people no longer register. All current participants "
 "will fail too."
 msgstr ""
 
-#: bluebottle/activities/states.py:320
+#: bluebottle/activities/states.py:279
 #: bluebottle/time_based/states/slots.py:103
 #: bluebottle/time_based/states/slots.py:227
 msgid "Auto cancel"
 msgstr ""
 
-#: bluebottle/activities/states.py:322
+#: bluebottle/activities/states.py:281
 msgid "Cancel the activity automatically, because the initiative is cancelled."
 msgstr ""
 
-#: bluebottle/activities/states.py:337 bluebottle/initiatives/states.py:217
+#: bluebottle/activities/states.py:296 bluebottle/initiatives/states.py:217
 #: bluebottle/time_based/states/participants.py:198
 #: bluebottle/time_based/states/participants.py:236
 #: bluebottle/time_based/states/participants.py:318
 #: bluebottle/time_based/states/registrations.py:112
 #: bluebottle/time_based/states/slots.py:112
 #: bluebottle/time_based/states/teams.py:139
-#: bluebottle/time_based/states/teams.py:289
+#: bluebottle/time_based/states/teams.py:266
 msgid "Restore"
 msgstr ""
 
-#: bluebottle/activities/states.py:339
+#: bluebottle/activities/states.py:298
 msgid ""
 "The activity status is changed to 'Needs work'. Then you can make changes to "
 "the activity and submit it again."
 msgstr ""
 
-#: bluebottle/activities/states.py:343 bluebottle/deeds/states.py:76
+#: bluebottle/activities/states.py:302 bluebottle/deeds/states.py:76
 msgid ""
 "The activity will be set to the status ‘Needs work’. Then you can make "
 "changes to the activity and submit it again."
 msgstr ""
 
-#: bluebottle/activities/states.py:359 bluebottle/collect/states.py:58
+#: bluebottle/activities/states.py:318 bluebottle/collect/states.py:58
 #: bluebottle/collect/states.py:65 bluebottle/deeds/states.py:61
 #: bluebottle/deeds/states.py:71 bluebottle/time_based/states/slots.py:234
 #: bluebottle/time_based/states/slots.py:278
@@ -1191,42 +1175,42 @@ msgstr ""
 msgid "Reopen"
 msgstr ""
 
-#: bluebottle/activities/states.py:361
+#: bluebottle/activities/states.py:320
 msgid "Open the activity again, e.g. when a slot reopens."
 msgstr ""
 
-#: bluebottle/activities/states.py:369 bluebottle/collect/states.py:35
+#: bluebottle/activities/states.py:328 bluebottle/collect/states.py:35
 #: bluebottle/deeds/states.py:37 bluebottle/funding/states.py:190
 #: bluebottle/funding/states.py:365 bluebottle/time_based/states/states.py:153
 msgid "Expire"
 msgstr ""
 
-#: bluebottle/activities/states.py:371 bluebottle/deeds/states.py:39
+#: bluebottle/activities/states.py:330 bluebottle/deeds/states.py:39
 #: bluebottle/time_based/states/states.py:155
 msgid ""
 "The activity will be cancelled because no one has signed up for the "
 "registration deadline."
 msgstr ""
 
-#: bluebottle/activities/states.py:379
+#: bluebottle/activities/states.py:338
 #: bluebottle/bluebottle_dashboard/templates/admin/submit_line.html:7
 #: bluebottle/initiatives/states.py:205 bluebottle/members/models.py:352
 msgid "Delete"
 msgstr ""
 
-#: bluebottle/activities/states.py:384
+#: bluebottle/activities/states.py:343
 msgid ""
 "Delete the activity if you do not want it to be included in the report. The "
 "activity will no longer be visible on the platform, but will still be "
 "available in the back office."
 msgstr ""
 
-#: bluebottle/activities/states.py:389
+#: bluebottle/activities/states.py:348
 msgid "Delete the activity. You will not be able to retrieve it afterwards."
 msgstr ""
 
-#: bluebottle/activities/states.py:399 bluebottle/activities/states.py:417
-#: bluebottle/activities/states.py:470 bluebottle/activities/states.py:491
+#: bluebottle/activities/states.py:358 bluebottle/activities/states.py:376
+#: bluebottle/activities/states.py:429 bluebottle/activities/states.py:450
 #: bluebottle/collect/states.py:25 bluebottle/collect/states.py:144
 #: bluebottle/deeds/states.py:26 bluebottle/deeds/states.py:48
 #: bluebottle/deeds/states.py:149 bluebottle/funding/states.py:222
@@ -1244,17 +1228,17 @@ msgstr ""
 msgid "Succeed"
 msgstr ""
 
-#: bluebottle/activities/states.py:405 bluebottle/activities/states.py:444
+#: bluebottle/activities/states.py:364 bluebottle/activities/states.py:403
 #: bluebottle/activity_links/states.py:19 bluebottle/contact/models.py:20
 #: bluebottle/funding/states.py:374 bluebottle/grant_management/states.py:197
 msgid "New"
 msgstr ""
 
-#: bluebottle/activities/states.py:405 bluebottle/activities/states.py:444
+#: bluebottle/activities/states.py:364 bluebottle/activities/states.py:403
 msgid "The user started a contribution"
 msgstr ""
 
-#: bluebottle/activities/states.py:407 bluebottle/activities/states.py:446
+#: bluebottle/activities/states.py:366 bluebottle/activities/states.py:405
 #: bluebottle/activity_links/states.py:31
 #: bluebottle/activity_links/states.py:59 bluebottle/funding/states.py:390
 #: bluebottle/grant_management/states.py:34
@@ -1264,21 +1248,21 @@ msgstr ""
 msgid "Succeeded"
 msgstr ""
 
-#: bluebottle/activities/states.py:407 bluebottle/activities/states.py:418
-#: bluebottle/activities/states.py:446
+#: bluebottle/activities/states.py:366 bluebottle/activities/states.py:377
+#: bluebottle/activities/states.py:405
 msgid "The contribution was successful."
 msgstr ""
 
-#: bluebottle/activities/states.py:409 bluebottle/activities/states.py:448
+#: bluebottle/activities/states.py:368 bluebottle/activities/states.py:407
 #: bluebottle/funding/states.py:395 bluebottle/grant_management/states.py:202
 msgid "Failed"
 msgstr ""
 
-#: bluebottle/activities/states.py:409 bluebottle/activities/states.py:448
+#: bluebottle/activities/states.py:368 bluebottle/activities/states.py:407
 msgid "The contribution failed."
 msgstr ""
 
-#: bluebottle/activities/states.py:424 bluebottle/activities/states.py:456
+#: bluebottle/activities/states.py:383 bluebottle/activities/states.py:415
 #: bluebottle/funding/states.py:420 bluebottle/funding/states.py:513
 #: bluebottle/funding/states.py:594 bluebottle/funding/states.py:665
 #: bluebottle/funding_stripe/states.py:208
@@ -1291,63 +1275,63 @@ msgstr ""
 #: bluebottle/time_based/states/slots.py:49
 #: bluebottle/time_based/states/slots.py:188
 #: bluebottle/time_based/states/teams.py:35
-#: bluebottle/time_based/states/teams.py:183 bluebottle/voting/states.py:39
+#: bluebottle/time_based/states/teams.py:178 bluebottle/voting/states.py:39
 msgid "Initiate"
 msgstr ""
 
-#: bluebottle/activities/states.py:425 bluebottle/activities/states.py:457
+#: bluebottle/activities/states.py:384 bluebottle/activities/states.py:416
 #: bluebottle/collect/states.py:138 bluebottle/deeds/states.py:143
 msgid "The contribution was created."
 msgstr ""
 
-#: bluebottle/activities/states.py:431 bluebottle/activities/states.py:463
+#: bluebottle/activities/states.py:390 bluebottle/activities/states.py:422
 #: bluebottle/funding/states.py:331 bluebottle/funding/states.py:451
 #: bluebottle/funding/states.py:562 bluebottle/grant_management/states.py:189
 #: bluebottle/grant_management/states.py:235
 msgid "Fail"
 msgstr ""
 
-#: bluebottle/activities/states.py:432 bluebottle/activities/states.py:464
+#: bluebottle/activities/states.py:391 bluebottle/activities/states.py:423
 msgid "The contribution failed. It will not be visible in reports."
 msgstr ""
 
-#: bluebottle/activities/states.py:438 bluebottle/activities/states.py:477
+#: bluebottle/activities/states.py:397 bluebottle/activities/states.py:436
 #: bluebottle/funding/states.py:545 bluebottle/grant_management/states.py:242
 #: bluebottle/time_based/states/participants.py:460
 #: bluebottle/time_based/states/slots.py:67
 msgid "Reset"
 msgstr ""
 
-#: bluebottle/activities/states.py:439
+#: bluebottle/activities/states.py:398
 msgid "Reset the contribution to new."
 msgstr ""
 
-#: bluebottle/activities/states.py:471
+#: bluebottle/activities/states.py:430
 msgid "The contribution succeeded. It will be visible in reports."
 msgstr ""
 
-#: bluebottle/activities/states.py:478
+#: bluebottle/activities/states.py:437
 msgid "The contribution is reset."
 msgstr ""
 
-#: bluebottle/activities/states.py:492
+#: bluebottle/activities/states.py:451
 msgid "The organizer was successful in setting up the activity."
 msgstr ""
 
-#: bluebottle/activities/states.py:501
+#: bluebottle/activities/states.py:460
 msgid "fail"
 msgstr ""
 
-#: bluebottle/activities/states.py:502
+#: bluebottle/activities/states.py:461
 msgid "The organizer failed to set up the activity."
 msgstr ""
 
-#: bluebottle/activities/states.py:511
+#: bluebottle/activities/states.py:470
 #: bluebottle/time_based/states/participants.py:462
 msgid "reset"
 msgstr ""
 
-#: bluebottle/activities/states.py:512
+#: bluebottle/activities/states.py:471
 msgid "The organizer is still busy setting up the activity."
 msgstr ""
 
@@ -1472,7 +1456,7 @@ msgid "committed hours"
 msgstr ""
 
 #: bluebottle/activities/templates/admin/activity-stats.html:29
-#: bluebottle/funding/models.py:434
+#: bluebottle/funding/models.py:432
 msgid "amount"
 msgstr ""
 
@@ -1892,13 +1876,13 @@ msgid "Description is required"
 msgstr ""
 
 #: bluebottle/activities/utils.py:672 bluebottle/activities/utils.py:683
-#: bluebottle/time_based/serializers/teams.py:214
-#: bluebottle/time_based/serializers/teams.py:226
+#: bluebottle/time_based/serializers/teams.py:196
+#: bluebottle/time_based/serializers/teams.py:208
 msgid "Not a valid email address"
 msgstr ""
 
 #: bluebottle/activities/utils.py:685
-#: bluebottle/time_based/serializers/teams.py:228
+#: bluebottle/time_based/serializers/teams.py:210
 msgid "User with email address not found"
 msgstr ""
 
@@ -1915,7 +1899,7 @@ msgid "Archive this link. It will no longer appear in search results."
 msgstr ""
 
 #: bluebottle/activity_links/models.py:100
-#: bluebottle/settings/admin_dashboard.py:208
+#: bluebottle/settings/admin_dashboard.py:212
 msgid "Linked activities"
 msgstr ""
 
@@ -1948,7 +1932,7 @@ msgid "Grant application"
 msgstr ""
 
 #: bluebottle/activity_links/models.py:164 bluebottle/members/admin.py:888
-#: bluebottle/time_based/models.py:656
+#: bluebottle/time_based/models.py:655
 msgid "Flexible activity"
 msgstr ""
 
@@ -1958,12 +1942,12 @@ msgid "Date activity"
 msgstr ""
 
 #: bluebottle/activity_links/models.py:205 bluebottle/members/admin.py:883
-#: bluebottle/time_based/models.py:820
+#: bluebottle/time_based/models.py:812
 msgid "Recurring activity"
 msgstr ""
 
 #: bluebottle/activity_links/models.py:216 bluebottle/initiatives/models.py:345
-#: bluebottle/members/admin.py:903 bluebottle/time_based/models.py:927
+#: bluebottle/members/admin.py:903 bluebottle/time_based/models.py:919
 msgid "Past date activity"
 msgstr ""
 
@@ -1988,7 +1972,7 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:42
 #: bluebottle/time_based/states/slots.py:33
 #: bluebottle/time_based/states/teams.py:17
-#: bluebottle/time_based/states/teams.py:166 bluebottle/voting/states.py:31
+#: bluebottle/time_based/states/teams.py:161 bluebottle/voting/states.py:31
 msgid "Cancelled"
 msgstr ""
 
@@ -2001,7 +1985,7 @@ msgid "The link will be created."
 msgstr ""
 
 #: bluebottle/activity_links/states.py:52 bluebottle/funding/states.py:537
-#: bluebottle/initiatives/states.py:116 bluebottle/time_based/admin.py:1014
+#: bluebottle/initiatives/states.py:116 bluebottle/time_based/admin.py:1052
 #: bluebottle/time_based/states/slots.py:75
 #: bluebottle/time_based/states/slots.py:289
 msgid "Start"
@@ -2180,8 +2164,8 @@ msgid ""
 "draft version of this activity."
 msgstr ""
 
-#: bluebottle/activity_pub/admin.py:1082 bluebottle/time_based/admin.py:714
-#: bluebottle/time_based/admin.py:1002
+#: bluebottle/activity_pub/admin.py:1082 bluebottle/time_based/admin.py:755
+#: bluebottle/time_based/admin.py:1040
 msgid "Slots"
 msgstr ""
 
@@ -2274,7 +2258,7 @@ msgid "Shared activity"
 msgstr ""
 
 #: bluebottle/activity_pub/models.py:311
-#: bluebottle/settings/admin_dashboard.py:194
+#: bluebottle/settings/admin_dashboard.py:198
 msgid "Shared activities"
 msgstr ""
 
@@ -2283,12 +2267,12 @@ msgid "Received activity"
 msgstr ""
 
 #: bluebottle/activity_pub/models.py:319
-#: bluebottle/settings/admin_dashboard.py:201
+#: bluebottle/settings/admin_dashboard.py:205
 msgid "Received activities"
 msgstr ""
 
 #: bluebottle/activity_pub/models.py:328 bluebottle/cms/models.py:358
-#: bluebottle/deeds/models.py:38 bluebottle/settings/admin_dashboard.py:108
+#: bluebottle/deeds/models.py:38 bluebottle/settings/admin_dashboard.py:112
 msgid "Deeds"
 msgstr ""
 
@@ -2302,9 +2286,9 @@ msgid "Collect campaigns"
 msgstr ""
 
 #: bluebottle/activity_pub/models.py:360 bluebottle/activity_pub/models.py:361
-#: bluebottle/funding/models.py:230 bluebottle/impact/models.py:28
+#: bluebottle/funding/models.py:228 bluebottle/impact/models.py:28
 #: bluebottle/initiatives/models.py:338
-#: bluebottle/settings/admin_dashboard.py:121
+#: bluebottle/settings/admin_dashboard.py:125
 msgid "Funding"
 msgstr ""
 
@@ -2683,6 +2667,12 @@ msgstr ""
 msgid "reporting settings"
 msgstr ""
 
+#: bluebottle/auth/apps.py:12
+msgid ""
+"Please enter a valid phone number, including your country code starting with "
+"+."
+msgstr ""
+
 #: bluebottle/auth/password_validation.py:24
 #, python-format
 msgid "Password should at least be %(min_length)d character."
@@ -2805,247 +2795,234 @@ msgstr ""
 msgid "I would rather not say"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:142 bluebottle/news/admin.py:82
-#: bluebottle/pages/admin.py:106
-msgid "Online"
-msgstr ""
-
-#: bluebottle/bb_accounts/models.py:143
-msgid "In person"
-msgstr ""
-
-#: bluebottle/bb_accounts/models.py:144
-msgid "Both"
-msgstr ""
-
-#: bluebottle/bb_accounts/models.py:147
+#: bluebottle/bb_accounts/models.py:142
 msgid "Person"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:148
+#: bluebottle/bb_accounts/models.py:143
 msgid "Company"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:149
+#: bluebottle/bb_accounts/models.py:144
 msgid "Foundation"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:150
+#: bluebottle/bb_accounts/models.py:145
 msgid "School"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:151
+#: bluebottle/bb_accounts/models.py:146
 msgid "Club / association"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:153 bluebottle/members/admin.py:412
+#: bluebottle/bb_accounts/models.py:148 bluebottle/members/admin.py:412
 #: bluebottle/members/models.py:271
 msgid "email address"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:154
+#: bluebottle/bb_accounts/models.py:149
 msgid "username"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:156
+#: bluebottle/bb_accounts/models.py:151
 msgid "Back office access"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:158
+#: bluebottle/bb_accounts/models.py:153
 msgid "Allow this user to access the back office."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:159 bluebottle/impact/models.py:42
+#: bluebottle/bb_accounts/models.py:154 bluebottle/impact/models.py:42
 msgid "active"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:161
+#: bluebottle/bb_accounts/models.py:156
 msgid ""
 "Designates whether this user should be treated as active. Unselect this "
 "instead of deleting accounts."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:166
+#: bluebottle/bb_accounts/models.py:161
 msgid "date joined"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:168 bluebottle/clients/models.py:15
-#: bluebottle/funding/models.py:690 bluebottle/organizations/models.py:162
+#: bluebottle/bb_accounts/models.py:163 bluebottle/clients/models.py:15
+#: bluebottle/funding/models.py:688 bluebottle/organizations/models.py:162
 #: bluebottle/terms/models.py:14 bluebottle/voting/models.py:165
 msgid "updated"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:170
+#: bluebottle/bb_accounts/models.py:165
 msgid "Last Seen"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:173
+#: bluebottle/bb_accounts/models.py:168
 msgid "Member Type"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:175
+#: bluebottle/bb_accounts/models.py:170
 msgid "first name"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:176
+#: bluebottle/bb_accounts/models.py:171
 msgid "last name"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:184
+#: bluebottle/bb_accounts/models.py:179
 msgid "Work location is verified by the user"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:190 bluebottle/initiatives/models.py:282
+#: bluebottle/bb_accounts/models.py:185 bluebottle/initiatives/models.py:282
 msgid "Distance"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:191
+#: bluebottle/bb_accounts/models.py:186
 msgid "Any distance"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:193
-msgid "Show online activities"
+#: bluebottle/bb_accounts/models.py:187
+msgid "Don’t show online/remote activities"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:198
+#: bluebottle/bb_accounts/models.py:189
 msgid "phone number"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:199
+#: bluebottle/bb_accounts/models.py:190
 msgid "gender"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:200
+#: bluebottle/bb_accounts/models.py:191
 msgid "birthdate"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:201
+#: bluebottle/bb_accounts/models.py:192
 msgid "about me"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:204
+#: bluebottle/bb_accounts/models.py:195
 msgid "picture"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:215
+#: bluebottle/bb_accounts/models.py:206
 msgid "Co-financer"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:217
+#: bluebottle/bb_accounts/models.py:208
 msgid ""
 "Donations by co-financers are shown in a separate list on the project page. "
 "These donation will always be visible."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:220
+#: bluebottle/bb_accounts/models.py:211
 msgid "Can pledge"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:222
+#: bluebottle/bb_accounts/models.py:213
 msgid "User can create a pledge donation."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:224
+#: bluebottle/bb_accounts/models.py:215
 msgid "Can do bank transfer"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:226
+#: bluebottle/bb_accounts/models.py:217
 msgid "Bank transfers are only available to selected regions."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:231
+#: bluebottle/bb_accounts/models.py:222
 msgid "primary language"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:234
+#: bluebottle/bb_accounts/models.py:225
 msgid "Language used for website and emails."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:238
+#: bluebottle/bb_accounts/models.py:229
 msgid "Translate user content"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:242
+#: bluebottle/bb_accounts/models.py:233
 msgid "share time and knowledge"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:243
+#: bluebottle/bb_accounts/models.py:234
 msgid "share money"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:244
+#: bluebottle/bb_accounts/models.py:235
 msgid "newsletter"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:244
+#: bluebottle/bb_accounts/models.py:235
 msgid "Subscribe to newsletter."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:246
+#: bluebottle/bb_accounts/models.py:237
 msgid "Updates"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:247
+#: bluebottle/bb_accounts/models.py:238
 msgid "Updates from initiatives and activities that this person follows"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:251
+#: bluebottle/bb_accounts/models.py:242
 msgid "New activities/initiatives notification"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:253
+#: bluebottle/bb_accounts/models.py:244
 msgid ""
 "Receive a notification via email when new activities and initiatives get "
 "submitted or published. This depends on the review setting of the platform."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:259 bluebottle/organizations/models.py:57
+#: bluebottle/bb_accounts/models.py:250 bluebottle/organizations/models.py:57
 msgid "website"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:260
+#: bluebottle/bb_accounts/models.py:251
 msgid "facebook profile"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:261
+#: bluebottle/bb_accounts/models.py:252
 msgid "twitter profile"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:262
+#: bluebottle/bb_accounts/models.py:253
 msgid "skype profile"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:267
+#: bluebottle/bb_accounts/models.py:258
 msgid ""
 "Users that are connected to a partner organisation will skip the "
 "organisation step in initiative create."
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:274
+#: bluebottle/bb_accounts/models.py:265
 msgid "Is anonymized"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:275
+#: bluebottle/bb_accounts/models.py:266
 msgid "Welcome email is sent"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:285
+#: bluebottle/bb_accounts/models.py:276
 msgid "member"
 msgstr ""
 
-#: bluebottle/bb_accounts/models.py:286
+#: bluebottle/bb_accounts/models.py:277
 msgid "members"
 msgstr ""
 
-#: bluebottle/bb_accounts/views.py:271
+#: bluebottle/bb_accounts/views.py:283
 msgid "The link to activate your account has already been used."
 msgstr ""
 
-#: bluebottle/bb_accounts/views.py:274
+#: bluebottle/bb_accounts/views.py:286
 msgid "The link to activate your account has expired. Please sign up again."
 msgstr ""
 
-#: bluebottle/bb_accounts/views.py:276
+#: bluebottle/bb_accounts/views.py:288
 msgid "Something went wrong on our side. Please sign up again."
 msgstr ""
 
@@ -3121,7 +3098,7 @@ msgid "Log out"
 msgstr ""
 
 #: bluebottle/bluebottle_dashboard/templates/admin/base.html:80
-#: bluebottle/settings/admin_dashboard.py:213
+#: bluebottle/settings/admin_dashboard.py:217
 msgid "Users"
 msgstr ""
 
@@ -3497,15 +3474,15 @@ msgstr ""
 #: bluebottle/looker/models.py:13 bluebottle/offices/models.py:9
 #: bluebottle/offices/models.py:25 bluebottle/organizations/models.py:28
 #: bluebottle/organizations/models.py:154 bluebottle/segments/models.py:23
-#: bluebottle/segments/models.py:111 bluebottle/time_based/models.py:1174
+#: bluebottle/segments/models.py:111 bluebottle/time_based/models.py:1166
 msgid "name"
 msgstr ""
 
 #: bluebottle/categories/models.py:48 bluebottle/categories/models.py:92
-#: bluebottle/funding/models.py:399 bluebottle/funding/models.py:430
+#: bluebottle/funding/models.py:397 bluebottle/funding/models.py:428
 #: bluebottle/geo/models.py:123 bluebottle/geo/models.py:161
 #: bluebottle/initiatives/models.py:648 bluebottle/offices/models.py:10
-#: bluebottle/offices/models.py:26 bluebottle/time_based/models.py:1175
+#: bluebottle/offices/models.py:26 bluebottle/time_based/models.py:1167
 #: bluebottle/voting/models.py:77
 msgid "description"
 msgstr ""
@@ -3518,9 +3495,9 @@ msgstr ""
 msgid "categories"
 msgstr ""
 
-#: bluebottle/categories/models.py:87 bluebottle/funding/models.py:429
+#: bluebottle/categories/models.py:87 bluebottle/funding/models.py:427
 #: bluebottle/initiatives/models.py:38 bluebottle/pages/models.py:58
-#: bluebottle/time_based/models.py:305 bluebottle/voting/models.py:16
+#: bluebottle/time_based/models.py:304 bluebottle/voting/models.py:16
 #: bluebottle/voting/models.py:76
 msgid "title"
 msgstr ""
@@ -3562,7 +3539,7 @@ msgid "content blocks"
 msgstr ""
 
 #: bluebottle/clients/models.py:14 bluebottle/files/models.py:26
-#: bluebottle/funding/models.py:689 bluebottle/organizations/models.py:161
+#: bluebottle/funding/models.py:687 bluebottle/organizations/models.py:161
 #: bluebottle/terms/models.py:13 bluebottle/updates/models.py:59
 #: bluebottle/voting/models.py:164
 msgid "created"
@@ -3609,7 +3586,7 @@ msgstr ""
 #: bluebottle/cms/content_plugins.py:133 bluebottle/cms/content_plugins.py:140
 #: bluebottle/cms/content_plugins.py:147 bluebottle/cms/content_plugins.py:154
 #: bluebottle/cms/content_plugins.py:161 bluebottle/cms/content_plugins.py:167
-#: bluebottle/cms/models.py:95 bluebottle/settings/admin_dashboard.py:262
+#: bluebottle/cms/models.py:95 bluebottle/settings/admin_dashboard.py:266
 msgid "Homepage"
 msgstr ""
 
@@ -3696,11 +3673,11 @@ msgstr ""
 #: bluebottle/cms/models.py:162 bluebottle/collect/admin.py:37
 #: bluebottle/collect/admin.py:61 bluebottle/deeds/admin.py:32
 #: bluebottle/deeds/admin.py:55 bluebottle/statistics/models.py:81
-#: bluebottle/statistics/models.py:231 bluebottle/time_based/admin.py:90
-#: bluebottle/time_based/admin.py:216 bluebottle/time_based/admin.py:264
-#: bluebottle/time_based/admin.py:270 bluebottle/time_based/admin.py:276
-#: bluebottle/time_based/admin.py:547 bluebottle/time_based/admin.py:1010
-#: bluebottle/time_based/admin.py:1122 bluebottle/updates/models.py:15
+#: bluebottle/statistics/models.py:231 bluebottle/time_based/admin.py:91
+#: bluebottle/time_based/admin.py:217 bluebottle/time_based/admin.py:265
+#: bluebottle/time_based/admin.py:271 bluebottle/time_based/admin.py:277
+#: bluebottle/time_based/admin.py:588 bluebottle/time_based/admin.py:1048
+#: bluebottle/time_based/admin.py:1160 bluebottle/updates/models.py:15
 msgid "Participants"
 msgstr ""
 
@@ -3741,7 +3718,7 @@ msgid "Funding activities online"
 msgstr ""
 
 #: bluebottle/cms/models.py:176 bluebottle/funding/admin.py:317
-#: bluebottle/funding/models.py:585 bluebottle/statistics/models.py:94
+#: bluebottle/funding/models.py:583 bluebottle/statistics/models.py:94
 msgid "Donations"
 msgstr ""
 
@@ -3819,8 +3796,8 @@ msgid "Platform Statistics"
 msgstr ""
 
 #: bluebottle/cms/models.py:327 bluebottle/funding/filters.py:17
-#: bluebottle/funding/filters.py:44 bluebottle/time_based/admin.py:1262
-#: bluebottle/time_based/models.py:203
+#: bluebottle/funding/filters.py:44 bluebottle/time_based/admin.py:1300
+#: bluebottle/time_based/models.py:202
 msgid "All"
 msgstr ""
 
@@ -4254,7 +4231,7 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:378
 #: bluebottle/time_based/states/registrations.py:184
 #: bluebottle/time_based/states/teams.py:80
-#: bluebottle/time_based/states/teams.py:193
+#: bluebottle/time_based/states/teams.py:188
 msgid "Remove"
 msgstr ""
 
@@ -4263,9 +4240,9 @@ msgid "Footer"
 msgstr ""
 
 #: bluebottle/collect/admin.py:36 bluebottle/deeds/admin.py:31
-#: bluebottle/time_based/admin.py:89 bluebottle/time_based/admin.py:263
-#: bluebottle/time_based/admin.py:269 bluebottle/time_based/admin.py:275
-#: bluebottle/time_based/admin.py:546 bluebottle/time_based/admin.py:1121
+#: bluebottle/time_based/admin.py:90 bluebottle/time_based/admin.py:264
+#: bluebottle/time_based/admin.py:270 bluebottle/time_based/admin.py:276
+#: bluebottle/time_based/admin.py:587 bluebottle/time_based/admin.py:1159
 msgid "Participant"
 msgstr ""
 
@@ -4301,11 +4278,11 @@ msgstr ""
 
 #: bluebottle/collect/messages.py:68 bluebottle/deeds/messages.py:69
 #: bluebottle/time_based/messages/messages.py:461
-#: bluebottle/time_based/messages/registrations.py:197
-#: bluebottle/time_based/messages/registrations.py:207
-#: bluebottle/time_based/messages/registrations.py:217
-#: bluebottle/time_based/messages/registrations.py:238
-#: bluebottle/time_based/messages/registrations.py:248
+#: bluebottle/time_based/messages/registrations.py:189
+#: bluebottle/time_based/messages/registrations.py:199
+#: bluebottle/time_based/messages/registrations.py:209
+#: bluebottle/time_based/messages/registrations.py:230
+#: bluebottle/time_based/messages/registrations.py:240
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have joined the activity \"{title}\""
@@ -4319,7 +4296,7 @@ msgid "Thank you for participating in the activity \"{title}\""
 msgstr ""
 
 #: bluebottle/collect/models.py:19 bluebottle/funding_stripe/states.py:157
-#: bluebottle/initiatives/models.py:644 bluebottle/time_based/models.py:1171
+#: bluebottle/initiatives/models.py:644 bluebottle/time_based/models.py:1163
 msgid "disabled"
 msgstr ""
 
@@ -4359,8 +4336,8 @@ msgstr ""
 msgid "item"
 msgstr ""
 
-#: bluebottle/collect/models.py:74 bluebottle/time_based/models.py:329
-#: bluebottle/time_based/models.py:568 bluebottle/time_based/models.py:2080
+#: bluebottle/collect/models.py:74 bluebottle/time_based/models.py:328
+#: bluebottle/time_based/models.py:567 bluebottle/time_based/models.py:2055
 msgid "location hint"
 msgstr ""
 
@@ -4474,7 +4451,7 @@ msgid "This person has been removed from the activity."
 msgstr ""
 
 #: bluebottle/collect/states.py:108 bluebottle/deeds/states.py:118
-#: bluebottle/time_based/admin.py:1481
+#: bluebottle/time_based/admin.py:1519
 #: bluebottle/time_based/states/participants.py:22
 msgid "Participating"
 msgstr ""
@@ -4507,7 +4484,7 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:496
 #: bluebottle/time_based/states/registrations.py:99
 #: bluebottle/time_based/states/teams.py:100
-#: bluebottle/time_based/states/teams.py:223
+#: bluebottle/time_based/states/teams.py:218
 msgid "Withdraw"
 msgstr ""
 
@@ -4715,8 +4692,7 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:501
 #: bluebottle/time_based/states/registrations.py:100
 #: bluebottle/time_based/states/teams.py:101
-#: bluebottle/time_based/states/teams.py:224
-#: bluebottle/time_based/states/teams.py:246
+#: bluebottle/time_based/states/teams.py:219
 msgid "withdrawn"
 msgstr ""
 
@@ -4824,11 +4800,11 @@ msgstr ""
 msgid "will start following the activity."
 msgstr ""
 
-#: bluebottle/fsm/admin.py:91
+#: bluebottle/fsm/admin.py:86
 msgid "perform changes"
 msgstr ""
 
-#: bluebottle/fsm/admin.py:95
+#: bluebottle/fsm/admin.py:90
 msgid "Are you sure"
 msgstr ""
 
@@ -5031,7 +5007,7 @@ msgstr ""
 msgid "donations"
 msgstr ""
 
-#: bluebottle/funding/admin.py:408 bluebottle/funding/models.py:350
+#: bluebottle/funding/admin.py:408 bluebottle/funding/models.py:348
 #: bluebottle/funding/templates/dashboard/grant_applications_ready_for_review.html:14
 #: bluebottle/funding/templates/dashboard/grantpayouts_ready_for_approval.html:14
 #: bluebottle/funding/templates/dashboard/payouts_ready_for_approval.html:14
@@ -5068,10 +5044,10 @@ msgid "Funding activities"
 msgstr ""
 
 #: bluebottle/funding/admin.py:658 bluebottle/funding/filters.py:11
-#: bluebottle/pages/admin.py:261 bluebottle/time_based/admin.py:258
-#: bluebottle/time_based/admin.py:347 bluebottle/time_based/admin.py:390
-#: bluebottle/time_based/admin.py:519 bluebottle/time_based/admin.py:577
-#: bluebottle/time_based/admin.py:1027 bluebottle/time_based/admin.py:1245
+#: bluebottle/pages/admin.py:261 bluebottle/time_based/admin.py:259
+#: bluebottle/time_based/admin.py:348 bluebottle/time_based/admin.py:391
+#: bluebottle/time_based/admin.py:560 bluebottle/time_based/admin.py:618
+#: bluebottle/time_based/admin.py:1065 bluebottle/time_based/admin.py:1283
 msgid "Status"
 msgstr ""
 
@@ -5385,7 +5361,7 @@ msgstr ""
 msgid "Payment currencies"
 msgstr ""
 
-#: bluebottle/funding/models.py:143 bluebottle/funding/models.py:435
+#: bluebottle/funding/models.py:143 bluebottle/funding/models.py:433
 msgid "deadline"
 msgstr ""
 
@@ -5395,8 +5371,8 @@ msgid ""
 "the duration."
 msgstr ""
 
-#: bluebottle/funding/models.py:150 bluebottle/time_based/models.py:462
-#: bluebottle/time_based/models.py:2038 bluebottle/time_based/models.py:2062
+#: bluebottle/funding/models.py:150 bluebottle/time_based/models.py:461
+#: bluebottle/time_based/models.py:2013 bluebottle/time_based/models.py:2037
 msgid "duration"
 msgstr ""
 
@@ -5406,218 +5382,218 @@ msgid ""
 "automatically calculated."
 msgstr ""
 
-#: bluebottle/funding/models.py:171 bluebottle/funding/models.py:481
+#: bluebottle/funding/models.py:171 bluebottle/funding/models.py:479
 #: bluebottle/funding/states.py:495 bluebottle/grant_management/models.py:313
 #: bluebottle/grant_management/models.py:407
 msgid "started"
 msgstr ""
 
-#: bluebottle/funding/models.py:189
+#: bluebottle/funding/models.py:187
 msgid "Crowdfunding campaign"
 msgstr ""
 
-#: bluebottle/funding/models.py:231
+#: bluebottle/funding/models.py:229
 msgid "Funding Activities"
 msgstr ""
 
-#: bluebottle/funding/models.py:357
+#: bluebottle/funding/models.py:355
 msgid "Limit"
 msgstr ""
 
-#: bluebottle/funding/models.py:360
+#: bluebottle/funding/models.py:358
 msgid "How many of this rewards are available"
 msgstr ""
 
-#: bluebottle/funding/models.py:378
+#: bluebottle/funding/models.py:376
 msgid "Gift"
 msgstr ""
 
-#: bluebottle/funding/models.py:379
+#: bluebottle/funding/models.py:377
 msgid "Gifts"
 msgstr ""
 
-#: bluebottle/funding/models.py:386
+#: bluebottle/funding/models.py:384
 msgid "Not allowed to delete a reward with successful donations."
 msgstr ""
 
-#: bluebottle/funding/models.py:410
+#: bluebottle/funding/models.py:408
 msgid "budget line"
 msgstr ""
 
-#: bluebottle/funding/models.py:411
+#: bluebottle/funding/models.py:409
 msgid "budget lines"
 msgstr ""
 
-#: bluebottle/funding/models.py:424 bluebottle/funding/models.py:471
+#: bluebottle/funding/models.py:422 bluebottle/funding/models.py:469
 #: bluebottle/impact/models.py:111
 msgid "activity"
 msgstr ""
 
-#: bluebottle/funding/models.py:463
+#: bluebottle/funding/models.py:461
 msgid "fundraiser"
 msgstr ""
 
-#: bluebottle/funding/models.py:464
+#: bluebottle/funding/models.py:462
 msgid "fundraisers"
 msgstr ""
 
-#: bluebottle/funding/models.py:480 bluebottle/funding/states.py:485
+#: bluebottle/funding/models.py:478 bluebottle/funding/states.py:485
 #: bluebottle/grant_management/models.py:312 bluebottle/utils/transitions.py:13
 msgid "approved"
 msgstr ""
 
-#: bluebottle/funding/models.py:482 bluebottle/grant_management/models.py:314
+#: bluebottle/funding/models.py:480 bluebottle/grant_management/models.py:314
 msgid "completed"
 msgstr ""
 
-#: bluebottle/funding/models.py:529
+#: bluebottle/funding/models.py:527
 msgid "Funding payout"
 msgstr ""
 
-#: bluebottle/funding/models.py:530
+#: bluebottle/funding/models.py:528
 msgid "Funding payouts"
 msgstr ""
 
-#: bluebottle/funding/models.py:533 bluebottle/grant_management/models.py:387
+#: bluebottle/funding/models.py:531 bluebottle/grant_management/models.py:387
 msgid "Payout"
 msgstr ""
 
-#: bluebottle/funding/models.py:552
+#: bluebottle/funding/models.py:550
 msgid "Fake name"
 msgstr ""
 
-#: bluebottle/funding/models.py:553
+#: bluebottle/funding/models.py:551
 msgid "Override donor name / Name for guest donation"
 msgstr ""
 
-#: bluebottle/funding/models.py:554
+#: bluebottle/funding/models.py:552
 msgid "anonymous"
 msgstr ""
 
-#: bluebottle/funding/models.py:584 bluebottle/funding/models.py:601
+#: bluebottle/funding/models.py:582 bluebottle/funding/models.py:599
 msgid "Donation"
 msgstr ""
 
-#: bluebottle/funding/models.py:691
+#: bluebottle/funding/models.py:689
 msgid "reviewed"
 msgstr ""
 
-#: bluebottle/funding/models.py:694
+#: bluebottle/funding/models.py:692
 msgid "Public payout account"
 msgstr ""
 
-#: bluebottle/funding/models.py:738
+#: bluebottle/funding/models.py:736
 msgid "IP address"
 msgstr ""
 
-#: bluebottle/funding/models.py:745
+#: bluebottle/funding/models.py:743
 msgid "Plain KYC account"
 msgstr ""
 
-#: bluebottle/funding/models.py:746
+#: bluebottle/funding/models.py:744
 msgid "Plain KYC accounts"
 msgstr ""
 
-#: bluebottle/funding/models.py:826
+#: bluebottle/funding/models.py:824
 msgid "Individual person"
 msgstr ""
 
-#: bluebottle/funding/models.py:830
+#: bluebottle/funding/models.py:828
 msgid "Non-profit organization"
 msgstr ""
 
-#: bluebottle/funding/models.py:835
+#: bluebottle/funding/models.py:833
 msgid "Commercial company"
 msgstr ""
 
-#: bluebottle/funding/models.py:842
+#: bluebottle/funding/models.py:840
 msgid "Hide names from all donations"
 msgstr ""
 
-#: bluebottle/funding/models.py:845
+#: bluebottle/funding/models.py:843
 msgid "Crowdfunding for verified organisations"
 msgstr ""
 
-#: bluebottle/funding/models.py:848
+#: bluebottle/funding/models.py:846
 msgid ""
 "When enabled, campaign initiators must select from a list of organisations "
 "with a public payout account that will receive the raised money, rather than "
 "providing the bank account details themselves."
 msgstr ""
 
-#: bluebottle/funding/models.py:855
+#: bluebottle/funding/models.py:853
 msgid "Do IBAN bank account number vs. name checks"
 msgstr ""
 
-#: bluebottle/funding/models.py:858
+#: bluebottle/funding/models.py:856
 msgid ""
 "In the KYC flow do a check to see if bank account number and name match. "
 "This will be done by the Surepay API, and only Dutch IBANs are supported. "
 msgstr ""
 
-#: bluebottle/funding/models.py:864
+#: bluebottle/funding/models.py:862
 msgid "Limit donations"
 msgstr ""
 
-#: bluebottle/funding/models.py:867
+#: bluebottle/funding/models.py:865
 msgid "Automatically stop accepting donations once the target is reached."
 msgstr ""
 
-#: bluebottle/funding/models.py:872
+#: bluebottle/funding/models.py:870
 msgid "Name to use for match funding"
 msgstr ""
 
-#: bluebottle/funding/models.py:876
+#: bluebottle/funding/models.py:874
 msgid ""
 "Change this if you want to use something else then the platform name for "
 "matching amounts."
 msgstr ""
 
-#: bluebottle/funding/models.py:880
+#: bluebottle/funding/models.py:878
 msgid "verification types"
 msgstr ""
 
-#: bluebottle/funding/models.py:895 bluebottle/funding/models.py:896
+#: bluebottle/funding/models.py:893 bluebottle/funding/models.py:894
 msgid "funding settings"
 msgstr ""
 
-#: bluebottle/funding/models.py:902
+#: bluebottle/funding/models.py:900
 msgid "Match"
 msgstr ""
 
-#: bluebottle/funding/models.py:903
+#: bluebottle/funding/models.py:901
 msgid "Mistype"
 msgstr ""
 
-#: bluebottle/funding/models.py:904
+#: bluebottle/funding/models.py:902
 msgid "Close match"
 msgstr ""
 
-#: bluebottle/funding/models.py:905
+#: bluebottle/funding/models.py:903
 msgid "No match"
 msgstr ""
 
-#: bluebottle/funding/models.py:906
+#: bluebottle/funding/models.py:904
 msgid "Could not match"
 msgstr ""
 
-#: bluebottle/funding/models.py:917
+#: bluebottle/funding/models.py:915
 msgid "Hashed IBAN to check against"
 msgstr ""
 
-#: bluebottle/funding/models.py:920
+#: bluebottle/funding/models.py:918
 msgid "Result of the IBAN check"
 msgstr ""
 
-#: bluebottle/funding/models.py:928
+#: bluebottle/funding/models.py:926
 msgid "Name of the account holder"
 msgstr ""
 
-#: bluebottle/funding/models.py:962
+#: bluebottle/funding/models.py:960
 msgid "The name does not match the account number."
 msgstr ""
 
-#: bluebottle/funding/models.py:969
+#: bluebottle/funding/models.py:967
 msgid "Unknown error"
 msgstr ""
 
@@ -7772,8 +7748,8 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:379
 #: bluebottle/time_based/states/participants.py:394
 #: bluebottle/time_based/states/teams.py:81
-#: bluebottle/time_based/states/teams.py:194
-#: bluebottle/time_based/states/teams.py:203
+#: bluebottle/time_based/states/teams.py:189
+#: bluebottle/time_based/states/teams.py:198
 msgid "removed"
 msgstr ""
 
@@ -8216,7 +8192,7 @@ msgid "Activity types"
 msgstr ""
 
 #: bluebottle/initiatives/admin.py:376
-#: bluebottle/settings/admin_dashboard.py:234
+#: bluebottle/settings/admin_dashboard.py:238
 msgid "Work locations"
 msgstr ""
 
@@ -8229,7 +8205,7 @@ msgid "Terms of service"
 msgstr ""
 
 #: bluebottle/initiatives/admin.py:425 bluebottle/initiatives/models.py:515
-#: bluebottle/time_based/models.py:112
+#: bluebottle/time_based/models.py:111
 msgid "Hour registration"
 msgstr ""
 
@@ -8396,7 +8372,7 @@ msgid "Select country"
 msgstr ""
 
 #: bluebottle/initiatives/models.py:281 bluebottle/terms/models.py:43
-#: bluebottle/time_based/admin.py:1257
+#: bluebottle/time_based/admin.py:1295
 msgid "Date"
 msgstr ""
 
@@ -8417,7 +8393,7 @@ msgstr ""
 msgid "Make a choice"
 msgstr ""
 
-#: bluebottle/initiatives/models.py:284 bluebottle/time_based/models.py:1186
+#: bluebottle/initiatives/models.py:284 bluebottle/time_based/models.py:1178
 msgid "Skill"
 msgstr ""
 
@@ -8723,8 +8699,8 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:27
 #: bluebottle/time_based/states/registrations.py:23
 #: bluebottle/time_based/states/teams.py:11
-#: bluebottle/time_based/states/teams.py:167
-#: bluebottle/time_based/states/teams.py:263
+#: bluebottle/time_based/states/teams.py:162
+#: bluebottle/time_based/states/teams.py:240
 msgid "Rejected"
 msgstr ""
 
@@ -8860,10 +8836,11 @@ msgctxt "platform-email"
 msgid ""
 "\n"
 "        Good news, your initiative \"%(title)s\" has been approved!\n"
-"        People can now join your activities. No activities yet? This is the "
-"perfect\n"
-"        moment to create one (or two), so people can help you reach your "
-"initiative’s goal.\n"
+"        You can now publish your activities, so people can join them. No "
+"activities yet?\n"
+"        This is the perfect moment to create one (or two), so people can "
+"help you reach\n"
+"        your initiative’s goal.\n"
 "    "
 msgstr ""
 
@@ -9137,11 +9114,11 @@ msgstr ""
 msgid "All contributions"
 msgstr ""
 
-#: bluebottle/members/admin.py:878 bluebottle/time_based/models.py:259
+#: bluebottle/members/admin.py:878 bluebottle/time_based/models.py:258
 msgid "Activity on a date"
 msgstr ""
 
-#: bluebottle/members/admin.py:893 bluebottle/time_based/models.py:764
+#: bluebottle/members/admin.py:893 bluebottle/time_based/models.py:756
 msgid "Schedule activity"
 msgstr ""
 
@@ -9830,7 +9807,7 @@ msgid "This will have the following effects:"
 msgstr ""
 
 #: bluebottle/members/templates/admin/members/set_retention_confirmation.html:33
-#: bluebottle/settings/admin_dashboard.py:296
+#: bluebottle/settings/admin_dashboard.py:300
 msgid "Reporting"
 msgstr ""
 
@@ -9978,6 +9955,10 @@ msgstr ""
 #: bluebottle/news/admin.py:41 bluebottle/pages/admin.py:94
 #: bluebottle/slides/admin.py:40
 msgid "Publication settings"
+msgstr ""
+
+#: bluebottle/news/admin.py:82 bluebottle/pages/admin.py:106
+msgid "Online"
 msgstr ""
 
 #: bluebottle/news/admin.py:83 bluebottle/pages/admin.py:107
@@ -10781,11 +10762,12 @@ msgstr ""
 msgid "Email domains"
 msgstr ""
 
-#: bluebottle/segments/admin.py:162 bluebottle/settings/admin_dashboard.py:250
+#: bluebottle/segments/admin.py:162 bluebottle/settings/admin_dashboard.py:254
 msgid "Content"
 msgstr ""
 
-#: bluebottle/segments/admin.py:204 bluebottle/time_based/admin.py:528
+#: bluebottle/segments/admin.py:204 bluebottle/time_based/admin.py:480
+#: bluebottle/time_based/admin.py:569
 msgid "Members"
 msgstr ""
 
@@ -10941,47 +10923,47 @@ msgstr ""
 msgid "Time Based"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:85
+#: bluebottle/settings/admin_dashboard.py:89
 msgid "Waiting list"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:91
+#: bluebottle/settings/admin_dashboard.py:95
 msgid "Collect"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:142
+#: bluebottle/settings/admin_dashboard.py:146
 msgid "Grant management"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:180
+#: bluebottle/settings/admin_dashboard.py:184
 msgid "Connected consumers"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:187
+#: bluebottle/settings/admin_dashboard.py:191
 msgid "Connected suppliers"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:227
+#: bluebottle/settings/admin_dashboard.py:231
 msgid "All segment types"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:257
+#: bluebottle/settings/admin_dashboard.py:261
 msgid "News"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:277
+#: bluebottle/settings/admin_dashboard.py:281
 msgid "Header & footer"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:282
+#: bluebottle/settings/admin_dashboard.py:286
 msgid "Email templates"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:302 bluebottle/utils/models.py:185
+#: bluebottle/settings/admin_dashboard.py:306 bluebottle/utils/models.py:185
 msgid "Settings"
 msgstr ""
 
-#: bluebottle/settings/admin_dashboard.py:338
+#: bluebottle/settings/admin_dashboard.py:342
 msgid "Manage Reporting"
 msgstr ""
 
@@ -11204,263 +11186,263 @@ msgstr ""
 msgid "Term agreements"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:138
+#: bluebottle/time_based/admin.py:139
 #, python-brace-format
 msgid "{duration} per {time_unit}"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:143 bluebottle/time_based/admin.py:771
-#: bluebottle/time_based/admin.py:810 bluebottle/time_based/admin.py:903
-#: bluebottle/time_based/admin.py:1110 bluebottle/time_based/admin.py:1196
+#: bluebottle/time_based/admin.py:144 bluebottle/time_based/admin.py:812
+#: bluebottle/time_based/admin.py:851 bluebottle/time_based/admin.py:941
+#: bluebottle/time_based/admin.py:1148 bluebottle/time_based/admin.py:1234
 msgid "Duration"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:202
+#: bluebottle/time_based/admin.py:203
 msgid ""
 "Answer this question if you selected 'Direct the participants to a "
 "questionnaire'"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:207
+#: bluebottle/time_based/admin.py:208
 msgid ""
 "Answer these questions if you selected 'Ask a single question on the "
 "platform'"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:254
+#: bluebottle/time_based/admin.py:255
 msgid "Timezone"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:285
+#: bluebottle/time_based/admin.py:286
 #: bluebottle/time_based/states/participants.py:439
 msgid "unscheduled"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:290 bluebottle/time_based/admin.py:291
+#: bluebottle/time_based/admin.py:291 bluebottle/time_based/admin.py:292
 msgid "Team participants"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:302 bluebottle/time_based/admin.py:1941
+#: bluebottle/time_based/admin.py:303 bluebottle/time_based/admin.py:1979
 msgid "Team registration"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:303 bluebottle/time_based/admin.py:1942
+#: bluebottle/time_based/admin.py:304 bluebottle/time_based/admin.py:1980
 msgid "Team registrations"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:385 bluebottle/time_based/admin.py:386
+#: bluebottle/time_based/admin.py:386 bluebottle/time_based/admin.py:387
 msgid "Time, date & location"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:425
+#: bluebottle/time_based/admin.py:426
 msgid "Email participants that they have been added to this team."
 msgstr ""
 
-#: bluebottle/time_based/admin.py:490 bluebottle/time_based/admin.py:1609
-#: bluebottle/time_based/admin.py:1672 bluebottle/time_based/admin.py:1741
-#: bluebottle/time_based/admin.py:1836
+#: bluebottle/time_based/admin.py:531 bluebottle/time_based/admin.py:1647
+#: bluebottle/time_based/admin.py:1710 bluebottle/time_based/admin.py:1779
+#: bluebottle/time_based/admin.py:1874
 msgid "Change review"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:498 bluebottle/time_based/admin.py:1615
-#: bluebottle/time_based/admin.py:1678 bluebottle/time_based/admin.py:1752
-#: bluebottle/time_based/admin.py:1844
+#: bluebottle/time_based/admin.py:539 bluebottle/time_based/admin.py:1653
+#: bluebottle/time_based/admin.py:1716 bluebottle/time_based/admin.py:1790
+#: bluebottle/time_based/admin.py:1882
 msgid "Registration"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:587
+#: bluebottle/time_based/admin.py:628
 msgid ""
 "This activity has multiple time slots. If you want to add participants to "
 "this activity, you need to add them to a specific time slot."
 msgstr ""
 
-#: bluebottle/time_based/admin.py:647 bluebottle/time_based/admin.py:672
+#: bluebottle/time_based/admin.py:688 bluebottle/time_based/admin.py:713
 msgid "Interested member"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:648 bluebottle/time_based/admin.py:673
+#: bluebottle/time_based/admin.py:689 bluebottle/time_based/admin.py:714
 msgid "Interested members"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:753 bluebottle/time_based/admin.py:797
-#: bluebottle/time_based/admin.py:884 bluebottle/time_based/admin.py:1090
+#: bluebottle/time_based/admin.py:794 bluebottle/time_based/admin.py:838
+#: bluebottle/time_based/admin.py:922 bluebottle/time_based/admin.py:1128
 msgid "Date & time"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:764 bluebottle/time_based/admin.py:896
-#: bluebottle/time_based/admin.py:1103
+#: bluebottle/time_based/admin.py:805 bluebottle/time_based/admin.py:934
+#: bluebottle/time_based/admin.py:1141
 msgid "indefinitely"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:840
+#: bluebottle/time_based/admin.py:881
 msgid ""
 "You can't change between teams/individuals anymore because there are already "
 "registrations."
 msgstr ""
 
-#: bluebottle/time_based/admin.py:908
+#: bluebottle/time_based/admin.py:946
 msgid "Participants/Teams"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1001 bluebottle/time_based/admin.py:1494
-#: bluebottle/time_based/models.py:513
+#: bluebottle/time_based/admin.py:1039 bluebottle/time_based/admin.py:1532
+#: bluebottle/time_based/models.py:512
 msgid "Slot"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1018
+#: bluebottle/time_based/admin.py:1056
 msgid "End"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1022
+#: bluebottle/time_based/admin.py:1060
 msgid "Hours"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1135
+#: bluebottle/time_based/admin.py:1173
 msgid "Registered"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1176
+#: bluebottle/time_based/admin.py:1214
 #, python-brace-format
 msgid ""
 "Local time in \"{location}\" is {local_time}. This is {offset} hours "
 "{relation} compared to the standard platform timezone ({current_timezone})."
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1183
+#: bluebottle/time_based/admin.py:1221
 msgid "later"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1183
+#: bluebottle/time_based/admin.py:1221
 msgid "earlier"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1244
+#: bluebottle/time_based/admin.py:1282
 msgid "Detail"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1263
+#: bluebottle/time_based/admin.py:1301
 msgid "Upcoming"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1264
+#: bluebottle/time_based/admin.py:1302
 msgid "Passed"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1284
-#: bluebottle/time_based/messages/registrations.py:83
+#: bluebottle/time_based/admin.py:1322
+#: bluebottle/time_based/messages/registrations.py:84
 msgid "day"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1285
-#: bluebottle/time_based/messages/registrations.py:85
+#: bluebottle/time_based/admin.py:1323
+#: bluebottle/time_based/messages/registrations.py:86
 msgid "week"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1286
+#: bluebottle/time_based/admin.py:1324
 msgid "xth weekday of the month"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1287
+#: bluebottle/time_based/admin.py:1325
 msgid "day x of the month"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1291
+#: bluebottle/time_based/admin.py:1329
 msgid "Repeat"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1296 bluebottle/time_based/models.py:578
-#: bluebottle/time_based/models.py:714
+#: bluebottle/time_based/admin.py:1334 bluebottle/time_based/models.py:577
+#: bluebottle/time_based/models.py:713
 msgid "End date"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1298
+#: bluebottle/time_based/admin.py:1336
 msgid ""
 "This is the date the time slots will repeat until. Allow for a long loading "
 "time if more than 20 time blocks have to be created."
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1304
+#: bluebottle/time_based/admin.py:1342
 msgid "Duplicate slot"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1312
+#: bluebottle/time_based/admin.py:1350
 msgid "Daily"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1313
+#: bluebottle/time_based/admin.py:1351
 #, python-brace-format
 msgid "Weekly on the  {weekday}"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1316
+#: bluebottle/time_based/admin.py:1354
 #, python-brace-format
 msgid "Monthly on the {nth} {weekday}"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1320
+#: bluebottle/time_based/admin.py:1358
 #, python-brace-format
 msgid "Monthly on the {monthday}"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1331
+#: bluebottle/time_based/admin.py:1369
 #, python-brace-format
 msgid "Options here are based on when this time slot takes place - {start}"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1347
+#: bluebottle/time_based/admin.py:1385
 msgid "Email participants that they have been added to this slot."
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1387
+#: bluebottle/time_based/admin.py:1425
 msgid "Accepted participants"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1417
+#: bluebottle/time_based/admin.py:1455
 #, python-format
 msgid "%(dates)s time slots created"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1571 bluebottle/time_based/models.py:527
+#: bluebottle/time_based/admin.py:1609 bluebottle/time_based/models.py:526
 msgid "slot"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1572 bluebottle/time_based/models.py:528
+#: bluebottle/time_based/admin.py:1610 bluebottle/time_based/models.py:527
 msgid "slots"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1776
+#: bluebottle/time_based/admin.py:1814
 msgid "View slot"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1801
+#: bluebottle/time_based/admin.py:1839
 msgid "Create slot"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1856
+#: bluebottle/time_based/admin.py:1894
 msgid "Remote/Online"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1863
+#: bluebottle/time_based/admin.py:1901
 msgid "Date, Time & Location"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1902
+#: bluebottle/time_based/admin.py:1940
 msgid "Answer"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1966
+#: bluebottle/time_based/admin.py:2004
 msgid "users"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1969
+#: bluebottle/time_based/admin.py:2007
 msgid "Users with this skill"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1982
+#: bluebottle/time_based/admin.py:2020
 msgid "Activity status"
 msgstr ""
 
-#: bluebottle/time_based/admin.py:1987
+#: bluebottle/time_based/admin.py:2025
 msgid "Activity type"
 msgstr ""
 
@@ -11683,7 +11665,7 @@ msgid "You have been added to a team on \"{site_name}\" 🎉"
 msgstr ""
 
 #: bluebottle/time_based/messages/messages.py:389
-#: bluebottle/time_based/messages/registrations.py:52
+#: bluebottle/time_based/messages/registrations.py:53
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have a new participant for your activity \"{title}\" 🎉"
@@ -11709,10 +11691,11 @@ msgid "You have changed your application on the activity \"{title}\""
 msgstr ""
 
 #: bluebottle/time_based/messages/messages.py:541
-#: bluebottle/time_based/messages/registrations.py:192
-#: bluebottle/time_based/messages/registrations.py:202
-#: bluebottle/time_based/messages/registrations.py:222
-#: bluebottle/time_based/messages/registrations.py:243
+#: bluebottle/time_based/messages/registrations.py:184
+#: bluebottle/time_based/messages/registrations.py:194
+#: bluebottle/time_based/messages/registrations.py:204
+#: bluebottle/time_based/messages/registrations.py:214
+#: bluebottle/time_based/messages/registrations.py:235
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have applied to the activity \"{title}\""
@@ -11836,119 +11819,104 @@ msgctxt "platform-email"
 msgid "You have been added to the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:47
+#: bluebottle/time_based/messages/registrations.py:48
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have a new application for your activity \"{title}\" 🎉"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:57
+#: bluebottle/time_based/messages/registrations.py:58
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A participant for your activity \"{title}\" has stopped"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:63
+#: bluebottle/time_based/messages/registrations.py:64
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A participant for your activity \"{title}\" has restarted"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:77
-#: bluebottle/time_based/messages/teams.py:90
-#: bluebottle/time_based/messages/teams.py:166
-#: bluebottle/time_based/messages/teams.py:265
-#: bluebottle/time_based/messages/teams.py:304
-msgctxt "platform-email"
-msgid "View team"
-msgstr ""
-
-#: bluebottle/time_based/messages/registrations.py:98
+#: bluebottle/time_based/messages/registrations.py:88
 msgid "month"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:117
+#: bluebottle/time_based/messages/registrations.py:108
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been accepted to the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:140
+#: bluebottle/time_based/messages/registrations.py:131
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your team has been accepted to the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:147
+#: bluebottle/time_based/messages/registrations.py:138
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been rejected from the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:153
+#: bluebottle/time_based/messages/registrations.py:144
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been removed from the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:160
+#: bluebottle/time_based/messages/registrations.py:151
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your team has been rejected from the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:168
+#: bluebottle/time_based/messages/registrations.py:159
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your contribution to the activity \"{title}\" has been stopped"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:175
+#: bluebottle/time_based/messages/registrations.py:166
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Your contribution to the activity \"{title}\" has been restarted"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:183
+#: bluebottle/time_based/messages/registrations.py:175
 msgctxt "platform-email"
 msgid "day"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:185
+#: bluebottle/time_based/messages/registrations.py:177
 msgctxt "platform-email"
 msgid "week"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:187
+#: bluebottle/time_based/messages/registrations.py:179
 msgctxt "platform-email"
-msgid "months"
+msgid "month"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:212
-#, python-brace-format
-msgctxt "platform-email"
-msgid "Your team's application for \"{title}\" is being reviewed"
-msgstr ""
-
-#: bluebottle/time_based/messages/registrations.py:253
+#: bluebottle/time_based/messages/registrations.py:245
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A new team has applied to your activity \"{title}\" 🎉"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:258
+#: bluebottle/time_based/messages/registrations.py:250
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have a new team for your activity \"{title}\" 🎉"
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:263
+#: bluebottle/time_based/messages/registrations.py:255
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have registered your team on \"{site_name}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/registrations.py:269
+#: bluebottle/time_based/messages/registrations.py:261
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have registered your team to the activity \"{title}\""
@@ -11961,7 +11929,7 @@ msgid "A new activity has been registered on {site_name}"
 msgstr ""
 
 #: bluebottle/time_based/messages/teams.py:19
-#: bluebottle/time_based/messages/teams.py:114
+#: bluebottle/time_based/messages/teams.py:108
 msgctxt "platform-email"
 msgid "Open your team"
 msgstr ""
@@ -11996,51 +11964,52 @@ msgctxt "platform-email"
 msgid "Your team has been scheduled for the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/teams.py:129
+#: bluebottle/time_based/messages/teams.py:123
 #, python-brace-format
 msgctxt "platform-email"
 msgid "Someone has joined your team on {site_name}"
 msgstr ""
 
-#: bluebottle/time_based/messages/teams.py:140
+#: bluebottle/time_based/messages/teams.py:134
 #, python-brace-format
 msgctxt "platform-email"
 msgid ""
 "A participant has been removed from your team for the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/teams.py:151
+#: bluebottle/time_based/messages/teams.py:145
 #, python-brace-format
 msgctxt "platform-email"
 msgid "A participant has withdrawn from your team for the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/teams.py:181
+#: bluebottle/time_based/messages/teams.py:160
+#: bluebottle/time_based/messages/teams.py:247
+#: bluebottle/time_based/messages/teams.py:286
+msgctxt "platform-email"
+msgid "View team"
+msgstr ""
+
+#: bluebottle/time_based/messages/teams.py:175
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You are now part of {name}'s team on {site_name}"
 msgstr ""
 
-#: bluebottle/time_based/messages/teams.py:191
+#: bluebottle/time_based/messages/teams.py:185
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have been removed from {name}'s team for the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/teams.py:202
+#: bluebottle/time_based/messages/teams.py:196
 #, python-brace-format
 msgctxt "platform-email"
 msgid "You have withdrawn from {name}'s team for the activity \"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/messages/teams.py:213
-#, python-brace-format
-msgctxt "platform-email"
-msgid "Your team has withdrawn from the activity \"{title}\""
-msgstr ""
-
-#: bluebottle/time_based/messages/teams.py:241
-#: bluebottle/time_based/messages/teams.py:280
+#: bluebottle/time_based/messages/teams.py:223
+#: bluebottle/time_based/messages/teams.py:262
 #, python-brace-format
 msgctxt "platform-email"
 msgid ""
@@ -12048,492 +12017,468 @@ msgid ""
 "\"{title}\""
 msgstr ""
 
-#: bluebottle/time_based/models.py:44 bluebottle/time_based/models.py:309
+#: bluebottle/time_based/models.py:43 bluebottle/time_based/models.py:308
 msgid "attendee limit"
 msgstr ""
 
-#: bluebottle/time_based/models.py:45
+#: bluebottle/time_based/models.py:44
 msgid "Number of participants or teams that can join"
 msgstr ""
 
-#: bluebottle/time_based/models.py:49
+#: bluebottle/time_based/models.py:48
 msgid "registration deadline"
 msgstr ""
 
-#: bluebottle/time_based/models.py:56
+#: bluebottle/time_based/models.py:55
 msgid "skill"
 msgstr ""
 
-#: bluebottle/time_based/models.py:63
+#: bluebottle/time_based/models.py:62
 msgid "Upload documents"
 msgstr ""
 
-#: bluebottle/time_based/models.py:64
+#: bluebottle/time_based/models.py:63
 msgid "Allow participants to upload documents that support their application."
 msgstr ""
 
-#: bluebottle/time_based/models.py:70
+#: bluebottle/time_based/models.py:69
 msgid "Ask a single question on the platform."
 msgstr ""
 
-#: bluebottle/time_based/models.py:71
+#: bluebottle/time_based/models.py:70
 msgid ""
 "Direct the participants to a questionnaire on an external website like "
 "Microsoft forms."
 msgstr ""
 
-#: bluebottle/time_based/models.py:75
+#: bluebottle/time_based/models.py:74
 msgid "Ask a question"
 msgstr ""
 
-#: bluebottle/time_based/models.py:76
+#: bluebottle/time_based/models.py:75
 msgid ""
 "Do you want to ask any questions to your participants when they join your "
 "activity?"
 msgstr ""
 
-#: bluebottle/time_based/models.py:83
+#: bluebottle/time_based/models.py:82
 msgid "Review participants"
 msgstr ""
 
-#: bluebottle/time_based/models.py:84
+#: bluebottle/time_based/models.py:83
 msgid "Activity manager accepts or rejects participants or teams."
 msgstr ""
 
-#: bluebottle/time_based/models.py:88
+#: bluebottle/time_based/models.py:87
 msgid "Question label"
 msgstr ""
 
-#: bluebottle/time_based/models.py:89
+#: bluebottle/time_based/models.py:88
 msgid "This is the question that participants will answer."
 msgstr ""
 
-#: bluebottle/time_based/models.py:95
+#: bluebottle/time_based/models.py:94
 msgid "Question description"
 msgstr ""
 
-#: bluebottle/time_based/models.py:96
+#: bluebottle/time_based/models.py:95
 msgid "Give some more context to help the participant answer the question."
 msgstr ""
 
-#: bluebottle/time_based/models.py:100
+#: bluebottle/time_based/models.py:99
 msgid "External website link"
 msgstr ""
 
-#: bluebottle/time_based/models.py:101
+#: bluebottle/time_based/models.py:100
 msgid ""
 "Direct participants to a questionnaire created from an external website like "
 "Microsoft forms."
 msgstr ""
 
-#: bluebottle/time_based/models.py:107
+#: bluebottle/time_based/models.py:106
 msgid "Preparation time"
 msgstr ""
 
-#: bluebottle/time_based/models.py:113
+#: bluebottle/time_based/models.py:112
 msgid "A link or code for participants to register their hours."
 msgstr ""
 
-#: bluebottle/time_based/models.py:118
+#: bluebottle/time_based/models.py:117
 msgid "Time-based activity"
 msgstr ""
 
-#: bluebottle/time_based/models.py:204
+#: bluebottle/time_based/models.py:203
 msgid "Free"
 msgstr ""
 
-#: bluebottle/time_based/models.py:215 bluebottle/time_based/models.py:318
-#: bluebottle/time_based/models.py:2069
+#: bluebottle/time_based/models.py:214 bluebottle/time_based/models.py:317
+#: bluebottle/time_based/models.py:2044
 msgid "online meeting link"
 msgstr ""
 
-#: bluebottle/time_based/models.py:260
+#: bluebottle/time_based/models.py:259
 msgid "Activities on a date"
 msgstr ""
 
-#: bluebottle/time_based/models.py:312 bluebottle/time_based/models.py:561
-#: bluebottle/time_based/models.py:2065
+#: bluebottle/time_based/models.py:311 bluebottle/time_based/models.py:560
+#: bluebottle/time_based/models.py:2040
 msgid "is online"
 msgstr ""
 
-#: bluebottle/time_based/models.py:324 bluebottle/time_based/models.py:564
-#: bluebottle/time_based/models.py:732 bluebottle/time_based/models.py:886
-#: bluebottle/time_based/models.py:2074
+#: bluebottle/time_based/models.py:323 bluebottle/time_based/models.py:563
+#: bluebottle/time_based/models.py:731 bluebottle/time_based/models.py:878
+#: bluebottle/time_based/models.py:2049
 msgid "location"
 msgstr ""
 
-#: bluebottle/time_based/models.py:360 bluebottle/time_based/models.py:394
-#: bluebottle/time_based/models.py:1988 bluebottle/time_based/models.py:2020
+#: bluebottle/time_based/models.py:359 bluebottle/time_based/models.py:393
+#: bluebottle/time_based/models.py:1963 bluebottle/time_based/models.py:1995
 #, python-brace-format
 msgid ""
 "\n"
 "Join: {url}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:461 bluebottle/time_based/models.py:1968
-#: bluebottle/time_based/models.py:2060
+#: bluebottle/time_based/models.py:460 bluebottle/time_based/models.py:1943
+#: bluebottle/time_based/models.py:2035
 msgid "start date and time"
 msgstr ""
 
-#: bluebottle/time_based/models.py:547
+#: bluebottle/time_based/models.py:546
 msgid "in total"
 msgstr ""
 
-#: bluebottle/time_based/models.py:548 bluebottle/time_based/models.py:788
+#: bluebottle/time_based/models.py:547 bluebottle/time_based/models.py:780
 msgid "per day"
 msgstr ""
 
-#: bluebottle/time_based/models.py:549 bluebottle/time_based/models.py:789
+#: bluebottle/time_based/models.py:548 bluebottle/time_based/models.py:781
 msgid "per week"
 msgstr ""
 
-#: bluebottle/time_based/models.py:550 bluebottle/time_based/models.py:790
+#: bluebottle/time_based/models.py:549 bluebottle/time_based/models.py:782
 msgid "per month"
 msgstr ""
 
-#: bluebottle/time_based/models.py:565
+#: bluebottle/time_based/models.py:564
 msgid "You can enter a specific address, city or wider region."
 msgstr ""
 
-#: bluebottle/time_based/models.py:571 bluebottle/time_based/models.py:707
-#: bluebottle/time_based/models.py:878
+#: bluebottle/time_based/models.py:570 bluebottle/time_based/models.py:706
+#: bluebottle/time_based/models.py:870
 msgid "Start date"
 msgstr ""
 
-#: bluebottle/time_based/models.py:572
+#: bluebottle/time_based/models.py:571
 msgid ""
 "When does the period start during which participants can take part in your "
 "activity?"
 msgstr ""
 
-#: bluebottle/time_based/models.py:579
+#: bluebottle/time_based/models.py:578
 msgid "When does the period end?"
 msgstr ""
 
-#: bluebottle/time_based/models.py:591
+#: bluebottle/time_based/models.py:590
 msgid "Online Meeting URL"
 msgstr ""
 
-#: bluebottle/time_based/models.py:645 bluebottle/time_based/models.py:721
-#: bluebottle/time_based/models.py:808 bluebottle/time_based/models.py:871
+#: bluebottle/time_based/models.py:644 bluebottle/time_based/models.py:720
+#: bluebottle/time_based/models.py:800 bluebottle/time_based/models.py:863
 msgid "Activity duration"
 msgstr ""
 
-#: bluebottle/time_based/models.py:646 bluebottle/time_based/models.py:809
+#: bluebottle/time_based/models.py:645 bluebottle/time_based/models.py:801
 msgid "How much time will a participant contribute?"
 msgstr ""
 
-#: bluebottle/time_based/models.py:657
+#: bluebottle/time_based/models.py:656
 msgid "Flexible activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:708
+#: bluebottle/time_based/models.py:707
 msgid ""
 "Start of the period during which participants/teams can take part in your "
 "activity."
 msgstr ""
 
-#: bluebottle/time_based/models.py:715
+#: bluebottle/time_based/models.py:714
 msgid ""
 "End of the period during which participants/teams can take part in your "
 "activity."
 msgstr ""
 
-#: bluebottle/time_based/models.py:723
+#: bluebottle/time_based/models.py:722
 msgid ""
 "How much time a participant is expected to contribute. This will be an "
 "estimate since the exact hours will be based on the start/end time set for "
 "each participant or team."
 msgstr ""
 
-#: bluebottle/time_based/models.py:734
+#: bluebottle/time_based/models.py:733
 msgid ""
 "If the activity takes place in multiple locations then add the region. You "
 "will be able to add specific locations to individual participants when they "
 "are scheduled."
 msgstr ""
 
-#: bluebottle/time_based/models.py:741
-msgid "participant limit per team"
-msgstr ""
-
-#: bluebottle/time_based/models.py:742
-msgid ""
-"Number of participants that can join each team. Leave empty for no limit."
-msgstr ""
-
-#: bluebottle/time_based/models.py:765
+#: bluebottle/time_based/models.py:757
 msgid "Schedule activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:800
+#: bluebottle/time_based/models.py:792
 msgid "Period"
 msgstr ""
 
-#: bluebottle/time_based/models.py:801
+#: bluebottle/time_based/models.py:793
 msgid "When should the activity be repeated?"
 msgstr ""
 
-#: bluebottle/time_based/models.py:821
+#: bluebottle/time_based/models.py:813
 msgid "Recurring activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:872
+#: bluebottle/time_based/models.py:864
 msgid "How much time did/will a participant contribute?"
 msgstr ""
 
-#: bluebottle/time_based/models.py:879
+#: bluebottle/time_based/models.py:871
 msgid "Start of the activity."
 msgstr ""
 
-#: bluebottle/time_based/models.py:882
+#: bluebottle/time_based/models.py:874
 msgid "Make sure the value is in the past"
 msgstr ""
 
-#: bluebottle/time_based/models.py:888
+#: bluebottle/time_based/models.py:880
 msgid "If the activity took place in multiple locations then add the region."
 msgstr ""
 
-#: bluebottle/time_based/models.py:928
+#: bluebottle/time_based/models.py:920
 msgid "Past date activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1064
+#: bluebottle/time_based/models.py:1056
 msgid "Participant to date activity slot"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1065
+#: bluebottle/time_based/models.py:1057
 msgid "Participants to date activity slot"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1102
+#: bluebottle/time_based/models.py:1094
 msgid "Participant during a period"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1103
+#: bluebottle/time_based/models.py:1095
 msgid "Participants during a period"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1121
+#: bluebottle/time_based/models.py:1113
 msgid "activity on a date"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1122
+#: bluebottle/time_based/models.py:1114
 msgid "activity over a period"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1123
+#: bluebottle/time_based/models.py:1115
 msgid "preparation"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1132
+#: bluebottle/time_based/models.py:1124
 msgid "value"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1153
+#: bluebottle/time_based/models.py:1145
 msgid "Time contribution"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1158
+#: bluebottle/time_based/models.py:1150
 #, python-brace-format
 msgid "Contribution {name} {date}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1162
+#: bluebottle/time_based/models.py:1154
 #, python-brace-format
 msgid "Contribution {date}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1168
+#: bluebottle/time_based/models.py:1160
 msgid "expertise based"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1169
+#: bluebottle/time_based/models.py:1161
 msgid "Is this skill expertise based, or could anyone do it?"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1187
+#: bluebottle/time_based/models.py:1179
 msgid "Skills"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1224
+#: bluebottle/time_based/models.py:1216
 #, python-brace-format
 msgid "Candidate {name} for {activity}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1225
+#: bluebottle/time_based/models.py:1217
 #, python-brace-format
 msgid "Candidate {name}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1229
+#: bluebottle/time_based/models.py:1221
 msgid "Candidate"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1230
+#: bluebottle/time_based/models.py:1222
 msgid "Candidates"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1263
+#: bluebottle/time_based/models.py:1255
 msgid "Candidate for date activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1264
+#: bluebottle/time_based/models.py:1256
 msgid "Candidates for date activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1313
+#: bluebottle/time_based/models.py:1305
 msgid "Candidate for flexible activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1314
+#: bluebottle/time_based/models.py:1306
 msgid "Candidates for flexible activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1360
+#: bluebottle/time_based/models.py:1352
 msgid "Candidate for schedule activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1361
+#: bluebottle/time_based/models.py:1353
 msgid "Candidates for schedule activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1417
+#: bluebottle/time_based/models.py:1409
 msgid "Candidate for recurring activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1418
+#: bluebottle/time_based/models.py:1410
 msgid "Candidates for recurring activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1486
+#: bluebottle/time_based/models.py:1478
 msgid "Participant to flexible activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1487
+#: bluebottle/time_based/models.py:1479
 msgid "Participants to flexible activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1529
+#: bluebottle/time_based/models.py:1521
 msgid "Participant to past date activity"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1530
+#: bluebottle/time_based/models.py:1522
 msgid "Participants to past date activity"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1576
+#: bluebottle/time_based/models.py:1568
 #, python-brace-format
 msgid "Regsitration Team {name} for {activity}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1577
+#: bluebottle/time_based/models.py:1569
 #, python-brace-format
 msgid "Regsitration Team {name}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1580
+#: bluebottle/time_based/models.py:1572
 msgid "Team for schedule activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1581
+#: bluebottle/time_based/models.py:1573
 msgid "Teams for schedule activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1639
+#: bluebottle/time_based/models.py:1631
 msgid "Team captain"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1656
-msgid "participant limit for this team"
-msgstr ""
-
-#: bluebottle/time_based/models.py:1658
-msgid ""
-"Number of participants that can join this team. Leave empty to use the "
-"participant limit per team of the activity."
-msgstr ""
-
-#: bluebottle/time_based/models.py:1745
+#: bluebottle/time_based/models.py:1721
 msgid "Team member"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1746
+#: bluebottle/time_based/models.py:1722
 msgid "Team members"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1772
+#: bluebottle/time_based/models.py:1748
 #, python-brace-format
 msgid "Team member {name}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1800
+#: bluebottle/time_based/models.py:1776
 msgid "Participant to schedule activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1801
+#: bluebottle/time_based/models.py:1777
 msgid "Participants to schedule activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1867
+#: bluebottle/time_based/models.py:1843
 msgid "Team member participation"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1868
+#: bluebottle/time_based/models.py:1844
 msgid "Team member participations"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1946
+#: bluebottle/time_based/models.py:1921
 msgid "Slot participant"
 msgstr ""
 
-#: bluebottle/time_based/models.py:1947
+#: bluebottle/time_based/models.py:1922
 msgid "Slot participants"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2039
+#: bluebottle/time_based/models.py:2014
 msgid "end date and time"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2093
-#, python-brace-format
-msgid "Slot {start}"
-msgstr ""
-
-#: bluebottle/time_based/models.py:2138
+#: bluebottle/time_based/models.py:2113
 msgid "Team duration"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2139
+#: bluebottle/time_based/models.py:2114
 msgid "How much time the team is expected to contribute."
 msgstr ""
 
-#: bluebottle/time_based/models.py:2171
+#: bluebottle/time_based/models.py:2146
 msgid "Participant to recurring activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2172
+#: bluebottle/time_based/models.py:2147
 msgid "Participants to recurring activities"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2236
+#: bluebottle/time_based/models.py:2211
 msgid "Date joined interest list"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2241
+#: bluebottle/time_based/models.py:2216
 msgid "Interest"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2242
+#: bluebottle/time_based/models.py:2217
 msgid "Interests"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2275
+#: bluebottle/time_based/models.py:2250
 #, python-brace-format
 msgid "Interest from {user} in {slot}"
 msgstr ""
 
-#: bluebottle/time_based/models.py:2278
+#: bluebottle/time_based/models.py:2253
 #, python-brace-format
 msgid "Interest from {user} in {activity}"
 msgstr ""
@@ -12672,7 +12617,7 @@ msgstr ""
 #: bluebottle/time_based/states/registrations.py:60
 #: bluebottle/time_based/states/registrations.py:78
 #: bluebottle/time_based/states/teams.py:45
-#: bluebottle/time_based/states/teams.py:272
+#: bluebottle/time_based/states/teams.py:249
 msgid "accepted"
 msgstr ""
 
@@ -12710,7 +12655,7 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:148
 #: bluebottle/time_based/states/participants.py:275
 #: bluebottle/time_based/states/participants.py:393
-#: bluebottle/time_based/states/teams.py:202
+#: bluebottle/time_based/states/teams.py:197
 msgid "Auto remove"
 msgstr ""
 
@@ -12746,7 +12691,7 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:199
 #: bluebottle/time_based/states/registrations.py:113
 #: bluebottle/time_based/states/teams.py:141
-#: bluebottle/time_based/states/teams.py:290
+#: bluebottle/time_based/states/teams.py:267
 msgid "restored"
 msgstr ""
 
@@ -12772,13 +12717,13 @@ msgstr ""
 #: bluebottle/time_based/states/participants.py:287
 #: bluebottle/time_based/states/participants.py:327
 #: bluebottle/time_based/states/teams.py:90
-#: bluebottle/time_based/states/teams.py:215
+#: bluebottle/time_based/states/teams.py:210
 msgid "Re-add"
 msgstr ""
 
 #: bluebottle/time_based/states/participants.py:288
 #: bluebottle/time_based/states/teams.py:91
-#: bluebottle/time_based/states/teams.py:216
+#: bluebottle/time_based/states/teams.py:211
 msgid "re-added"
 msgstr ""
 
@@ -13338,88 +13283,63 @@ msgstr ""
 msgid "This team member is withdrawn."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:162
-msgid "Withdrawn with team"
-msgstr ""
-
-#: bluebottle/time_based/states/teams.py:164
-msgid "This team member is withdrawn, because the team has withdrawn."
-msgstr ""
-
-#: bluebottle/time_based/states/teams.py:166
+#: bluebottle/time_based/states/teams.py:161
 msgid "This team member is cancelled."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:167
+#: bluebottle/time_based/states/teams.py:162
 msgid "This team member is rejected."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:184
+#: bluebottle/time_based/states/teams.py:179
 msgid "The team member joined."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:195
+#: bluebottle/time_based/states/teams.py:190
 msgid "Remove this member from the team."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:204
+#: bluebottle/time_based/states/teams.py:199
 msgid "Remove this member because the team has been removed."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:217
+#: bluebottle/time_based/states/teams.py:212
 msgid "Re-add member to team."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:227
+#: bluebottle/time_based/states/teams.py:222
 msgid "Withdraw from this team."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:234
+#: bluebottle/time_based/states/teams.py:229
 msgid "Re-apply"
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:235
-#: bluebottle/time_based/states/teams.py:255
+#: bluebottle/time_based/states/teams.py:230
 msgid "re-applied"
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:238
+#: bluebottle/time_based/states/teams.py:233
 msgid "Re-apply to team."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:245
-msgid "Auto withdraw"
-msgstr ""
-
-#: bluebottle/time_based/states/teams.py:248
-msgid "Withdraw this team member, because the team has withdrawn."
-msgstr ""
-
-#: bluebottle/time_based/states/teams.py:254
-msgid "Auto re-apply"
-msgstr ""
-
-#: bluebottle/time_based/states/teams.py:257
-msgid "Re-apply this team member, because the team has rejoined."
-msgstr ""
-
-#: bluebottle/time_based/states/teams.py:265
+#: bluebottle/time_based/states/teams.py:242
 msgid "Reject user from this team."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:271
+#: bluebottle/time_based/states/teams.py:248
 msgid "accept"
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:273
+#: bluebottle/time_based/states/teams.py:250
 msgid "Accept user to team."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:283
+#: bluebottle/time_based/states/teams.py:260
 msgid "Cancel this team member, because the team is cancelled."
 msgstr ""
 
-#: bluebottle/time_based/states/teams.py:292
+#: bluebottle/time_based/states/teams.py:269
 msgid "Restore this team member, because the team is restored."
 msgstr ""
 
@@ -13437,7 +13357,6 @@ msgstr ""
 #: bluebottle/time_based/templates/admin/adjust_participant.html:10
 #: bluebottle/time_based/templates/admin/check_preparation_time_contribution.html:10
 #: bluebottle/time_based/templates/admin/create_captain_team_member.html:10
-#: bluebottle/time_based/templates/admin/create_date_registration.html:10
 #: bluebottle/time_based/templates/admin/create_deadline_participant.html:10
 #: bluebottle/time_based/templates/admin/create_deadline_registration.html:10
 #: bluebottle/time_based/templates/admin/create_deadline_time_contribution.html:10
@@ -13501,18 +13420,6 @@ msgstr ""
 msgid ""
 "\n"
 "    Add the team captain as a team member.\n"
-msgstr ""
-
-#: bluebottle/time_based/templates/admin/create_date_registration.html:2
-msgid "Create or assign a registration"
-msgstr ""
-
-#: bluebottle/time_based/templates/admin/create_date_registration.html:5
-#, python-format
-msgid ""
-"\n"
-"    Create or assign a registration for %(instance.user)s for "
-"\"%(instance.activity)s\"\n"
 msgstr ""
 
 #: bluebottle/time_based/templates/admin/create_deadline_participant.html:2
@@ -14216,37 +14123,29 @@ msgctxt "platform-email"
 msgid "Contribute"
 msgstr ""
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:8
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:7
 #, python-format
 msgctxt "platform-email"
 msgid ""
-"\n"
-"                        Expect to spend around %(duration)s hour during the "
-"set period, although the actual time may vary.  If no period is defined, "
-"then you can contribute at anytime that suits you.\n"
-"                    "
-msgstr ""
+"Expect to spend around %(duration)s hour during the set period, although the "
+"actual time may vary.  If no period is defined, then you can contribute at "
+"anytime that suits you."
+msgid_plural ""
+"Expect to spend around %(duration)s hours during the set period, although "
+"the actual time may vary.  If no period is defined, then you can contribute "
+"at anytime that suits you."
+msgstr[0] ""
+msgstr[1] ""
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:12
-#, python-format
-msgctxt "platform-email"
-msgid ""
-"\n"
-"                        Expect to spend around %(duration)s hours during the "
-"set period, although the actual time may vary.  If no period is defined, "
-"then you can contribute at anytime that suits you.\n"
-"                    "
-msgstr ""
-
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:19
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:17
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:15
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:19
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_schedule.html:11
 msgctxt "platform-email"
 msgid "Hour registration"
 msgstr ""
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:20
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:18
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:16
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:20
 #: bluebottle/time_based/templates/mails/messages/partial/whats_next_schedule.html:12
 msgctxt "platform-email"
 msgid ""
@@ -14260,20 +14159,22 @@ msgstr ""
 #, python-format
 msgctxt "platform-email"
 msgid ""
-"\n"
-"                    Expect to spend around %(duration)s hour(s) every "
-"%(period)s, although the actual time may vary.\n"
-"                "
-msgstr ""
+"Expect to spend around %(duration)s hour every %(period)s, although the "
+"actual time may vary."
+msgid_plural ""
+"Expect to spend around %(duration)s hours every %(period)s, although the "
+"actual time may vary."
+msgstr[0] ""
+msgstr[1] ""
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:12
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:29
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:14
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:31
 msgctxt "platform-email"
 msgid "Update"
 msgstr ""
 
-#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:13
-#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:30
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:15
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:32
 msgctxt "platform-email"
 msgid ""
 "If you would like to stop contributing to the activity, make sure you stop "
@@ -14352,7 +14253,7 @@ msgid ""
 msgstr ""
 
 #: bluebottle/time_based/templates/mails/messages/participant_applied.html:17
-#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:39
+#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:35
 #: bluebottle/time_based/templates/mails/messages/registrations/user_applied.html:17
 msgctxt "platform-email"
 msgid ""
@@ -14596,27 +14497,19 @@ msgstr ""
 msgid "You can participate at the place and time indicated below:"
 msgstr ""
 
-#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:25
+#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:24
 #, python-format
 msgctxt "platform-email"
 msgid ""
-"\n"
-"                        Once accepted, you are expected to spend around "
-"%(duration)s hour during the set period, although the actual time may vary. "
-"If no period is defined, then you can contribute at anytime that suits you.\n"
-"                    "
-msgstr ""
-
-#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:29
-#, python-format
-msgctxt "platform-email"
-msgid ""
-"\n"
-"                        Once accepted, you are expected to spend around "
-"%(duration)s hours during the set period, although the actual time may vary. "
-"If no period is defined, then you can contribute at anytime that suits you.\n"
-"                    "
-msgstr ""
+"Once accepted, you are expected to spend around %(duration)s hour during the "
+"set period, although the actual time may vary. If no period is defined, then "
+"you can contribute at anytime that suits you."
+msgid_plural ""
+"Once accepted, you are expected to spend around %(duration)s hours during "
+"the set period, although the actual time may vary. If no period is defined, "
+"then you can contribute at anytime that suits you."
+msgstr[0] ""
+msgstr[1] ""
 
 #: bluebottle/time_based/templates/mails/messages/registrations/manager_registration_created.html:5
 #, python-format
@@ -14730,11 +14623,13 @@ msgstr ""
 #, python-format
 msgctxt "platform-email"
 msgid ""
-"\n"
-"                    Once accepted, you are expected to spend around "
-"%(duration)s hour(s) every %(period)s, although the actual time may vary.\n"
-"                "
-msgstr ""
+"Once accepted, you are expected to spend around %(duration)s hour every "
+"%(period)s, although the actual time may vary."
+msgid_plural ""
+"Once accepted, you are expected to spend around %(duration)s hours every "
+"%(period)s, although the actual time may vary."
+msgstr[0] ""
+msgstr[1] ""
 
 #: bluebottle/time_based/templates/mails/messages/registrations/schedule/team_accepted.html:6
 #, python-format
@@ -14817,12 +14712,15 @@ msgstr ""
 #, python-format
 msgctxt "platform-email"
 msgid ""
-"\n"
-"      <p>You have restarted your contribution to \"%(title)s\".</p>\n"
-"      <p>Good to have you on board again! You are expected to contribute "
-"approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
-"    "
-msgstr ""
+"<p>You have restarted your contribution to \"%(title)s\".</p> <p>Good to "
+"have you on board again! You are expected to contribute approximately "
+"<b>%(duration)s hour every %(period)s</b>.</p>"
+msgid_plural ""
+"<p>You have restarted your contribution to \"%(title)s\".</p> <p>Good to "
+"have you on board again! You are expected to contribute approximately "
+"<b>%(duration)s hours every %(period)s</b>.</p>"
+msgstr[0] ""
+msgstr[1] ""
 
 #: bluebottle/time_based/templates/mails/messages/registrations/user_stopped.html:5
 #, python-format
@@ -15045,16 +14943,6 @@ msgid ""
 "<p>You can view your team on the activity detail page.</p>\n"
 msgstr ""
 
-#: bluebottle/time_based/templates/mails/messages/teams/user_team_readded.html:4
-#, python-format
-msgctxt "platform-email"
-msgid ""
-"\n"
-"<p>Your team has been re-added to the activity \"%(title)s\".</p>\n"
-"\n"
-"<p>You can view your team on the activity detail page.</p>\n"
-msgstr ""
-
 #: bluebottle/time_based/templates/mails/messages/teams/user_team_removed.html:4
 #, python-format
 msgctxt "platform-email"
@@ -15090,11 +14978,6 @@ msgid ""
 "\n"
 "    Invite your team members if you haven’t done so already!\n"
 "  "
-msgstr ""
-
-#: bluebottle/time_based/templates/mails/messages/teams/user_team_scheduled.html:23
-msgctxt "platform-email"
-msgid "You can invite people to your team and let them join your team."
 msgstr ""
 
 #: bluebottle/time_based/templates/mails/messages/teams/user_team_withdrew.html:4
@@ -15142,18 +15025,6 @@ msgid ""
 "\n"
 "    <b>Scheduled details:</b>\n"
 "  "
-msgstr ""
-
-#: bluebottle/time_based/templates/mails/messages/teams/user_teammember_team_withdrew.html:4
-#, python-format
-msgctxt "platform-email"
-msgid ""
-"\n"
-"<p>%(name)s has withdrawn your team from the activity \"%(title)s\".</p>\n"
-"\n"
-"<p>Don’t worry, there are more activities out there that need your help. "
-"Head over to the activity overview page to see if there is something for you."
-"</p>\n"
 msgstr ""
 
 #: bluebottle/time_based/templates/mails/messages/teams/user_teammember_withdrew.html:4
@@ -15643,6 +15514,224 @@ msgstr ""
 
 #: bluebottle/voting/views.py:54
 msgid "You have already voted in this poll"
+msgstr ""
+
+#: bluebottle/activities/states.py:243
+msgid "Automatically publish activity when initiative is approved"
+msgstr ""
+
+#: bluebottle/activities/states.py:245
+msgid "Auto-publish"
+msgstr ""
+
+#: bluebottle/activities/states.py:256
+msgid ""
+"The activity will be visible in the frontend and people can apply to the "
+"activity."
+msgstr ""
+
+#: bluebottle/bb_accounts/models.py:143
+msgid "In person"
+msgstr ""
+
+#: bluebottle/bb_accounts/models.py:144
+msgid "Both"
+msgstr ""
+
+#: bluebottle/bb_accounts/models.py:193
+msgid "Show online activities"
+msgstr ""
+
+#: bluebottle/initiatives/templates/mails/messages/initiator/initiative_approved.html:5
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"        Good news, your initiative \"%(title)s\" has been approved!\n"
+"        People can now join your activities. No activities yet? This is the "
+"perfect\n"
+"        moment to create one (or two), so people can help you reach your "
+"initiative’s goal.\n"
+"    "
+msgstr ""
+
+#: bluebottle/time_based/messages/registrations.py:187
+msgctxt "platform-email"
+msgid "months"
+msgstr ""
+
+#: bluebottle/time_based/messages/registrations.py:212
+#, python-brace-format
+msgctxt "platform-email"
+msgid "Your team's application for \"{title}\" is being reviewed"
+msgstr ""
+
+#: bluebottle/time_based/messages/teams.py:213
+#, python-brace-format
+msgctxt "platform-email"
+msgid "Your team has withdrawn from the activity \"{title}\""
+msgstr ""
+
+#: bluebottle/time_based/models.py:741
+msgid "participant limit per team"
+msgstr ""
+
+#: bluebottle/time_based/models.py:742
+msgid ""
+"Number of participants that can join each team. Leave empty for no limit."
+msgstr ""
+
+#: bluebottle/time_based/models.py:1656
+msgid "participant limit for this team"
+msgstr ""
+
+#: bluebottle/time_based/models.py:1658
+msgid ""
+"Number of participants that can join this team. Leave empty to use the "
+"participant limit per team of the activity."
+msgstr ""
+
+#: bluebottle/time_based/models.py:2093
+#, python-brace-format
+msgid "Slot {start}"
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:162
+msgid "Withdrawn with team"
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:164
+msgid "This team member is withdrawn, because the team has withdrawn."
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:245
+msgid "Auto withdraw"
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:248
+msgid "Withdraw this team member, because the team has withdrawn."
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:254
+msgid "Auto re-apply"
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:257
+msgid "Re-apply this team member, because the team has rejoined."
+msgstr ""
+
+#: bluebottle/time_based/templates/admin/create_date_registration.html:2
+msgid "Create or assign a registration"
+msgstr ""
+
+#: bluebottle/time_based/templates/admin/create_date_registration.html:5
+#, python-format
+msgid ""
+"\n"
+"    Create or assign a registration for %(instance.user)s for "
+"\"%(instance.activity)s\"\n"
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:8
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                        Expect to spend around %(duration)s hour during the "
+"set period, although the actual time may vary.  If no period is defined, "
+"then you can contribute at anytime that suits you.\n"
+"                    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:12
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                        Expect to spend around %(duration)s hours during the "
+"set period, although the actual time may vary.  If no period is defined, "
+"then you can contribute at anytime that suits you.\n"
+"                    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:7
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                    Expect to spend around %(duration)s hour(s) every "
+"%(period)s, although the actual time may vary.\n"
+"                "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:25
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                        Once accepted, you are expected to spend around "
+"%(duration)s hour during the set period, although the actual time may vary. "
+"If no period is defined, then you can contribute at anytime that suits you.\n"
+"                    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:29
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                        Once accepted, you are expected to spend around "
+"%(duration)s hours during the set period, although the actual time may vary. "
+"If no period is defined, then you can contribute at anytime that suits you.\n"
+"                    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:24
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                    Once accepted, you are expected to spend around "
+"%(duration)s hour(s) every %(period)s, although the actual time may vary.\n"
+"                "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:5
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"      <p>You have restarted your contribution to \"%(title)s\".</p>\n"
+"      <p>Good to have you on board again! You are expected to contribute "
+"approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
+"    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/teams/user_team_readded.html:4
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"<p>Your team has been re-added to the activity \"%(title)s\".</p>\n"
+"\n"
+"<p>You can view your team on the activity detail page.</p>\n"
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/teams/user_team_scheduled.html:23
+msgctxt "platform-email"
+msgid "You can invite people to your team and let them join your team."
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/teams/user_teammember_team_withdrew.html:4
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"<p>%(name)s has withdrawn your team from the activity \"%(title)s\".</p>\n"
+"\n"
+"<p>Don’t worry, there are more activities out there that need your help. "
+"Head over to the activity overview page to see if there is something for you."
+"</p>\n"
 msgstr ""
 
 #: tenants/goodup-nl/settings.py:27

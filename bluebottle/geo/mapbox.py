@@ -79,10 +79,10 @@ def lookup_by_mapbox_id(mapbox_id, language=None):
     })
 
 
-def mapbox_id_for_position(position):
-    """Area-level (neighborhood, locality or place) Mapbox id for a point, or None."""
+def feature_for_position(position):
+    """Area-level (neighborhood, locality or place) Mapbox feature for a point, or None."""
     try:
-        feature = first_feature(geocode_request('/reverse', {
+        return first_feature(geocode_request('/reverse', {
             'longitude': position.x,
             'latitude': position.y,
             'types': 'neighborhood,locality,place',
@@ -91,7 +91,6 @@ def mapbox_id_for_position(position):
         }))
     except requests.RequestException:
         return None
-    return feature_mapbox_id(feature)
 
 
 def _language_keys(language):

@@ -31,6 +31,7 @@ from bluebottle.funding.tests.factories import BudgetLineFactory, FundingFactory
 from bluebottle.funding_stripe.tests.base import FundingStripeMixin
 from bluebottle.funding_stripe.tests.factories import ExternalAccountFactory, StripePayoutAccountFactory
 from bluebottle.geo.models import Geolocation
+from bluebottle.geo.tests.mapbox_fixtures import MAPBOX_V6_ADDRESS_FEATURE
 from bluebottle.grant_management.tests.factories import GrantApplicationFactory
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.segments.tests.factories import SegmentFactory
@@ -373,10 +374,10 @@ class LinkTestCase(ActivityPubTestCase):
     def setUp(self):
         super().setUp()
         patcher = mock.patch(
-            'bluebottle.activity_links.serializers.mapbox_id_for_position',
+            'bluebottle.activity_links.serializers.feature_for_position',
             return_value=None
         )
-        patcher.start()
+        self.feature_for_position = patcher.start()
         self.addCleanup(patcher.stop)
 
     def test_follow(self):
@@ -437,6 +438,15 @@ class LinkTestCase(ActivityPubTestCase):
             location = self.model.slots.get().location
         return location
 
+    def get_link_location(self):
+        link = LinkedActivity.objects.get()
+        event = Event.objects.get()
+
+        if hasattr(event, 'sub_event') and event.sub_event.exists():
+            # Date activities carry their location on the slots
+            return link.slots.get().location
+        return link.location
+
     def test_link_location(self):
         @httmock.urlmatch(netloc='test.localhost')
         def image_mock(url, request):
@@ -451,15 +461,12 @@ class LinkTestCase(ActivityPubTestCase):
 
         with LocalTenant(self.other_tenant):
             event = Event.objects.get()
-            link = LinkedActivity.objects.get()
 
             if hasattr(event, 'sub_event') and event.sub_event.exists():
-                # Date activities carry their location on the slots
                 event_location = event.sub_event.get().location
-                link_location = link.slots.get().location
             else:
                 event_location = event.location
-                link_location = link.location
+            link_location = self.get_link_location()
 
             # Geo points are stored as (longitude, latitude)
             self.assertIsNotNone(event_location)
@@ -469,6 +476,32 @@ class LinkTestCase(ActivityPubTestCase):
             self.assertIsNotNone(link_location)
             self.assertEqual(link_location.position.y, location.position.y)
             self.assertEqual(link_location.position.x, location.position.x)
+
+    def test_link_location_gets_geofeatures(self):
+        self.feature_for_position.return_value = MAPBOX_V6_ADDRESS_FEATURE
+
+        @httmock.urlmatch(netloc='test.localhost')
+        def image_mock(url, request):
+            return self.mock_response
+
+        # A partner without Mapbox doesn't send an identifier for the location
+        with mock.patch(
+            'bluebottle.activity_pub.serializers.fields.mapbox_id_from_federated_identifiers',
+            return_value=None
+        ), httmock.HTTMock(image_mock):
+            self.test_publish()
+
+        if not self.source_location:
+            return
+
+        with LocalTenant(self.other_tenant):
+            link_location = self.get_link_location()
+
+            self.assertEqual(
+                link_location.mapbox_id, MAPBOX_V6_ADDRESS_FEATURE['properties']['mapbox_id']
+            )
+            self.assertTrue(link_location.geofeatures.exists())
+            self.feature_for_position.assert_called()
 
     def test_link_notifies_source_platform(self):
         self.test_link()

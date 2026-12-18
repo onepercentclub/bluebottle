@@ -20,7 +20,7 @@ from bluebottle.activity_pub.serializers.fields import MapboxIdField
 from bluebottle.files.models import Image
 from bluebottle.files.serializers import IMAGE_SIZES, ImageField, ImageSerializer
 from bluebottle.fsm.serializers import CurrentStatusField
-from bluebottle.geo.mapbox import mapbox_id_for_position
+from bluebottle.geo.mapbox import feature_for_position, feature_mapbox_id
 from bluebottle.geo.models import Geolocation, Country
 from bluebottle.geo.serializers import GeolocationSerializer, PointSerializer
 from bluebottle.utils.fields import RichTextField
@@ -112,23 +112,42 @@ class LinkedLocationSerializer(GeolocationSerializer):
         )
 
 
-def add_mapbox_id(location_data, current=None):
-    # Partners without Mapbox can't send an id; without one the location gets no geofeatures
+def save_location(location_data, instance=None):
+    """
+    Create, or update `instance` from, the location data of a linked activity.
+
+    Without an identifier from the partner, one reverse geocode gives the feature. It is passed
+    to `save` so the geofeatures are synced without a second Mapbox request.
+    """
+    location_data = dict(location_data)
     position = location_data.get('position')
-    if location_data.get('mapbox_id') or not position:
-        return location_data
+    lookup_failed = False
+    feature = None
 
     if (
-        current and current.mapbox_id and current.position
-        and (round(current.position.x, 6), round(current.position.y, 6)) ==
-        (round(position.x, 6), round(position.y, 6))
+        position
+        and not location_data.get('mapbox_id')
+        and not (
+            instance and instance.mapbox_id and instance.position
+            and instance.position.equals_exact(position, tolerance=1e-6)
+        )
     ):
-        return location_data
+        feature = feature_for_position(position)
+        # Never keep the id of the place the location has moved away from
+        location_data['mapbox_id'] = feature_mapbox_id(feature)
+        lookup_failed = feature is None
 
-    mapbox_id = mapbox_id_for_position(position)
-    if mapbox_id:
-        location_data['mapbox_id'] = mapbox_id
-    return location_data
+    location = instance or Geolocation()
+    for key, value in location_data.items():
+        setattr(location, key, value)
+    location.save(mapbox_feature=feature)
+
+    if lookup_failed and instance:
+        location.geofeatures.clear()
+        Geolocation.objects.filter(pk=location.pk).update(geofeature=None)
+        location.geofeature = None
+
+    return location
 
 
 class BaseLinkedActivitySerializer(serializers.ModelSerializer):
@@ -149,7 +168,7 @@ class BaseLinkedActivitySerializer(serializers.ModelSerializer):
 
         location_data = validated_data.pop('location', None)
         if location_data:
-            validated_data['location'] = Geolocation.objects.create(**add_mapbox_id(location_data))
+            validated_data['location'] = save_location(location_data)
 
         return super().create(validated_data)
 
@@ -164,15 +183,9 @@ class BaseLinkedActivitySerializer(serializers.ModelSerializer):
 
         location_data = validated_data.pop('location', None)
         if location_data:
-            location_instance = getattr(instance, 'location', None)
-            if location_instance:
-                add_mapbox_id(location_data, current=location_instance)
-                for k, v in location_data.items():
-                    setattr(location_instance, k, v)
-                location_instance.save()
-                validated_data['location'] = location_instance
-            else:
-                validated_data['location'] = Geolocation.objects.create(**add_mapbox_id(location_data))
+            validated_data['location'] = save_location(
+                location_data, instance=getattr(instance, 'location', None)
+            )
 
         return super().update(instance, validated_data)
 

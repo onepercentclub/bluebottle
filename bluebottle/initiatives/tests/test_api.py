@@ -105,10 +105,12 @@ class InitiativeListAPITestCase(InitiativeAPITestCase):
         self.assertEqual(initiative.organization, membership.organization)
         self.assertTrue(initiative.has_organization)
 
-    def test_create_member_organization_cannot_be_changed(self):
-        membership = OrganizationMemberFactory.create(member=self.owner)
-        initiative = self.create_with_organization(OrganizationFactory.create())
-        self.assertEqual(initiative.organization, membership.organization)
+    def test_create_member_can_pick_other_organization(self):
+        OrganizationMemberFactory.create(member=self.owner)
+        other = OrganizationFactory.create()
+        initiative = self.create_with_organization(other)
+        self.assertEqual(initiative.organization, other)
+        self.assertTrue(initiative.has_organization)
 
     def test_create_without_membership_picks_organization(self):
         other = OrganizationFactory.create()
@@ -328,14 +330,15 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.initiative.refresh_from_db()
 
-    def test_patch_member_organization_cannot_be_changed(self):
+    def test_patch_member_organization_can_be_changed(self):
         membership = OrganizationMemberFactory.create(member=self.owner)
+        other = OrganizationFactory.create()
         self.initiative.has_organization = True
         self.initiative.organization = membership.organization
         self.initiative.save()
 
-        self.patch_organization(OrganizationFactory.create())
-        self.assertEqual(self.initiative.organization, membership.organization)
+        self.patch_organization(other)
+        self.assertEqual(self.initiative.organization, other)
 
     def test_patch_member_other_organization_stays_editable(self):
         OrganizationMemberFactory.create(member=self.owner)

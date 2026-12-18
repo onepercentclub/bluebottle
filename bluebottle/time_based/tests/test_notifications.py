@@ -1057,6 +1057,13 @@ class TeamSlotMessagesNotificationTestCase(TeamNotificationTestCase):
         self.assertActionTitle('View team')
         self.assertNotIn('attachments', self.message.get_context(self.member))
 
+    def test_user_team_unscheduled_skips_inactive_members(self):
+        TeamMemberFactory.create(team=self.team, status='withdrawn')
+        self.slot.start = None
+        self.message_class = UserTeamUnscheduledNotification
+        self.create()
+        self.assertRecipients([self.member])
+
     def test_captain_team_unscheduled(self):
         self.slot.start = None
         self.message_class = CaptainTeamUnscheduledNotification

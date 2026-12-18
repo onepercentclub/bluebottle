@@ -1,4 +1,3 @@
-import hashlib
 import os
 from builtins import object
 
@@ -12,6 +11,7 @@ from sorl.thumbnail import default
 from PIL import UnidentifiedImageError, ImageOps
 
 from bluebottle.files.models import Document, Image, PrivateDocument
+from bluebottle.files.utils import reverse_image
 from bluebottle.utils.utils import reverse_signed
 
 
@@ -166,7 +166,6 @@ class ImageSerializer(DocumentSerializer):
             pass
 
     def get_links(self, obj):
-        hash = hashlib.md5(obj.file.name.encode('utf-8')).hexdigest()
         sizes = dict(original=ORIGINAL_SIZE, **self.sizes)
         if self.relationship:
             parent = getattr(obj, self.relationship).first()
@@ -174,14 +173,14 @@ class ImageSerializer(DocumentSerializer):
                 return dict(
                     (
                         key,
-                        reverse(self.content_view_name, args=(parent.pk, size,)) + '?_={}'.format(hash)
+                        reverse_image(self.content_view_name, (parent.pk, size,), file_name=obj.file.name)
                     ) for key, size in list(sizes.items())
                 )
         else:
             return dict(
                 (
                     key,
-                    reverse('upload-image-preview', args=(obj.id, size)) + '?_={}'.format(hash)
+                    reverse_image('upload-image-preview', (obj.id, size), file_name=obj.file.name)
                 ) for key, size in list(sizes.items())
             )
 

@@ -15,6 +15,7 @@ from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.utils import BluebottleTestCase, APITestCase
+from bluebottle.utils.utils import reverse_signed
 
 
 class LinkedActivityImageAPITestCase(BluebottleTestCase):
@@ -27,7 +28,7 @@ class LinkedActivityImageAPITestCase(BluebottleTestCase):
         )
 
     def test_linked_activity_image_endpoint(self):
-        url = reverse(
+        url = reverse_signed(
             'activity-links:image',
             args=(self.linked.pk, '200x200'),
         )
@@ -35,7 +36,7 @@ class LinkedActivityImageAPITestCase(BluebottleTestCase):
         self.assertEqual(response.status_code, status.HTTP_302_FOUND)
 
     def test_linked_activity_image_not_found(self):
-        url = reverse('activity-links:image', args=(99999, '200x200'))
+        url = reverse_signed('activity-links:image', args=(99999, '200x200'))
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 

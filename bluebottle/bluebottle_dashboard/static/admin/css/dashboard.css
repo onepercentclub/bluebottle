@@ -774,3 +774,15 @@ a.button, a.button:hover {
 .js-inline-admin-formset span.delete {
     display: none;
 }
+
+#changelist .actions span.all,
+#changelist .actions span.action-counter,
+#changelist .actions span.clear,
+#changelist .actions span.question {
+    display: inline-block;
+    padding-right: 16px;
+}
+
+#changelist .actions span.hidden {
+    display: none;
+}

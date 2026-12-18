@@ -79,6 +79,10 @@ JET_SIDE_MENU_ITEMS = [
                 "name": "time_based.scheduleactivity",
                 "permissions": ["time_based.change_scheduleactivity"],
             },
+            {
+                "name": "time_based.team",
+                "permissions": ["time_based.change_team"],
+            },
             {"name": "time_based.skill", "permissions": ["time_based.change_skill"]},
             {
                 "name": "time_based.interest",

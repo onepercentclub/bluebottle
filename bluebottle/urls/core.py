@@ -36,10 +36,6 @@ urlpatterns = [
         include('bluebottle.geo.urls.api')
     ),
     path(
-        'api/news/',
-        include('bluebottle.news.urls.api')
-    ),
-    path(
         'api/utils/',
         include('bluebottle.utils.urls.api')
     ),
@@ -80,6 +76,10 @@ urlpatterns = [
     path(
         'api/deeds',
         include('bluebottle.deeds.urls.api')
+    ),
+    path(
+        'api/notifications',
+        include('bluebottle.notifications.urls.api')
     ),
     path(
         'api/collect',

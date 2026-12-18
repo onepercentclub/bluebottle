@@ -48,7 +48,6 @@ class SettingsView(views.APIView):
                         'background': member_settings['background'],
                         'login_methods': member_settings['login_methods'],
                         'session_only': member_settings['session_only'],
-                        'email_domains': member_settings['email_domains'],
                         'confirm_signup': member_settings['confirm_signup'],
                         'consent_link': member_settings['consent_link'],
                         'request_access_method': member_settings['request_access_method'],

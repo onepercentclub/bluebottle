@@ -2,29 +2,11 @@ from django.urls import path
 from django.urls import re_path
 
 from bluebottle.geo.views import (
-    CountryList, CountryDetail, LocationList, GeolocationList, OfficeList, OfficeDetail,
-    PlaceList, PlaceDetail, NewCountryList
+    GeolocationList, OfficeList, OfficeDetail,
+    PlaceList, PlaceDetail, CountryList
 )
 
 urlpatterns = [
-    path(
-        'countries/',
-        CountryList.as_view(),
-        name='country-list'
-    ),
-    path(
-        'countries/<int:pk>',
-        CountryDetail.as_view(),
-        name='country-detail'
-    ),
-
-    # Remove this after we deployed json-api office locations
-    path(
-        'locations/',
-        LocationList.as_view(),
-        name='location-list'
-    ),
-
     path(
         'offices/',
         OfficeList.as_view(),
@@ -56,7 +38,7 @@ urlpatterns = [
 
     path(
         'countries-list/',
-        NewCountryList.as_view(),
-        name='new-country-list'
+        CountryList.as_view(),
+        name='country-list'
     ),
 ]

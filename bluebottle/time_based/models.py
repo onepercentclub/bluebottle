@@ -3,18 +3,6 @@ import uuid
 from urllib.parse import urlencode
 
 import pytz
-from django.contrib.contenttypes.fields import GenericRelation
-from django.core.exceptions import ObjectDoesNotExist
-from django.core.validators import MaxValueValidator
-from django.db import connection
-from django.db.models import Q, Sum
-from django.urls import reverse
-from django.utils import timezone
-from djchoices.choices import DjangoChoices, ChoiceItem
-from parler.models import TranslatableModel, TranslatedFields
-from polymorphic.models import PolymorphicModel
-from timezonefinder import TimezoneFinder
-
 from bluebottle.activities.models import Activity, Contributor, Contribution
 from bluebottle.files.fields import PrivateDocumentField
 from bluebottle.fsm.triggers import TriggerMixin
@@ -30,6 +18,17 @@ from bluebottle.time_based.validators import (
 from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.widgets import get_human_readable_duration
+from django.contrib.contenttypes.fields import GenericRelation
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.validators import MaxValueValidator
+from django.db import connection
+from django.db.models import Q, Sum
+from django.urls import reverse
+from django.utils import timezone
+from djchoices.choices import DjangoChoices, ChoiceItem
+from parler.models import TranslatableModel, TranslatedFields
+from polymorphic.models import PolymorphicModel
+from timezonefinder import TimezoneFinder
 
 tf = TimezoneFinder()
 
@@ -268,6 +267,13 @@ class DateActivity(TimeBasedActivity):
             self.slots.model.activity_pub_publishable_q()
         ).distinct().order_by('start', 'id')
 
+    def upcoming_slots(self):
+        if not self.pk:
+            return DateActivitySlot.objects.none()
+        return self.slots.filter(
+            models.Q(start__gt=timezone.now()) | models.Q(start__isnull=True)
+        )
+
     @property
     def active_durations(self):
         # Avoid the effects of activity setting duration status directly, participants should do that
@@ -462,7 +468,7 @@ class ActivitySlot(TriggerMixin, ValidatedModelMixin, models.Model):
         if self.pk:
             return self.participants.filter(
                 status__in=['new', 'accepted', 'succeeded']
-            )
+            ).exclude(registration__status='new')
         else:
             return []
 
@@ -1184,6 +1190,15 @@ class DateParticipant(Participant):
     document = PrivateDocumentField(
         blank=True, null=True, view_name="date-participant-document"
     )
+
+    @property
+    def slot_contributions(self):
+        if self.pk:
+            return self.contributions.filter(
+                timecontribution__contribution_type=ContributionTypeChoices.date
+            )
+        else:
+            return []
 
     @property
     def answer(self):

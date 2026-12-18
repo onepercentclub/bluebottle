@@ -318,7 +318,7 @@ class RegisteredDateActivityAdminTestCase(BluebottleAdminTestCase):
         super().setUp()
         self.app.set_user(self.staff_member)
         self.activity = RegisteredDateActivityFactory.create(initiative=None)
-        RegisteredDateParticipantFactory.create(activity=self.activity)
+        self.participant = RegisteredDateParticipantFactory.create(activity=self.activity)
         self.initiative = InitiativeFactory.create(status='approved')
         self.url = reverse('admin:time_based_registereddateactivity_change', args=(self.activity.id,))
 
@@ -332,6 +332,9 @@ class RegisteredDateActivityAdminTestCase(BluebottleAdminTestCase):
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.initiative, self.initiative)
         self.assertEqual(self.activity.status, 'draft')
+        self.participant.refresh_from_db()
+        self.assertEqual(self.participant.status, 'new')
+        self.assertEqual(self.activity.organizer.status, 'new')
 
 
 class DateActivityAdminScenarioTestCase(BluebottleAdminTestCase):

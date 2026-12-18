@@ -425,35 +425,6 @@ class DateActivityTriggers(TimeBasedTriggers):
         ),
 
         TransitionTrigger(
-            DateStateMachine.auto_approve,
-            effects=[
-                TransitionEffect(
-                    DateStateMachine.succeed,
-                    conditions=[
-                        is_finished, has_participants
-                    ]
-                ),
-                TransitionEffect(
-                    DateStateMachine.expire,
-                    conditions=[
-                        is_finished, has_no_participants
-                    ]
-                ),
-            ]
-        ),
-
-        TransitionTrigger(
-            DateStateMachine.auto_publish,
-            effects=[
-                RelatedTransitionEffect(
-                    'organizer',
-                    OrganizerStateMachine.succeed,
-                    conditions=[has_organizer]
-                ),
-            ]
-        ),
-
-        TransitionTrigger(
             RegistrationActivityStateMachine.approve,
             effects=[
                 PublishAdoptionEffect,
@@ -719,12 +690,6 @@ class PeriodicActivityTriggers(RegistrationActivityTriggers):
     triggers = RegistrationActivityTriggers.triggers + [
         TransitionTrigger(
             PeriodicActivityStateMachine.publish,
-            effects=[
-                CreateFirstSlotEffect,
-            ]
-        ),
-        TransitionTrigger(
-            PeriodicActivityStateMachine.auto_publish,
             effects=[
                 CreateFirstSlotEffect,
             ]

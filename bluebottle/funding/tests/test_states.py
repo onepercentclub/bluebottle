@@ -66,7 +66,9 @@ class FundingStateMachineTests(BluebottleTestCase):
 
         funding.initiative.states.submit(save=True)
         funding.refresh_from_db()
+        self.assertEqual(funding.status, 'draft')
 
+        funding.states.submit(save=True)
         self.assertEqual(funding.status, 'submitted')
 
     def test_submit_missing_budget(self):

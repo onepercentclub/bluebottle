@@ -123,19 +123,6 @@ class CollectActivityTriggers(ActivityTriggers):
         ),
 
         TransitionTrigger(
-            CollectActivityStateMachine.auto_approve,
-            effects=[
-                TransitionEffect(CollectActivityStateMachine.reopen, conditions=[is_not_finished]),
-                TransitionEffect(
-                    CollectActivityStateMachine.succeed, conditions=[is_finished, has_contributors]
-                ),
-                TransitionEffect(
-                    CollectActivityStateMachine.expire, conditions=[is_finished, has_no_contributors]
-                ),
-            ]
-        ),
-
-        TransitionTrigger(
             CollectActivityStateMachine.publish,
             effects=[
                 PublishAdoptionEffect,

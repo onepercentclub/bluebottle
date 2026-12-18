@@ -1,6 +1,7 @@
 import json
 from django.urls import reverse
 
+from bluebottle.deeds.tests.factories import DeedFactory
 from bluebottle.offices.tests.factories import LocationFactory
 from bluebottle.test.utils import BluebottleAdminTestCase
 from bluebottle.time_based.models import DateActivity
@@ -55,6 +56,22 @@ class DateActivityAdminTestCase(BluebottleAdminTestCase):
 
         activity.refresh_from_db()
         self.assertEqual(activity.title, 'Reopened activity')
+        self.assertEqual(activity.status, 'draft')
+
+    def test_admin_deed_not_submit_when_complete(self):
+        activity = DeedFactory.create()
+        activity.initiative.states.submit()
+        activity.initiative.states.approve(save=True)
+
+        url = reverse('admin:deeds_deed_change', args=(activity.id,))
+        form = self.app.get(url).forms['deed_form']
+        form['title'] = 'Complete deed'
+        form['description'] = json.dumps({'html': 'Description', 'delta': ''})
+        page = form.submit()
+        self.assertEqual(page.status_int, 302)
+
+        activity.refresh_from_db()
+        self.assertEqual(activity.title, 'Complete deed')
         self.assertEqual(activity.status, 'draft')
 
     def test_admin_not_submit_when_incomplete(self):

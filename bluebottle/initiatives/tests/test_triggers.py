@@ -4,14 +4,7 @@ from django.core import mail
 from django.utils.timezone import now
 
 from bluebottle.activities.states import ActivityStateMachine
-from bluebottle.deeds.states import DeedStateMachine
 from bluebottle.deeds.tests.factories import DeedFactory
-from bluebottle.funding.states import FundingStateMachine
-from bluebottle.funding.tests.factories import FundingFactory
-from bluebottle.funding_stripe.tests.factories import (
-    ExternalAccountFactory,
-    StripePayoutAccountFactory,
-)
 from bluebottle.initiatives.messages.initiator import InitiativeSubmittedInitiatorMessage, \
     InitiativePublishedInitiatorMessage, InitiativeRejectedInitiatorMessage, InitiativeApprovedInitiatorMessage, \
     InitiativeCancelledInitiatorMessage
@@ -102,37 +95,24 @@ class InitiativeTriggerTestCase(TriggerTestCase):
         with self.execute():
             self.assertNotificationEffect(InitiativeApprovedInitiatorMessage)
 
-    def test_auto_submit_activity(self):
+    def test_submit_keeps_activity_in_draft(self):
         self.create()
         activity = DeedFactory.create(initiative=self.model)
 
-        self.model.states.submit()
-        with self.execute():
-            self.assertTransitionEffect(DeedStateMachine.auto_submit, activity)
+        self.model.states.submit(save=True)
 
-    def test_auto_submit_funding_activity(self):
+        activity.refresh_from_db()
+        self.assertEqual(activity.status, 'draft')
+
+    def test_approve_keeps_activity_in_draft(self):
         self.create()
-        activity = FundingFactory.create(initiative=self.model)
+        activity = DeedFactory.create(initiative=self.model)
 
-        self.model.states.submit()
-        with self.execute():
-            self.assertNoTransitionEffect(FundingStateMachine.auto_submit, activity)
+        self.model.states.submit(save=True)
+        self.model.states.approve(save=True)
 
-    def test_auto_submit_funding_activity_complete(self):
-        self.create()
-        activity = FundingFactory.create(
-            initiative=self.model,
-            bank_account=ExternalAccountFactory.create(
-                status="verified",
-                connect_account=StripePayoutAccountFactory.create(
-                    status="verified", account_id='test-account-id'
-                ),
-            ),
-        )
-
-        self.model.states.submit()
-        with self.execute():
-            self.assertNoTransitionEffect(FundingStateMachine.auto_submit, activity)
+        activity.refresh_from_db()
+        self.assertEqual(activity.status, 'draft')
 
     def test_cancel_initiative_cancels_date_activity(self):
         """Test that cancelling an Initiative auto-cancels all DateActivities"""

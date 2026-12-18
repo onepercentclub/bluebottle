@@ -1,0 +1,8 @@
+{% extends "mails/messages/participant_base.html" %}
+{% load i18n %}
+
+{% block message %}{% blocktrans context 'platform-email' %}
+<p>Your team has been unscheduled for the activity "{{ title }}".</p>
+
+<p>The planned date, time or location has been removed, so you don't need to show up as planned. We'll let you know when your team is scheduled again.</p>
+{% endblocktrans %}{% endblock %}

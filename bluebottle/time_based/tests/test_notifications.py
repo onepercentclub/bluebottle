@@ -43,6 +43,7 @@ from bluebottle.time_based.messages.teams import (
     UserTeamMemberRemovedNotification, UserTeamMemberWithdrewNotification,
     UserTeamMemberScheduledNotification, UserTeamDetailsChangedNotification,
     CaptainTeamDetailsChangedNotification, UserTeamMemberTeamWithdrewNotification,
+    UserTeamUnscheduledNotification, CaptainTeamUnscheduledNotification,
     CaptainTeamFullNotification, CaptainTeamReopenedNotification,
 )
 from bluebottle.time_based.tests.factories import (
@@ -1030,6 +1031,51 @@ class TeamSlotMessagesNotificationTestCase(TeamNotificationTestCase):
         )
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
+
+    def test_captain_team_details_changed_without_start_has_no_attachment(self):
+        self.slot.start = None
+        self.message_class = CaptainTeamDetailsChangedNotification
+        self.create()
+        self.assertNotIn('attachments', self.message.get_context(self.captain))
+
+    def test_user_team_details_changed_without_start_has_no_attachment(self):
+        self.slot.start = None
+        self.message_class = UserTeamDetailsChangedNotification
+        self.create()
+        self.assertNotIn('attachments', self.message.get_context(self.member))
+
+    def test_user_team_unscheduled(self):
+        self.slot.start = None
+        self.message_class = UserTeamUnscheduledNotification
+        self.create()
+        self.assertRecipients([self.member])
+        self.assertSubject('Your team has been unscheduled for the activity "Save the world!"')
+        self.assertBodyContains('Your team has been unscheduled for the activity "Save the world!".')
+        self.assertBodyContains(
+            "The planned date, time or location has been removed, so you don't need to show up as planned."
+        )
+        self.assertBodyContains("We'll let you know when your team is scheduled again.")
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('View team')
+        self.assertNotIn('attachments', self.message.get_context(self.member))
+
+    def test_user_team_unscheduled_skips_inactive_members(self):
+        TeamMemberFactory.create(team=self.team, status='withdrawn')
+        self.slot.start = None
+        self.message_class = UserTeamUnscheduledNotification
+        self.create()
+        self.assertRecipients([self.member])
+
+    def test_captain_team_unscheduled(self):
+        self.slot.start = None
+        self.message_class = CaptainTeamUnscheduledNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team has been unscheduled for the activity "Save the world!"')
+        self.assertBodyContains('Your team has been unscheduled for the activity "Save the world!".')
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('View team')
+        self.assertNotIn('attachments', self.message.get_context(self.captain))
 
     def test_reminder_team_slot(self):
         self.message_class = ReminderTeamSlotNotification

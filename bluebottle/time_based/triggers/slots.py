@@ -24,7 +24,7 @@ from bluebottle.time_based.messages import (
     SpotOpenedNotification,
 )
 from bluebottle.time_based.messages.teams import UserTeamDetailsChangedNotification, \
-    CaptainTeamDetailsChangedNotification
+    CaptainTeamDetailsChangedNotification, CaptainTeamUnscheduledNotification, UserTeamUnscheduledNotification
 from bluebottle.time_based.models import PeriodicSlot, ScheduleSlot, TeamScheduleSlot
 from bluebottle.time_based.states import (
     DateStateMachine,
@@ -279,12 +279,19 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
 
                 NotificationEffect(
                     UserTeamDetailsChangedNotification,
-                    conditions=[slot_is_not_finished, slot_was_already_scheduled],
+                    conditions=[slot_is_complete, slot_is_not_finished, slot_was_already_scheduled],
                 ),
                 NotificationEffect(
                     CaptainTeamDetailsChangedNotification,
-                    conditions=[slot_was_already_scheduled],
+                    conditions=[slot_is_complete, slot_was_already_scheduled],
                 ),
+            ],
+        ),
+        TransitionTrigger(
+            TeamScheduleSlotStateMachine.unschedule,
+            effects=[
+                NotificationEffect(CaptainTeamUnscheduledNotification),
+                NotificationEffect(UserTeamUnscheduledNotification),
             ],
         ),
 

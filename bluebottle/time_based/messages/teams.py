@@ -290,7 +290,8 @@ class UserTeamDetailsChangedNotification(TransitionMessage):
     }
 
     def attachments(self, recipient=None):
-        return [ActivityIcal(self.obj).to_attachment()]
+        if self.obj.start:
+            return [ActivityIcal(self.obj).to_attachment()]
 
     @property
     def action_link(self):
@@ -329,7 +330,8 @@ class CaptainTeamDetailsChangedNotification(TransitionMessage):
     }
 
     def attachments(self, recipient=None):
-        return [ActivityIcal(self.obj).to_attachment()]
+        if self.obj.start:
+            return [ActivityIcal(self.obj).to_attachment()]
 
     @property
     def action_link(self):
@@ -342,3 +344,45 @@ class CaptainTeamDetailsChangedNotification(TransitionMessage):
     def get_recipients(self):
         """team captain"""
         return [self.obj.team.user]
+
+
+class CaptainTeamUnscheduledNotification(TransitionMessage):
+    """
+    The date for your team has been removed
+    """
+
+    subject = pgettext(
+        "platform-email", 'Your team has been unscheduled for the activity "{title}"'
+    )
+
+    template = "messages/teams/user_team_unscheduled"
+
+    context = {
+        "title": "activity.title",
+    }
+
+    @property
+    def action_link(self):
+        team = self.obj.team
+        return team.activity.get_absolute_url() + f"?teamId={team.pk}"
+
+    action_title = pgettext("platform-email", "View team")
+
+    def get_recipients(self):
+        """team captain"""
+        return [self.obj.team.user]
+
+
+class UserTeamUnscheduledNotification(CaptainTeamUnscheduledNotification):
+    """
+    The date for your team has been removed
+    """
+
+    def get_recipients(self):
+        """team members"""
+        team = self.obj.team
+        return [
+            team_member.user for team_member in
+            team.team_members.filter(status='active').exclude(user=team.user)
+            if team_member.user
+        ]

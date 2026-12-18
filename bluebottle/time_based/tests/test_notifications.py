@@ -767,7 +767,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamAppliedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have registered your team on "Test"')
+        self.assertSubject(f'Your team\'s application for "{self.activity.title}" is being reviewed')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
@@ -779,7 +779,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamJoinedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have registered your team to the activity "Save the world!"')
+        self.assertSubject(f'Your team has joined "{self.activity.title}"')
         self.assertBodyContains('You registered your team to an activity on')
         self.assertBodyNotContains('The activity manager will review your application.')
         self.assertActionLink(

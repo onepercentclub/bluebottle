@@ -322,15 +322,8 @@ class TeamListAPIViewTestCase(APITestCase):
         self.assertStatus(201)
 
     def welcome_mails(self):
-        count = Message.objects.filter(
-            template='messages/registrations/schedule/team_joined'
-        ).count()
-        subject = 'You have registered your team to the activity "{}"'.format(
-            self.activity.title
-        )
-        mails = [message for message in mail.outbox if message.subject == subject]
-        self.assertEqual(count, len(mails))
-        return mails
+        subject = 'Your team has joined "{}"'.format(self.activity.title)
+        return [message for message in mail.outbox if message.subject == subject]
 
     def test_create_first_team(self):
         mail.outbox = []

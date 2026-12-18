@@ -1287,6 +1287,17 @@ class OrganizationImageTestCase(OrganizationsEndpointTestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             self.assertEqual(thumbnail.call_args.kwargs['cropbox'], cropbox)
 
+    def test_content_logo_square_size_not_centre_cropped(self):
+        organization = OrganizationFactory.create(
+            logo=ImageFactory.create(file__from_path=TEST_IMAGE, cropbox='0,19,94,72'),
+        )
+
+        with mock.patch('bluebottle.files.views.get_thumbnail', wraps=get_thumbnail) as thumbnail:
+            response = self.client.get(reverse('organization-logo', args=(organization.pk, '200x200')))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertNotIn('crop', thumbnail.call_args.kwargs)
+
     def test_content_invalid_size(self):
         organization = OrganizationFactory.create(
             image=ImageFactory.create(file__from_path=TEST_IMAGE),

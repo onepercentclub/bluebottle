@@ -161,7 +161,7 @@ class ImageContentView(FileContentView):
                 width, height = size.split('x')
             else:
                 width = height = size
-            if width == height and int(width) < 300:
+            if self.use_cropbox and width == height and int(width) < 300:
                 thumbnail = get_thumbnail(file, size, crop='center', cropbox=cropbox)
             else:
                 thumbnail = get_thumbnail(file, size, cropbox=cropbox)
@@ -220,7 +220,6 @@ class PrivateFileDetail(JsonApiViewMixin, RetrieveDestroyAPIView):
 
 class ImagePreview(ImageContentView):
     allowed_sizes = {'preview': '292x164', 'large': '1568x882', 'avatar': '200x200'}
-    cropbox = False
 
     queryset = Image.objects.all()
 

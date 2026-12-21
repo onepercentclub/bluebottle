@@ -31,6 +31,8 @@ from bluebottle.activity_pub.models import (
     DoGoodEvent,
     SubEvent,
     GrantApplication,
+    ImpactMeasurement,
+    Observation,
 )
 from bluebottle.activity_pub.serializers.base import BaseActivityPubSerializer
 from bluebottle.activity_pub.serializers.relations import RelatedResourceField
@@ -399,6 +401,35 @@ class DoGoodEventSerializer(BaseEventSerializer):
         return result
 
 
+class ObservationSerializer(BaseActivityPubSerializer):
+    type = TypeField('Observation')
+    measured_property = serializers.URLField()
+    value = serializers.DecimalField(max_digits=12, decimal_places=2)
+    currency = serializers.CharField(max_length=3)
+
+    class Meta(BaseActivityPubSerializer.Meta):
+        model = Observation
+        fields = BaseActivityPubSerializer.Meta.fields + (
+            'measured_property', 'value', 'currency',
+        )
+
+
+class ImpactMeasurementSerializer(BaseActivityPubSerializer):
+    type = TypeField('ImpactMeasurement')
+    name = serializers.CharField()
+    published = serializers.DateTimeField(required=False, allow_null=True)
+    attributed_to = RelatedResourceField(
+        type=('Organization', 'Person', ), required=False, allow_null=True
+    )
+    items = RelatedResourceField(type='Observation', many=True, include=True, required=False)
+
+    class Meta(BaseActivityPubSerializer.Meta):
+        model = ImpactMeasurement
+        fields = BaseActivityPubSerializer.Meta.fields + (
+            'name', 'published', 'attributed_to', 'items',
+        )
+
+
 class BaseActivitySerializer(BaseActivityPubSerializer):
     actor = RelatedResourceField(type=('Organization', 'Person', ))
 
@@ -453,7 +484,7 @@ class CreateSerializer(BaseActivitySerializer):
     object = RelatedResourceField(
         type=(
             'Event', 'GoodDeed', 'CrowdFunding', 'GrantApplication',
-            'CollectCampaign', 'DoGoodEvent'
+            'CollectCampaign', 'DoGoodEvent', 'ImpactMeasurement'
         )
     )
 

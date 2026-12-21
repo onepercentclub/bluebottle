@@ -241,7 +241,7 @@ class OrganizationAdmin(
                     reverse('admin:organizations_organization_change', args=(pk,))
                 )
         else:
-            form = FollowingAddForm(initial={'platform_url': organization.website})
+            form = FollowingAddForm()
 
         context = dict(
             self.admin_site.each_context(request),

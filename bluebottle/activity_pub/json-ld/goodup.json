@@ -57,6 +57,14 @@
     "parent": "schema:parent",
     "email": "schema:email",
     "motivation": "goodup:motivation",
+    "ImpactMeasurement": "goodup:ImpactMeasurement",
+    "Observation": "schema:Observation",
+    "unitText": "schema:unitText",
+    "currency": "schema:currency",
+    "measuredProperty": {
+      "@id": "schema:measuredProperty",
+      "@type": "@id"
+    },
     "address": {
       "@id": "as:address",
       "@type": "@id"

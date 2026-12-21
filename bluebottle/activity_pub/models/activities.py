@@ -103,8 +103,34 @@ class Recipient(models.Model):
                             activity=transition
                         )
 
+    def get_signing_actor(self):
+        """
+        Sign with the activity's actor only if it is an organization with an
+        accepted follow to or from the recipient. Otherwise return None, so the
+        client signs with the platform actor.
+
+        The Follow itself is the exception: it cannot be accepted yet, so it is
+        always signed by the organization that sends it.
+        """
+        actor = self.activity.actor
+
+        if not isinstance(actor, Organization):
+            return None
+
+        if isinstance(self.activity, Follow):
+            return actor
+
+        follows = Follow.objects.filter(
+            models.Q(actor=actor, object=self.actor) |
+            models.Q(actor=self.actor, object=actor)
+        )
+        if Accept.objects.filter(object__in=follows).exists():
+            return actor
+
+        return None
+
     def publish(self):
-        adapter.publish(self.activity, self.actor, actor=self.activity.actor)
+        adapter.publish(self.activity, self.actor, actor=self.get_signing_actor())
 
         self.send = True
         self.save()
@@ -158,6 +184,9 @@ class Follow(Activity):
     )
 
     def follow(self, url, **kwargs):
+        if not self.actor_id:
+            self.actor = get_platform_actor()
+
         self.object = adapter.discover(url, actor=self.actor)
 
     @property

@@ -61,7 +61,6 @@ class InboxView(generics.CreateAPIView, JSONLDView):
     permission_classes = [InboxPermission]
 
     def get_serializer_context(self):
-        __import__('ipdb').set_trace()
         return {
             'request': PickableRequest(self.request),
         }

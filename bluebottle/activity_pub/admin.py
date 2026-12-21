@@ -403,7 +403,7 @@ class FollowingAddForm(EnabledActivityTypesFormMixin, forms.ModelForm):
 
     class Meta:
         model = Following
-        fields = ['default_owner', 'automatic_adoption_activity_types', 'adoption_type', 'platform_url']
+        fields = ['platform_url', 'default_owner', 'automatic_adoption_activity_types', 'adoption_type', ]
         widgets = {
             'default_owner': admin.widgets.ForeignKeyRawIdWidget(
                 Following._meta.get_field('default_owner').remote_field,

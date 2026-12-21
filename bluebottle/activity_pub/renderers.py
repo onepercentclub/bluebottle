@@ -15,3 +15,13 @@ class JSONLDRenderer(renderers.JSONRenderer):
             data = processor.compact(camelized, default_context, {})
 
         return super().render(data, accepted_media_type, renderer_context)
+
+
+class ActivityJSONRenderer(JSONLDRenderer):
+    """
+    The same documents, for clients that ask for application/activity+json: ActivityStreams
+    2.0 defines that media type as equivalent to application/ld+json with the
+    activitystreams profile.
+    """
+    media_type = 'application/activity+json'
+    format = 'activity+json'

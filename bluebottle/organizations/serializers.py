@@ -1,9 +1,11 @@
 from builtins import object
 
 from rest_framework import serializers
+from rest_framework_json_api.relations import HyperlinkedRelatedField
 from rest_framework_json_api.serializers import ModelSerializer
 
 from bluebottle.activities.utils import get_stats_for_activities
+from bluebottle.activity_pub.models import Follow
 from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer,
     SorlImageField,
@@ -63,17 +65,37 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
         included_resources = ['owner', ]
 
 
+class FollowsLinkField(HyperlinkedRelatedField):
+    """
+    Link to a list of follows of the organization. Only its owner and staff
+    can retrieve them.
+    """
+    model = Follow
+
+    def __init__(self, view_name, **kwargs):
+        super().__init__(
+            source='*',
+            read_only=True,
+            related_link_view_name=view_name,
+            related_link_url_kwarg='organization_id',
+            **kwargs
+        )
+
+
 class OrganizationDetailSerializer(OrganizationSerializer):
     cover_image = SorlImageField(
         '1280x720', crop='center', source='image', read_only=True
     )
     stats = serializers.SerializerMethodField()
 
+    following = FollowsLinkField('activity-pub:organization-following-list')
+    followers = FollowsLinkField('activity-pub:organization-follower-list')
+
     def get_stats(self, obj):
         return get_stats_for_activities(obj.activities.all())
 
     class Meta(OrganizationSerializer.Meta):
-        fields = OrganizationSerializer.Meta.fields + ('stats',)
+        fields = OrganizationSerializer.Meta.fields + ('stats', 'following', 'followers')
         meta_fields = OrganizationSerializer.Meta.meta_fields + ['stats']
 
 

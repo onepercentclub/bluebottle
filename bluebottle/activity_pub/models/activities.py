@@ -189,6 +189,9 @@ class Follow(Activity):
 
         self.object = adapter.discover(url, actor=self.actor)
 
+    class JSONAPIMeta:
+        resource_name = 'activity-pub/follows'
+
     @property
     def default_recipients(self):
         yield self.object

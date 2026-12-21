@@ -101,12 +101,14 @@ class BaseActivityPubSerializer(serializers.ModelSerializer, metaclass=ActivityP
                 if existing:
                     return self.update(existing, validated_data)
 
-        for name, field in self.fields.items():
-            if name in validated_data:
+        for field in self.fields.values():
+            # validated_data is keyed by the source of a field, not its name
+            source = field.source
+            if source in validated_data:
                 if isinstance(field, ManyResourceRelatedField):
-                    many_related[name] = field.save(validated_data.pop(name))
+                    many_related[source] = field.save(validated_data.pop(source))
                 if isinstance(field, RelatedResourceField):
-                    validated_data[name] = field.save(validated_data[name])
+                    validated_data[source] = field.save(validated_data[source])
 
         validated_data.pop('type', None)
         if self.origin and hasattr(self.Meta.model, 'origin'):
@@ -134,15 +136,17 @@ class BaseActivityPubSerializer(serializers.ModelSerializer, metaclass=ActivityP
         ):
             return instance
 
-        for name, field in self.fields.items():
-            if name in validated_data:
+        for field in self.fields.values():
+            # validated_data is keyed by the source of a field, not its name
+            source = field.source
+            if source in validated_data:
                 if isinstance(field, relations.ManyRelatedField):
-                    many_related[name] = [
-                        field.child_relation.save(item) for item in validated_data.pop(name)
+                    many_related[source] = [
+                        field.child_relation.save(item) for item in validated_data.pop(source)
                     ]
 
                 if isinstance(field, RelatedResourceField):
-                    validated_data[name] = field.save(validated_data[name])
+                    validated_data[source] = field.save(validated_data[source])
 
         validated_data.pop('type', None)
         instance = super().update(instance, validated_data)

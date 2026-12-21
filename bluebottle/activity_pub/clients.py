@@ -8,6 +8,12 @@ from bluebottle.activity_pub.parsers import JSONLDParser
 from bluebottle.activity_pub.renderers import JSONLDRenderer
 from bluebottle.activity_pub.utils import get_platform_actor, is_local
 
+# What most ActivityPub implementations (e.g. Mastodon) send: the ActivityStreams media type,
+# and the JSON-LD form the ActivityPub spec names as its equivalent as a fallback for servers
+# that only negotiate on that.
+CONTENT_TYPE = 'application/activity+json'
+ACCEPT = 'application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+
 
 class JSONLDClient:
     def __init__(self):
@@ -22,8 +28,19 @@ class JSONLDClient:
         )
         return auth
 
+    def get_headers(self, data=None):
+        """
+        Headers for an ActivityPub request: ask for ActivityStreams documents, and label a
+        body as one. A GET has no body, so no Content-Type.
+        """
+        headers = {'Accept': ACCEPT}
+        if data:
+            headers['Content-Type'] = CONTENT_TYPE
+
+        return headers
+
     def execute(self, method, url, data=None, auth=None):
-        kwargs = {'headers': {'Content-Type': 'application/ld+json'}, 'auth': auth}
+        kwargs = {'headers': self.get_headers(data), 'auth': auth}
         if data:
             kwargs['data'] = data
 

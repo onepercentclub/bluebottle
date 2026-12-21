@@ -108,7 +108,7 @@ class ActivityPubAdminTestCase(BluebottleAdminTestCase):
         ), mock.patch(
             'bluebottle.activity_pub.adapters.adapter.discover'
         ) as discover:
-            discover.side_effect = lambda url: actor
+            discover.side_effect = lambda url, **kwargs: actor
             return form.submit()
 
     def create_published_activity(self, follow, status='open'):

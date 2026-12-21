@@ -24,26 +24,36 @@ class ImpactMeasurement(ActivityPubModel):
         verbose_name = _('impact measurement')
         verbose_name_plural = _('impact measurements')
 
+    class JSONAPIMeta:
+        resource_name = 'activity-pub/impact-measurements'
 
-class Observation(ActivityPubModel):
+
+class Valuation(ActivityPubModel):
+    """
+    The monetary value of the impact on a single subject, e.g. an SDG. It
+    summarises the observations behind it, which are not transmitted (yet).
+    """
     impact_measurement = models.ForeignKey(
         ImpactMeasurement,
         verbose_name=_('impact measurement'),
         null=True,
         on_delete=models.CASCADE,
-        related_name='items',
+        related_name='valuations',
     )
 
-    measured_property = models.URLField(
-        _('measured property'),
-        help_text=_('IRI of what is measured, e.g. an SDG: http://metadata.un.org/sdg/13'),
+    about = models.URLField(
+        _('about'),
+        help_text=_('IRI of what is valued, e.g. an SDG: http://metadata.un.org/sdg/13'),
     )
     value = models.DecimalField(_('value'), max_digits=12, decimal_places=2)
     currency = models.CharField(_('currency'), max_length=3, help_text=_('ISO 4217 currency code'))
 
     def __str__(self):
-        return f'{self.measured_property}: {self.value} {self.currency}'
+        return f'{self.about}: {self.value} {self.currency}'
 
     class Meta:
-        verbose_name = _('observation')
-        verbose_name_plural = _('observations')
+        verbose_name = _('valuation')
+        verbose_name_plural = _('valuations')
+
+    class JSONAPIMeta:
+        resource_name = 'activity-pub/valuations'

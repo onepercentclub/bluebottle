@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import datetime, timezone
+from decimal import Decimal
 from urllib.parse import urlparse
 from operator import attrgetter
 from io import BytesIO
@@ -14,14 +15,19 @@ from bluebottle.cms.models import SitePlatformSettings
 
 from bluebottle.activity_pub.renderers import JSONLDRenderer
 from bluebottle.activity_pub.models import (
-    ActivityPubModel, Inbox, Outbox, PublicKey
+    Accept, ActivityPubModel, Follow, ImpactMeasurement, Inbox, Outbox, PublicKey, Valuation,
+    Organization as ActivityPubOrganization,
 )
+from bluebottle.activity_pub.serializers import json_api
 from bluebottle.activity_pub.serializers.base import ActivityPubSerializer
 from bluebottle.activity_pub.tests.factories import (
     DoGoodEventFactory, InboxFactory, OrganizationFactory, FollowFactory, GoodDeedFactory,
     CrowdFundingFactory
 )
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
+from bluebottle.test.factory_models.organizations import (
+    OrganizationFactory as BluebottleOrganizationFactory
+)
 from bluebottle.test.utils import BluebottleTestCase
 from django.contrib.gis.geos import Point
 from django.test.utils import override_settings
@@ -642,3 +648,183 @@ class CrowdFundingSerializerTest(JSONLDSerializerTestCase, BluebottleTestCase):
 
     def update(self):
         self.data['name'] = 'Some name'
+
+
+class JSONAPIImpactMeasurementSerializerTestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+
+        self.organization = BluebottleOrganizationFactory.create(name='Measuring organisation')
+
+        self.measurement = ImpactMeasurement.objects.create(
+            name='Q4 impact',
+            published=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            attributed_to=adapter.sync(self.organization),
+        )
+        self.valuation = Valuation.objects.create(
+            impact_measurement=self.measurement,
+            about='http://metadata.un.org/sdg/13',
+            value=Decimal('1250.50'),
+            currency='EUR',
+        )
+
+    def test_data(self):
+        data = json_api.ImpactMeasurementSerializer(self.measurement).data
+
+        self.assertEqual(data['id'], self.measurement.pk)
+        self.assertEqual(data['name'], 'Q4 impact')
+        self.assertIsNotNone(data['published'])
+        self.assertEqual(
+            data['valuations'],
+            [{'type': 'activity-pub/valuations', 'id': str(self.valuation.pk)}]
+        )
+        self.assertEqual(
+            data['organization'],
+            {'type': 'organizations', 'id': str(self.organization.pk)}
+        )
+
+    def test_data_attributed_to_person(self):
+        self.measurement.attributed_to = adapter.sync(BlueBottleUserFactory.create())
+        self.measurement.save()
+
+        data = json_api.ImpactMeasurementSerializer(self.measurement).data
+
+        self.assertIsNone(data['organization'])
+
+    def test_read_only(self):
+        serializer = json_api.ImpactMeasurementSerializer(data={
+            'name': 'Q1 impact',
+            'published': '2027-01-01T00:00:00Z',
+        })
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertEqual(serializer.validated_data, {})
+
+
+class JSONAPIValuationSerializerTestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+
+        self.measurement = ImpactMeasurement.objects.create(name='Q4 impact')
+        self.valuation = Valuation.objects.create(
+            impact_measurement=self.measurement,
+            about='http://metadata.un.org/sdg/13',
+            value=Decimal('1250.50'),
+            currency='EUR',
+        )
+
+    def test_data(self):
+        data = json_api.ValuationSerializer(self.valuation).data
+
+        self.assertEqual(data['id'], self.valuation.pk)
+        self.assertEqual(data['about'], 'http://metadata.un.org/sdg/13')
+        self.assertEqual(data['value'], '1250.50')
+        self.assertEqual(data['currency'], 'EUR')
+        self.assertEqual(
+            data['impact_measurement'],
+            {'type': 'activity-pub/impact-measurements', 'id': str(self.measurement.pk)}
+        )
+
+    def test_read_only(self):
+        serializer = json_api.ValuationSerializer(data={
+            'about': 'http://metadata.un.org/sdg/1',
+            'value': '10.5',
+            'currency': 'USD',
+        })
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertEqual(serializer.validated_data, {})
+
+
+class JSONAPIFollowSerializerTestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+
+        self.follower_organization = BluebottleOrganizationFactory.create(name='Following organisation')
+        self.follower = adapter.sync(self.follower_organization)
+        self.followed = ActivityPubOrganization.objects.create(
+            iri='https://example.com/organizations/1',
+            name='Followed organisation',
+        )
+
+        self.follow = Follow.objects.create(
+            actor=self.follower,
+            object=self.followed,
+            adoption_type='link',
+            automatic_adoption_activity_types=['deed'],
+        )
+
+    def test_data(self):
+        data = json_api.FollowSerializer(self.follow).data
+
+        self.assertEqual(data['id'], self.follow.pk)
+        self.assertEqual(
+            data['actor'],
+            {'type': 'organizations', 'id': str(self.follower_organization.pk)}
+        )
+        self.assertEqual(
+            data['object'],
+            {'type': 'organizations', 'id': str(self.followed.adopted.pk)}
+        )
+        self.assertFalse(data['accepted'])
+        self.assertEqual(data['adoption_type'], 'link')
+        self.assertEqual(data['publish_mode'], 'manual')
+        self.assertEqual(data['automatic_adoption_activity_types'], ['deed'])
+
+    def test_data_accepted(self):
+        Accept.objects.create(
+            iri='https://example.com/accepts/1', actor=self.followed, object=self.follow
+        )
+
+        data = json_api.FollowSerializer(self.follow).data
+
+        self.assertTrue(data['accepted'])
+
+    def test_data_without_url(self):
+        self.assertNotIn('url', json_api.FollowSerializer(self.follow).data)
+
+    def validate(self, data, actor=None, discovered=None):
+        serializer = json_api.FollowSerializer(data=data, context={'actor': actor or self.follower})
+
+        with mock.patch(
+            'bluebottle.activity_pub.serializers.json_api.adapter.discover',
+            return_value=discovered
+        ) as discover:
+            serializer.is_valid()
+
+        return serializer, discover
+
+    def test_validated_data(self):
+        other = ActivityPubOrganization.objects.create(
+            iri='https://example.com/organizations/2', name='Other organisation'
+        )
+
+        serializer, discover = self.validate(
+            {'url': 'https://example.com/en/organizations/2', 'adoption_type': 'sync', 'accepted': True},
+            discovered=other
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertEqual(serializer.validated_data, {'object': other})
+        discover.assert_called_once_with('https://example.com/en/organizations/2', actor=self.follower)
+
+    def test_validated_data_without_url(self):
+        serializer, discover = self.validate({'adoption_type': 'sync'})
+
+        self.assertEqual(set(serializer.errors), {'url'})
+        discover.assert_not_called()
+
+    def test_validated_data_already_followed(self):
+        serializer, _ = self.validate(
+            {'url': 'https://example.com/en/organizations/1'}, discovered=self.followed
+        )
+
+        self.assertEqual(set(serializer.errors), {'url'})
+
+    def test_validated_data_remote_actor(self):
+        serializer, discover = self.validate(
+            {'url': 'https://example.com/en/organizations/2'}, actor=self.followed
+        )
+
+        self.assertEqual(set(serializer.errors), {'non_field_errors'})
+        discover.assert_not_called()

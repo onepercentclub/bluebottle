@@ -32,7 +32,7 @@ from bluebottle.activity_pub.models import (
     SubEvent,
     GrantApplication,
     ImpactMeasurement,
-    Observation,
+    Valuation,
 )
 from bluebottle.activity_pub.serializers.base import BaseActivityPubSerializer
 from bluebottle.activity_pub.serializers.relations import RelatedResourceField
@@ -401,16 +401,16 @@ class DoGoodEventSerializer(BaseEventSerializer):
         return result
 
 
-class ObservationSerializer(BaseActivityPubSerializer):
-    type = TypeField('Observation')
-    measured_property = serializers.URLField()
+class ValuationSerializer(BaseActivityPubSerializer):
+    type = TypeField('Valuation')
+    about = serializers.URLField()
     value = serializers.DecimalField(max_digits=12, decimal_places=2)
     currency = serializers.CharField(max_length=3)
 
     class Meta(BaseActivityPubSerializer.Meta):
-        model = Observation
+        model = Valuation
         fields = BaseActivityPubSerializer.Meta.fields + (
-            'measured_property', 'value', 'currency',
+            'about', 'value', 'currency',
         )
 
 
@@ -421,7 +421,9 @@ class ImpactMeasurementSerializer(BaseActivityPubSerializer):
     attributed_to = RelatedResourceField(
         type=('Organization', 'Person', ), required=False, allow_null=True
     )
-    items = RelatedResourceField(type='Observation', many=True, include=True, required=False)
+    items = RelatedResourceField(
+        type='Valuation', source='valuations', many=True, include=True, required=False
+    )
 
     class Meta(BaseActivityPubSerializer.Meta):
         model = ImpactMeasurement

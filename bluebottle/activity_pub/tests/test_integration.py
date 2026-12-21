@@ -27,6 +27,7 @@ from bluebottle.activity_pub.models import (
     Recipient, RepetitionModeChoices, GoodDeed, Reject
 )
 from bluebottle.activity_pub.models.removes import Remove
+from bluebottle.activity_pub.models.joins import TeamMemberJoin
 from bluebottle.activity_pub.tasks import publish_to_recipient
 from bluebottle.clients.models import Client
 from bluebottle.clients.utils import LocalTenant
@@ -2959,18 +2960,24 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.assert_activity_manager_not_notified()
 
     def test_readd_supplier(self):
-        self.remove_supplier()
         self.test_remove_supplier()
         mail.outbox = []
 
         self.synced_team.states.readd(save=True)
         self.assertStatus(self.synced_team, 'accepted')
-        self.assertEqual(len(Join.objects.all()), 2)
+        self.assertEqual(len(Join.objects.all()), 3)
+        self.assertEqual(
+            len([join for join in Join.objects.all() if isinstance(join, TeamMemberJoin)]), 1
+        )
+        self.assertEqual(
+            self.synced_team.team_members.filter(status='active').count(), 2
+        )
 
         with LocalTenant(self.consumer):
             self.assertEqual(len(Join.objects.filter(object=self.adopted.origin)), 2)
             self.team.refresh_from_db()
             self.assertStatus(self.team, 'accepted')
+            self.assertEqual(self.team.team_members.filter(status='active').count(), 2)
 
         self.assert_activity_manager_not_notified()
 

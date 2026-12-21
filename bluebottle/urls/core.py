@@ -165,6 +165,11 @@ urlpatterns = [
     ),
 
     path(
+        'api/activity-pub/',
+        include(('bluebottle.activity_pub.urls.api', 'activity-pub'), namespace='activity-pub')
+    ),
+
+    path(
         'api/activity-links/',
         include('bluebottle.activity_links.urls.api', namespace='activity-links')
     ),

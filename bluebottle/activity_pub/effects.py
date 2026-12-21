@@ -633,13 +633,26 @@ class SendTeamMemberJoinEffect(Effect):
         return str(_('Notify source platform of team member add'))
 
     @property
+    def team_rejoins(self):
+        """
+        Whether the member transitions because its whole team is re-added or rejoins. The Join
+        for the team already brings its members back on the other platform, so a Join per
+        member would be redundant.
+        """
+        from bluebottle.time_based.states.teams import TeamStateMachine
+
+        transitions = getattr(self.instance.team, '_transitions', [])
+        return TeamStateMachine.readd in transitions or TeamStateMachine.rejoin in transitions
+
+    @property
     def is_valid(self):
         return (
             not self.options.get('local') and
             self.instance.remote_user is None and
             self.instance.user is not None and
             not self.instance.is_captain and
-            getattr(self.instance.team.activity, 'origin', None) is not None
+            getattr(self.instance.team.activity, 'origin', None) is not None and
+            not self.team_rejoins
         )
 
 

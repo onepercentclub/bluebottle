@@ -148,6 +148,37 @@ class OrganizationDetailTestCase(OrganizationsEndpointTestCase):
         self.assertEqual(stats['collected'], [])
         self.assertEqual(stats['impact'], [])
 
+    def assert_follows_link(self, user=None):
+        response = self.client.get(
+            reverse('organization_detail', kwargs={'pk': self.organization_1.pk}),
+            user=user
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        relationships = response.json()['data']['relationships']
+
+        for field, view_name in (
+            ('following', 'activity-pub:organization-following-list'),
+            ('followers', 'activity-pub:organization-follower-list'),
+        ):
+            self.assertTrue(
+                relationships[field]['links']['related'].endswith(
+                    reverse(view_name, args=(self.organization_1.pk, ))
+                ),
+                field
+            )
+
+    def test_follows_link_owner(self):
+        self.assert_follows_link(self.user_1)
+
+    def test_follows_link_staff(self):
+        self.assert_follows_link(BlueBottleUserFactory.create(is_staff=True))
+
+    def test_follows_link_other_user(self):
+        self.assert_follows_link(self.user_2)
+
+    def test_follows_link_anonymous(self):
+        self.assert_follows_link()
+
     def test_get_stats(self):
         initiative = InitiativeFactory.create(status='approved')
 

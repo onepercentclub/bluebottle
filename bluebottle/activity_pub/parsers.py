@@ -29,3 +29,11 @@ class JSONLDParser(JSONParser):
             return underscore(compacted)
         except Exception as e:
             raise ParseError(f'JSON-LD parse error - {str(e)}')
+
+
+class ActivityJSONParser(JSONLDParser):
+    """
+    The same documents, sent as application/activity+json: ActivityStreams 2.0 defines that
+    media type as equivalent to application/ld+json with the activitystreams profile.
+    """
+    media_type = 'application/activity+json'

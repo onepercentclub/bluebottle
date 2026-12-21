@@ -80,18 +80,22 @@ class MockActivityPubClient:
             key_id=key_id,
         )
         self.client = TestClient()
+        self.responses = []
 
-    def deliver(self, actor_iri, activity):
+    def deliver(self, actor_iri, activity, media_type='application/ld+json'):
         """
         Post an activity to the inbox of an actor on the Bluebottle platform.
         """
-        actor = self.request('get', actor_iri)
-        return self.request('post', actor['inbox'], activity)
+        actor = self.request('get', actor_iri, media_type=media_type)
+        return self.request('post', actor['inbox'], activity, media_type=media_type)
 
-    def request(self, method, url, data=None):
+    def request(self, method, url, data=None, media_type='application/ld+json'):
+        """
+        `media_type` is sent as Accept, and as Content-Type of a body.
+        """
         body = json.dumps(data).encode() if data is not None else b''
         request = Request(
-            method.upper(), url, data=body or None, headers={'Content-Type': 'application/ld+json'}
+            method.upper(), url, data=body or None, headers={'Content-Type': media_type}
         ).prepare()
         signed = self.auth(request)
 
@@ -105,9 +109,9 @@ class MockActivityPubClient:
                 method.upper(),
                 url,
                 data=body,
-                content_type='application/ld+json',
+                content_type=media_type,
                 secure=parsed.scheme == 'https',
-                headers=dict(signed.headers),
+                headers=dict(signed.headers, Accept=media_type),
                 SERVER_NAME=parsed.hostname,
                 HTTP_HOST=parsed.netloc,
             )
@@ -116,6 +120,8 @@ class MockActivityPubClient:
             raise Exception(
                 f'Bluebottle refused {method.upper()} {url}: {response.status_code} {response.content}'
             )
+
+        self.responses.append(response)
 
         return json.loads(response.content) if response.content else None
 
@@ -245,7 +251,7 @@ class MockActivityPubServer:
         # Like Bluebottle's inbox: accepted, handled asynchronously, no body
         return self._response(202)
 
-    def accept(self, follow):
+    def accept(self, follow, media_type='application/ld+json'):
         """
         Accept a Follow received in the inbox, by sending an Accept to the
         follower on the Bluebottle platform.
@@ -254,7 +260,7 @@ class MockActivityPubServer:
             'type': 'Accept',
             'actor': self.organization_iri,
             'object': follow['id'],
-        })
+        }, media_type=media_type)
 
     def create(self, follow, object):
         """
@@ -266,10 +272,10 @@ class MockActivityPubServer:
             'object': object,
         })
 
-    def impact_measurement(self, name, published, observations):
+    def impact_measurement(self, name, published, valuations):
         """
-        Build an ImpactMeasurement. `observations` is a list of
-        (measured property IRI, amount, ISO 4217 currency) tuples.
+        Build an ImpactMeasurement. `valuations` is a list of
+        (IRI of what is valued, e.g. an SDG, amount, ISO 4217 currency) tuples.
         """
         return self.store.publish({
             'type': 'ImpactMeasurement',
@@ -278,16 +284,16 @@ class MockActivityPubServer:
             'attributedTo': self.organization_iri,
             'items': [
                 {
-                    'type': 'Observation',
-                    'measuredProperty': measured_property,
+                    'type': 'Valuation',
+                    'about': about,
                     'value': value,
                     'currency': currency,
                 }
-                for (measured_property, value, currency) in observations
+                for (about, value, currency) in valuations
             ],
         })
 
-    def deliver(self, actor_iri, activity):
+    def deliver(self, actor_iri, activity, media_type='application/ld+json'):
         """
         Publish an activity and have the client post it to the inbox of an actor
         on the Bluebottle platform.
@@ -295,7 +301,7 @@ class MockActivityPubServer:
         self.store.publish(activity)
         activity = dict({'@context': JSON_LD_CONTEXT}, **activity)
 
-        self.client.deliver(actor_iri, activity)
+        self.client.deliver(actor_iri, activity, media_type=media_type)
 
         return activity
 

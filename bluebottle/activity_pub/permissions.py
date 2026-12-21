@@ -55,3 +55,16 @@ class InboxPermission(permissions.BasePermission):
             return False
         else:
             return True
+
+
+class IsOrganizationOwnerOrStaff(permissions.BasePermission):
+    """
+    Only the owner of the view's organization and staff have access.
+    """
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user.is_staff or
+            user.is_superuser or
+            view.organization.owner == user
+        )

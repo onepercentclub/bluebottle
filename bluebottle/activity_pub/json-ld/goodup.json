@@ -58,11 +58,11 @@
     "email": "schema:email",
     "motivation": "goodup:motivation",
     "ImpactMeasurement": "goodup:ImpactMeasurement",
-    "Observation": "schema:Observation",
+    "Valuation": "goodup:Valuation",
     "unitText": "schema:unitText",
     "currency": "schema:currency",
-    "measuredProperty": {
-      "@id": "schema:measuredProperty",
+    "about": {
+      "@id": "schema:about",
       "@type": "@id"
     },
     "address": {

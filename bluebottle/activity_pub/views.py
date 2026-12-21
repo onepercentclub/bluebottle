@@ -1,25 +1,39 @@
 import logging
 
 from django.db import connection
+from django.shortcuts import get_object_or_404
+from django.utils.functional import cached_property
 from rest_framework import generics, status, response
 
+from bluebottle.activity_pub.adapters import adapter
 from bluebottle.activity_pub.authentication import HTTPSignatureAuthentication
 from bluebottle.activity_pub.models import (
-    ActivityPubModel, Inbox
+    Accept, ActivityPubModel, Follow, ImpactMeasurement, Inbox
 )
-from bluebottle.activity_pub.parsers import JSONLDParser
-from bluebottle.activity_pub.permissions import InboxPermission, ActivityPubPermission
-from bluebottle.activity_pub.renderers import JSONLDRenderer
+from bluebottle.activity_pub.parsers import ActivityJSONParser, JSONLDParser
+from bluebottle.activity_pub.permissions import (
+    ActivityPubPermission, InboxPermission, IsOrganizationOwnerOrStaff
+)
+from bluebottle.activity_pub.renderers import ActivityJSONRenderer, JSONLDRenderer
 from bluebottle.activity_pub.serializers.base import ActivityPubSerializer
+from bluebottle.activity_pub.serializers.json_api import (
+    AcceptSerializer, FollowSerializer, ImpactMeasurementSerializer
+)
 from bluebottle.celery import app
 from bluebottle.clients.utils import LocalTenant
+from bluebottle.organizations.models import Organization
+from bluebottle.utils.permissions import IsAuthenticated, TenantConditionalOpenClose
+from bluebottle.utils.views import (
+    CreateAPIView, JsonApiViewMixin, ListAPIView, ListCreateAPIView
+)
 
 logger = logging.getLogger(__name__)
 
 
 class JSONLDView(generics.RetrieveAPIView):
-    parser_classes = [JSONLDParser]
-    renderer_classes = [JSONLDRenderer]
+    parser_classes = [JSONLDParser, ActivityJSONParser]
+    # application/ld+json first: it is the default when a client accepts anything
+    renderer_classes = [JSONLDRenderer, ActivityJSONRenderer]
     authentication_classes = [HTTPSignatureAuthentication]
     permission_classes = [ActivityPubPermission]
     serializer_class = ActivityPubSerializer
@@ -69,3 +83,80 @@ class InboxView(generics.CreateAPIView, JSONLDView):
         local_actor = self.queryset.get(**self.kwargs).actor_set.get()
         create_task.delay(PickableRequest(request), local_actor=local_actor, tenant=connection.tenant)
         return response.Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OrganizationRelatedMixin:
+    """
+    Views on the ActivityPub data of the organization in the url.
+    """
+    @cached_property
+    def organization(self):
+        return get_object_or_404(Organization, pk=self.kwargs['organization_id'])
+
+
+class OrganizationFollowMixin(OrganizationRelatedMixin, JsonApiViewMixin):
+    """
+    Follows from or to the organization in the url. Only the owner of the
+    organization and staff have access.
+    """
+    model = Follow
+    serializer_class = FollowSerializer
+    permission_classes = (
+        TenantConditionalOpenClose, IsAuthenticated, IsOrganizationOwnerOrStaff
+    )
+
+
+class FollowingList(OrganizationFollowMixin, ListCreateAPIView):
+    """
+    The organizations the organization follows.
+
+    POST lets the organization follow an organization on another platform. The
+    posted url is discovered with webfinger.
+    """
+    def get_queryset(self):
+        return Follow.objects.filter(
+            actor=adapter.sync(self.organization)
+        ).order_by('-pk')
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['actor'] = adapter.sync(self.organization)
+        return context
+
+
+class FollowerList(OrganizationFollowMixin, ListAPIView):
+    """
+    The organizations that follow the organization.
+    """
+    def get_queryset(self):
+        return Follow.objects.filter(
+            object=adapter.sync(self.organization)
+        ).order_by('-pk')
+
+
+class AcceptFollower(OrganizationFollowMixin, CreateAPIView):
+    """
+    Accept a follow of the organization. The posted Accept references the follow.
+    """
+    model = Accept
+    serializer_class = AcceptSerializer
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['actor'] = adapter.sync(self.organization)
+        return context
+
+
+class OrganizationImpactMeasurementList(OrganizationRelatedMixin, JsonApiViewMixin, ListAPIView):
+    """
+    The impact measurements attributed to an organization. Everyone that can see
+    the organization can see them.
+    """
+    model = ImpactMeasurement
+    serializer_class = ImpactMeasurementSerializer
+    permission_classes = (TenantConditionalOpenClose, )
+
+    def get_queryset(self):
+        return ImpactMeasurement.objects.filter(
+            attributed_to=adapter.sync(self.organization)
+        ).prefetch_related('valuations').order_by('-published', '-pk')

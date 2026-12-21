@@ -53,6 +53,22 @@ class OrganizationFollowMockServerTestCase(BluebottleTestCase):
         self.assertEqual(follow.object.iri, self.server.organization_iri)
         self.assertEqual(follow.object.get_real_instance().adopted.name, self.server.organization['name'])
 
+    def test_content_type(self):
+        self.follow()
+
+        accept = 'application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+
+        [get] = [
+            request for request in self.server.requests
+            if request.method == 'GET' and request.url == self.server.organization_iri
+        ]
+        self.assertEqual(get.headers['Accept'], accept)
+        self.assertNotIn('Content-Type', get.headers)
+
+        [post] = [request for request in self.server.requests if request.method == 'POST']
+        self.assertEqual(post.headers['Content-Type'], 'application/activity+json')
+        self.assertEqual(post.headers['Accept'], accept)
+
     def test_accept(self):
         follow = self.follow()
 
@@ -67,6 +83,18 @@ class OrganizationFollowMockServerTestCase(BluebottleTestCase):
         self.assertEqual(saved.actor.iri, self.server.organization_iri)
         self.assertEqual(saved.actor.get_real_instance(), follow.object.get_real_instance())
 
+    def test_accept_activity_json(self):
+        follow = self.follow()
+
+        [received] = self.server.inbox
+        self.server.accept(received, media_type='application/activity+json')
+
+        [actor, inbox] = self.server.client.responses
+        self.assertEqual(actor['Content-Type'], 'application/activity+json')
+        self.assertEqual(inbox.status_code, 204)
+
+        self.assertTrue(Accept.objects.filter(object=follow).exists())
+
     def test_impact_measurement(self):
         follow = self.follow()
         [received] = self.server.inbox
@@ -75,7 +103,7 @@ class OrganizationFollowMockServerTestCase(BluebottleTestCase):
         impact_measurement = self.server.impact_measurement(
             name='Q4 2026 impact',
             published='2026-12-18T10:00:00+00:00',
-            observations=[
+            valuations=[
                 ('http://metadata.un.org/sdg/15', 1200.0, 'EUR'),
                 ('http://metadata.un.org/sdg/13', 350.5, 'EUR'),
                 ('http://metadata.un.org/sdg/6', 2500.0, 'EUR'),
@@ -95,11 +123,11 @@ class OrganizationFollowMockServerTestCase(BluebottleTestCase):
 
         self.assertEqual(
             [
-                (observation.iri, observation.measured_property, observation.value, observation.currency)
-                for observation in measurement.items.order_by('pk')
+                (valuation.iri, valuation.about, valuation.value, valuation.currency)
+                for valuation in measurement.valuations.order_by('pk')
             ],
             [
-                (item['id'], item['measuredProperty'], Decimal(str(item['value'])), item['currency'])
+                (item['id'], item['about'], Decimal(str(item['value'])), item['currency'])
                 for item in impact_measurement['items']
             ]
         )

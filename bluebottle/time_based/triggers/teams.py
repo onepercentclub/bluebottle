@@ -127,7 +127,7 @@ class TeamTriggers(TriggerManager):
             effects=[
                 RelatedTransitionEffect(
                     "team_members",
-                    TeamMemberStateMachine.readd,
+                    TeamMemberStateMachine.auto_readd,
                 ),
                 RelatedTransitionEffect(
                     "slots",
@@ -194,7 +194,7 @@ class TeamTriggers(TriggerManager):
                 ),
                 RelatedTransitionEffect(
                     'team_members',
-                    TeamMemberStateMachine.reapply,
+                    TeamMemberStateMachine.auto_rejoin,
                 ),
                 RelatedTransitionEffect(
                     "registration",
@@ -256,6 +256,16 @@ class TeamMemberTriggers(TriggerManager):
             ]
         ),
         TransitionTrigger(
+            TeamMemberStateMachine.auto_rejoin,
+            effects=[
+                # No member join: the join for the team brings its members back on the other platform
+                RelatedTransitionEffect(
+                    'participants',
+                    TeamScheduleParticipantStateMachine.reapply,
+                ),
+            ]
+        ),
+        TransitionTrigger(
             TeamMemberStateMachine.cancel,
             effects=[
                 RelatedTransitionEffect(
@@ -311,6 +321,16 @@ class TeamMemberTriggers(TriggerManager):
                     TeamScheduleParticipantStateMachine.readd,
                 ),
                 SendTeamMemberJoinEffect,
+            ],
+        ),
+        TransitionTrigger(
+            TeamMemberStateMachine.auto_readd,
+            effects=[
+                # No member join: the join for the team brings its members back on the other platform
+                RelatedTransitionEffect(
+                    "participants",
+                    TeamScheduleParticipantStateMachine.readd,
+                ),
             ],
         ),
         TransitionTrigger(

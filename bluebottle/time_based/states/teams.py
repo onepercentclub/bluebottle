@@ -212,6 +212,18 @@ class TeamMemberStateMachine(ModelStateMachine):
         description=_("Re-add member to team."),
     )
 
+    auto_readd = Transition(
+        [
+            removed,
+            cancelled
+        ],
+        active,
+        automatic=True,
+        name=_("Auto re-add"),
+        passed_label=_("re-added"),
+        description=_("Re-add this member because the team has been re-added."),
+    )
+
     withdraw = Transition(
         [active],
         withdrawn,
@@ -232,6 +244,15 @@ class TeamMemberStateMachine(ModelStateMachine):
         permission=is_owner,
         description=_("Re-apply to team."),
         automatic=False,
+    )
+
+    auto_rejoin = Transition(
+        withdrawn,
+        active,
+        automatic=True,
+        name=_("Auto rejoin"),
+        passed_label=_("rejoined"),
+        description=_("Rejoin this member because the team has rejoined."),
     )
 
     reject = Transition(

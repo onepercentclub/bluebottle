@@ -2944,6 +2944,34 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
 
         self.assert_activity_manager_not_notified()
 
+    def test_rejoin_with_member(self):
+        self.test_member_join()
+
+        with LocalTenant(self.consumer):
+            self.team.states.withdraw(save=True)
+
+        self.synced_team.refresh_from_db()
+        self.assertEqual(self.synced_team.status, 'withdrawn')
+        self.assertEqual(self.synced_team.team_members.filter(status='active').count(), 0)
+
+        mail.outbox = []
+
+        with LocalTenant(self.consumer):
+            self.team.refresh_from_db()
+            self.team.states.rejoin(save=True)
+            self.assertEqual(self.team.status, 'accepted')
+            self.assertEqual(self.team.team_members.filter(status='active').count(), 2)
+            # Only the join of the member itself: rejoining the team does not send member joins
+            self.assertEqual(
+                len([join for join in Join.objects.all() if isinstance(join, TeamMemberJoin)]), 1
+            )
+
+        self.synced_team.refresh_from_db()
+        self.assertEqual(self.synced_team.status, 'accepted')
+        self.assertEqual(self.synced_team.team_members.filter(status='active').count(), 2)
+
+        self.assert_activity_manager_not_notified()
+
     def test_remove_supplier(self):
         self.test_member_join()
         mail.outbox = []

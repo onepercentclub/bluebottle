@@ -256,6 +256,14 @@ class ScheduleActivityAdminTeamParticipantLimitTest(BluebottleAdminTestCase):
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.team_participant_limit, 4)
 
+    def test_save_team_participant_limit_of_one(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = 1
+        form.submit()
+
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 1)
+
     def test_zero_team_participant_limit_is_rejected(self):
         form = self.app.get(self.url).forms['scheduleactivity_form']
         form['team_participant_limit'] = 0
@@ -321,6 +329,15 @@ class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
 
         self.team.refresh_from_db()
         self.assertIsNone(self.team.participant_limit)
+
+    def test_save_participant_limit_of_one(self):
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = 1
+        page = form.submit()
+        page.forms['confirm'].submit('confirm')
+
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.participant_limit, 1)
 
     def test_zero_participant_limit_is_rejected(self):
         form = self.app.get(self.url).forms['team_form']

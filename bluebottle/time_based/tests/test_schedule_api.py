@@ -154,6 +154,15 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
 
         self.assertStatus(status.HTTP_400_BAD_REQUEST)
 
+    def test_update_open_activity_team_participant_limit_of_one(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': 1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 1)
+
     def test_update_open_activity_zero_team_participant_limit_is_rejected(self):
         ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
 

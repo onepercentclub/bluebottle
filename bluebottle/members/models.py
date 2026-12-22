@@ -55,7 +55,7 @@ class MemberPlatformSettings(BasePlatformSettings):
 
     closed = CheckboxField(
         _('Platform access'), default=False,
-        inline_label=_('Require log in before accessing the platform'),
+        inline_label=_('Require login before accessing the platform'),
         help_text=_('Only logged-in users can view the platform.')
     )
     create_initiatives = models.BooleanField(
@@ -96,7 +96,7 @@ class MemberPlatformSettings(BasePlatformSettings):
         models.CharField(),
         verbose_name=_('Support login groups'),
         default=default_support_groups,
-        help_text=_('Groups that can login in using support accounts'),
+        help_text=_('Groups that can log in using support accounts'),
     )
 
     session_only = models.BooleanField(
@@ -144,8 +144,8 @@ class MemberPlatformSettings(BasePlatformSettings):
     )
 
     background = models.ImageField(
-        _('Sign up image'),
-        help_text=_('This image will be displayed on the sign up and log in pages.'),
+        _('Sign-up image'),
+        help_text=_('This image will be displayed on the sign-up and login pages.'),
         null=True, blank=True, upload_to='site_content/',
         validators=[
             FileMimetypeValidator(
@@ -221,7 +221,7 @@ class MemberPlatformSettings(BasePlatformSettings):
     )
 
     verify_office = models.BooleanField(
-        _('Verify SSO data work location'),
+        _('Confirm work location from SSO'),
         default=False,
         help_text=_('Require members to verify their work location once if it is filled via SSO.')
     )
@@ -550,9 +550,9 @@ class PasswordAuthentication(SingletonAuthenticationMixin, TranslatableModel, Au
     )
 
     confirm_signup = CheckboxField(
-        _('verify email on sign up'),
+        _('verify email on sign-up'),
         default=False,
-        inline_label=_('Require users to verify their email on sign-up'),
+        inline_label=_('Require users to verify their email on sign-up.'),
     )
 
     account_creation_rules = CharField(
@@ -569,7 +569,7 @@ class PasswordAuthentication(SingletonAuthenticationMixin, TranslatableModel, Au
     )
 
     request_access_email = models.EmailField(
-        _('Request access mail to address'),
+        _('Email address for access requests'),
         help_text=_('Enter the email address where people should send their access request.'),
         null=True,
         blank=True
@@ -639,7 +639,9 @@ class GoogleAuthentication(SingletonAuthenticationMixin, AuthenticationMethod):
 
 class SAMLAuthentication(AuthenticationMethod):
     entity_id = models.CharField(_('Entity ID'), blank=True, unique=True)
-    organization = models.ForeignKey('organizations.Organization', on_delete=models.CASCADE)
+    organization = models.ForeignKey(
+        'organizations.Organization', verbose_name=_('Organisation'), on_delete=models.CASCADE
+    )
 
     remote_id_attribute = models.CharField(_('Remote id attribute'), default='nameId')
     email_attribute = models.CharField(
@@ -656,7 +658,7 @@ class SAMLAuthentication(AuthenticationMethod):
     )
     work_location_attribute = models.CharField(_('Work location attribute'), null=True, blank=True)
 
-    metadata_file = models.FileField(upload_to='members/saml-metadata', null=True, blank=True)
+    metadata_file = models.FileField(_('Metadata file'), upload_to='members/saml-metadata', null=True, blank=True)
 
     admin_login_enabled = models.BooleanField(
         _('Admin login enabled'), default=True, help_text=_('Let users log in to the admin using SSO')
@@ -672,7 +674,7 @@ class SAMLAuthentication(AuthenticationMethod):
     provision = models.BooleanField(
         _('Provision users'),
         default=True,
-        help_text=_('Provision user on login. Disable this if the platform implments SCIM')
+        help_text=_('Provision user on login. Disable this if the platform implements SCIM')
     )
     debug = models.BooleanField(
         _('Debug'), default=False, help_text=_('Log more data to make it easier to debug the integration.')
@@ -817,7 +819,7 @@ class SAMLGroupMapping(models.Model):
     group_names = ArrayField(
         models.CharField(),
         verbose_name=_('Group names'),
-        help_text=_('Group names that should belong the authentication group'),
+        help_text=_('Group names that should belong to the authentication group.'),
         blank=True,
         default=list,
     )

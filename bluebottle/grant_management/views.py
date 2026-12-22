@@ -15,11 +15,11 @@ from bluebottle.grant_management.serializers import (
 from bluebottle.transitions.views import TransitionList
 from bluebottle.utils.permissions import OneOf, ResourcePermission
 from bluebottle.utils.views import (
-    ListCreateAPIView, JsonApiViewMixin
+    CreateAPIView, JsonApiViewMixin
 )
 
 
-class GrantApplicationList(JsonApiViewMixin, AutoPrefetchMixin, ListCreateAPIView):
+class GrantApplicationList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
     queryset = GrantApplication.objects.all()
     serializer_class = GrantApplicationSerializer
 

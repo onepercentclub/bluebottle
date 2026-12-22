@@ -9,9 +9,10 @@ from unittest.mock import patch
 
 from bluebottle.members.tokens import password_reset_token_generator
 from django.core import mail
+from django.core.cache import cache
 from django.urls import reverse
 from django.test.utils import override_settings
-from django.utils.http import int_to_base36
+from django.utils.http import base36_to_int, int_to_base36
 from rest_framework import status
 
 from bluebottle.members.models import MemberPlatformSettings, PasswordAuthentication, UserSegment
@@ -25,7 +26,7 @@ from bluebottle.test.factory_models.organizations import (
 )
 
 from bluebottle.test.factory_models.geo import PlaceFactory, LocationFactory
-from bluebottle.test.utils import BluebottleTestCase, APITestCase, JSONAPITestClient
+from bluebottle.test.utils import ApiClient, BluebottleTestCase, APITestCase, JSONAPITestClient
 
 ASSERTION_MAPPING = {
     'assertion_mapping': {
@@ -429,6 +430,40 @@ class UserApiIntegrationTest(BluebottleTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_password_reset_closed_platform(self):
+        # The password reset throttle is stored in the cache, which persists between tests
+        cache.clear()
+        BlueBottleUserFactory.create(email='nijntje27@hetkonijntje.nl')
+        settings = MemberPlatformSettings.load()
+        settings.closed = True
+        settings.save()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {
+                'data': {
+                    'attributes': {
+                        'email': 'nijntje27@hetkonijntje.nl'
+                    },
+                    'type': 'reset-tokens'
+                }
+            }
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+        token_regex = re.compile(
+            r'\?token=(?P<uidb36>[0-9A-Za-z]{1,13})-(?P<token>[0-9A-Za-z]{1,13}-[0-9A-Za-z]{1,32})',
+            re.DOTALL)
+        token_matches = token_regex.search(mail.outbox[0].body)
+        attributes = {'password': 'test-password', 'token': f'{token_matches[1]}-{token_matches[2]}'}
+
+        response = self.client.post(
+            reverse('password-reset-confirm'),
+            {'data': {'attributes': attributes, 'type': 'reset-token-confirmations'}},
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
     def test_password_reset_rate_limit(self):
         with self.settings(REST_FRAMEWORK={'DEFAULT_THROTTLE_RATES': {'user': '10/hour'}}):
             # Setup: create a user.
@@ -451,6 +486,50 @@ class UserApiIntegrationTest(BluebottleTestCase):
                 statuses.append(response.status_code)
 
             self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_duplicate_members(self):
+        email = 'duplicate@example.com'
+        first = BlueBottleUserFactory.create(email=email, password='not-the-one')
+        first.set_unusable_password()
+        first.save()
+        second = BlueBottleUserFactory.create(
+            email='Duplicate@example.com', password='their-password'
+        )
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+        token_regex = re.compile(
+            r'\?token=(?P<uidb36>[0-9A-Za-z]{1,13})-(?P<token>[0-9A-Za-z]{1,13}-[0-9A-Za-z]{1,32})',
+            re.DOTALL)
+        token_matches = token_regex.search(mail.outbox[0].body)
+        self.assertEqual(base36_to_int(token_matches['uidb36']), second.pk)
+
+        new_password = 'replacement-password'
+        response = self.client.post(
+            reverse('password-reset-confirm'),
+            {
+                'data': {
+                    'attributes': {
+                        'password': new_password,
+                        'token': '{}-{}'.format(token_matches['uidb36'], token_matches['token']),
+                    },
+                    'type': 'reset-token-confirmations',
+                }
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+        login = ApiClient(self.__class__.tenant)
+        login_response = login.post(
+            reverse('token-auth'), {'email': email, 'password': new_password}
+        )
+        self.assertEqual(login_response.status_code, status.HTTP_201_CREATED)
 
     @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
     def test_password_reset_inactive(self):
@@ -676,6 +755,20 @@ class LoginJsonApiTestCase(BluebottleTestCase):
                 'type': "auth/token"
             },
         }
+
+    def test_login(self):
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.json()['data']['attributes']['token'])
+
+    def test_login_closed_platform(self):
+        settings = MemberPlatformSettings.load()
+        settings.closed = True
+        settings.save()
+
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.json()['data']['attributes']['token'])
 
     def test_login_wrong_pwd(self):
         expected = {

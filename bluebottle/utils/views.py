@@ -35,7 +35,7 @@ from bluebottle.bluebottle_drf2.renderers import BluebottleJSONAPIRenderer
 from bluebottle.clients import properties
 from bluebottle.utils.admin import prep_field
 from bluebottle.utils.fields import RichTextField
-from bluebottle.utils.permissions import ResourcePermission
+from bluebottle.utils.permissions import ResourcePermission, TenantConditionalOpenClose
 from .models import Language
 from .serializers import LanguageSerializer
 from .utils import get_current_language
@@ -73,6 +73,17 @@ class ViewPermissionsMixin():
 
         return model_cls
 
+    open_on_closed_platform = False
+
+    def get_permissions(self):
+        permissions = super().get_permissions()
+        if self.open_on_closed_platform or any(
+            isinstance(permission, TenantConditionalOpenClose) for permission in permissions
+        ):
+            return permissions
+
+        return [TenantConditionalOpenClose()] + permissions
+
 
 class LoginWithView(TemplateView):
 
@@ -81,10 +92,6 @@ class LoginWithView(TemplateView):
     def get(self, request, *args, **kwargs):
         context = self.get_context_data(**kwargs)
         return self.render_to_response(context)
-
-
-class PermissionedView(View, ViewPermissionsMixin):
-    pass
 
 
 class GenericAPIView(ViewPermissionsMixin, generics.GenericAPIView):
@@ -176,7 +183,10 @@ class LogUpdateMixin:
         super().perform_update(serializer)
 
 
-class ListCreateAPIView(RelatedPermissionMixin, ViewPermissionsMixin, LogUpdateMixin, generics.ListCreateAPIView):
+class ListCreateAPIView(
+    RelatedPermissionMixin, ViewPermissionsMixin, LogUpdateMixin,
+    generics.ListCreateAPIView
+):
     permission_classes = (ResourcePermission,)
 
     def perform_create(self, serializer, **kwargs):
@@ -193,7 +203,9 @@ class ListCreateAPIView(RelatedPermissionMixin, ViewPermissionsMixin, LogUpdateM
         super().perform_create(serializer)
 
 
-class CreateAPIView(RelatedPermissionMixin, ViewPermissionsMixin, generics.CreateAPIView):
+class CreateAPIView(
+    RelatedPermissionMixin, ViewPermissionsMixin, generics.CreateAPIView
+):
     permission_classes = (ResourcePermission,)
 
     def perform_create(self, serializer):
@@ -211,13 +223,15 @@ class CreateAPIView(RelatedPermissionMixin, ViewPermissionsMixin, generics.Creat
 
 
 class RetrieveUpdateAPIView(
-    RelatedPermissionMixin, ViewPermissionsMixin, LogUpdateMixin, generics.RetrieveUpdateAPIView
+    RelatedPermissionMixin, ViewPermissionsMixin, LogUpdateMixin,
+    generics.RetrieveUpdateAPIView
 ):
     base_permission_classes = (ResourcePermission,)
 
 
 class RetrieveUpdateDestroyAPIView(
-    RelatedPermissionMixin, ViewPermissionsMixin, LogUpdateMixin, generics.RetrieveUpdateDestroyAPIView
+    RelatedPermissionMixin, ViewPermissionsMixin, LogUpdateMixin,
+    generics.RetrieveUpdateDestroyAPIView
 ):
     base_permission_classes = (ResourcePermission,)
 

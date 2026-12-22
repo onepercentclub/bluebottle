@@ -2,16 +2,6 @@ import datetime
 import json
 from builtins import str
 
-from django.contrib.auth.models import Group, Permission
-from django.contrib.gis.geos import Point
-from django.test import TestCase, tag
-from django.test.utils import override_settings
-from django.urls import reverse
-from django.utils.timezone import get_current_timezone, now
-from django_elasticsearch_dsl.test import ESTestCase
-from moneyed import Money
-from rest_framework import status
-
 from bluebottle.collect.tests.factories import CollectActivityFactory, CollectContributorFactory
 from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
 from bluebottle.files.tests.factories import ImageFactory
@@ -36,6 +26,15 @@ from bluebottle.time_based.tests.factories import (
     DateParticipantFactory,
     DateActivitySlotFactory,
     DateRegistrationFactory, )
+from django.contrib.auth.models import Group, Permission
+from django.contrib.gis.geos import Point
+from django.test import TestCase, tag
+from django.test.utils import override_settings
+from django.urls import reverse
+from django.utils.timezone import get_current_timezone, now
+from django_elasticsearch_dsl.test import ESTestCase
+from moneyed import Money
+from rest_framework import status
 
 
 def get_include(response, name):
@@ -226,6 +225,31 @@ class InitiativeListAPITestCase(InitiativeAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.json()['data']), 2)
+
+    def test_list_closed_anonymous(self):
+        InitiativeFactory.create(owner=self.owner, is_open=True)
+        MemberPlatformSettings.objects.update(closed=True)
+        anonymous = Group.objects.get(name='Anonymous')
+        anonymous.permissions.remove(
+            Permission.objects.get(codename='api_read_initiative')
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_closed_user(self):
+        InitiativeFactory.create(owner=self.owner, is_open=True)
+        MemberPlatformSettings.objects.update(closed=True)
+        anonymous = Group.objects.get(name='Anonymous')
+        anonymous.permissions.remove(
+            Permission.objects.get(codename='api_read_initiative')
+        )
+
+        response = self.client.get(self.url, user=self.visitor)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.json()['data']), 1)
 
 
 class InitiativeDetailAPITestCase(InitiativeAPITestCase):
@@ -1496,7 +1520,7 @@ class InitiativePlatformSettingsApiTestCase(APITestCase):
             [
                 {'type': 'date', 'name': 'Date', 'highlight': False, 'placeholder': 'Select a date'},
                 {'type': 'distance', 'name': 'Distance', 'highlight': False, 'placeholder': 'Select distance'},
-                {'type': 'is_online', 'name': 'Online / In-person', 'highlight': False, 'placeholder': 'Make a choice'}
+                {'type': 'is_online', 'name': 'Where', 'highlight': False, 'placeholder': 'Make a choice'}
             ]
 
         )

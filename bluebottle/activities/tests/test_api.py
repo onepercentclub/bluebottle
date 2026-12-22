@@ -1,5 +1,6 @@
 import datetime
 import json
+import logging
 import re
 from builtins import str
 from datetime import timedelta
@@ -961,6 +962,84 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertEqual(data[3]['id'], str(activity_lyutidol.id))
         self.assertEqual(len(data), 4)
 
+    def distance_sort_response(self, place_id=None):
+        url = '{}?sort=distance'.format(self.url)
+        if place_id is not None:
+            url = '{}&place={}'.format(url, place_id)
+        return self.client.get(url, HTTP_ACCEPT_LANGUAGE='en')
+
+    def enable_distance_sort_logging(self):
+        logging.disable(logging.NOTSET)
+        self.addCleanup(logging.disable, logging.CRITICAL)
+
+    def activities_in_date_order(self):
+        older = DeadlineActivityFactory(
+            status='open',
+            deadline=now().date() - timedelta(days=10),
+        )
+        newer = DeadlineActivityFactory(
+            status='open',
+            deadline=now().date() - timedelta(days=2),
+        )
+        online = DeadlineActivityFactory(
+            status='open',
+            is_online=True,
+            deadline=now().date() - timedelta(days=30),
+        )
+        return [str(online.pk), str(newer.pk), str(older.pk)]
+
+    def assert_unresolved_distance_sort(self, response, place_label):
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item['id'] for item in json.loads(response.content)['data']],
+            self.expected_distance_fallback_order,
+        )
+        self.assertIn(
+            "place {} is missing or has no position".format(place_label),
+            self.distance_sort_logs.output[0],
+        )
+
+    def test_sort_distance_with_unknown_place(self):
+        self.expected_distance_fallback_order = self.activities_in_date_order()
+        self.enable_distance_sort_logging()
+
+        with self.assertLogs('bluebottle.activities.filters', level='WARNING') as logs:
+            response = self.distance_sort_response(999999)
+
+        self.distance_sort_logs = logs
+        self.assert_unresolved_distance_sort(response, "'999999'")
+
+    def test_sort_distance_with_a_non_numeric_place(self):
+        self.expected_distance_fallback_order = self.activities_in_date_order()
+        self.enable_distance_sort_logging()
+
+        with self.assertLogs('bluebottle.activities.filters', level='WARNING') as logs:
+            response = self.distance_sort_response('abc')
+
+        self.distance_sort_logs = logs
+        self.assert_unresolved_distance_sort(response, "'abc'")
+
+    def test_sort_distance_without_a_place(self):
+        self.expected_distance_fallback_order = self.activities_in_date_order()
+        self.enable_distance_sort_logging()
+
+        with self.assertLogs('bluebottle.activities.filters', level='WARNING') as logs:
+            response = self.distance_sort_response()
+
+        self.distance_sort_logs = logs
+        self.assert_unresolved_distance_sort(response, 'None')
+
+    def test_sort_distance_with_a_place_without_a_position(self):
+        self.expected_distance_fallback_order = self.activities_in_date_order()
+        place = PlaceFactory.create(position=None)
+        self.enable_distance_sort_logging()
+
+        with self.assertLogs('bluebottle.activities.filters', level='WARNING') as logs:
+            response = self.distance_sort_response(place.pk)
+
+        self.distance_sort_logs = logs
+        self.assert_unresolved_distance_sort(response, "'{}'".format(place.pk))
+
     def test_sort_date(self):
         today = now().date()
         activities = [
@@ -1026,28 +1105,57 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertFound(open + [closed[0]])
 
     def test_filter_type(self):
+        # Keep each type within the search page size (8)
         matching = (
-            DateActivityFactory.create_batch(3, status='open') +
-            DeadlineActivityFactory.create_batch(2, status='open')
+            DateActivityFactory.create_batch(2, status='open') +
+            DeadlineActivityFactory.create_batch(1, status='open')
         )
+        linked_matching = [
+            LinkedDateActivityFactory.create(),
+            LinkedDeadlineActivityFactory.create(),
+            LinkedScheduleActivityFactory.create(),
+            LinkedPeriodicActivityFactory.create(),
+        ]
         funding = FundingFactory.create_batch(1, status='open')
         deed = DeedFactory.create_batch(3, status='open')
         collect = CollectActivityFactory.create_batch(4, status='open')
+        linked_funding = [LinkedFundingFactory.create()]
+        linked_deed = LinkedDeedFactory.create_batch(2)
+        linked_collect = [LinkedCollectCampaignFactory.create()]
+
+        def assert_found(local, linked):
+            # Linked activities use ES document id "linked_{pk}" in the API response
+            self.assertEqual(
+                self.data['meta']['pagination']['count'], len(local) + len(linked)
+            )
+            self.assertEqual(
+                {item['id'] for item in self.data['data']},
+                {str(activity.pk) for activity in local} |
+                {f'linked_{activity.pk}' for activity in linked}
+            )
 
         self.search({'activity-type': 'time'})
 
         self.assertFacets(
             'activity-type',
             {
-                'time': (None, len(matching)),
-                'funding': (None, len(funding)),
-                'collect': (None, len(collect)),
-                'deed': (None, len(deed)),
-
+                'time': (None, len(matching) + len(linked_matching)),
+                'funding': (None, len(funding) + len(linked_funding)),
+                'collect': (None, len(collect) + len(linked_collect)),
+                'deed': (None, len(deed) + len(linked_deed)),
             }
         )
 
-        self.assertFound(matching)
+        assert_found(matching, linked_matching)
+
+        self.search({'activity-type': 'funding'})
+        assert_found(funding, linked_funding)
+
+        self.search({'activity-type': 'deed'})
+        assert_found(deed, linked_deed)
+
+        self.search({'activity-type': 'collect'})
+        assert_found(collect, linked_collect)
 
     def test_filter_local(self):
         remote = (

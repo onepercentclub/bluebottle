@@ -28,13 +28,17 @@ from bluebottle.time_based.effects import RelatedPreparationTimeContributionEffe
 from bluebottle.time_based.effects.contributions import (
     RescheduleActivityDurationsEffect, RescheduleRelatedTimeContributionsEffect,
 )
-from bluebottle.time_based.effects.slots import ReopenRegistrationClosedSlotsEffect
+from bluebottle.time_based.effects.slots import CancelUpcomingSlotsEffect, ReopenRegistrationClosedSlotsEffect
 from bluebottle.time_based.messages.activity_manager import (
     PastActivityRegisteredNotification,
     PastActivityApprovedNotification,
     PastActivitySubmittedNotification
 )
 from bluebottle.time_based.messages.messages import SpotOpenedNotification
+from bluebottle.time_based.messages.thank_you import (
+    PeriodicActivityThankYouNotification,
+    RegistrationActivityThankYouNotification,
+)
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
 from bluebottle.time_based.models import (
     DateActivity,
@@ -409,39 +413,15 @@ class DateActivityTriggers(TimeBasedTriggers):
                     'accepted_participants',
                     ParticipantStateMachine.cancel
                 ),
+                RelatedTransitionEffect(
+                    'pending_participants',
+                    ParticipantStateMachine.cancel
+                ),
+                CancelUpcomingSlotsEffect,
 
                 ActiveTimeContributionsTransitionEffect(TimeContributionStateMachine.fail),
                 CancelEffect
             ],
-        ),
-
-        TransitionTrigger(
-            DateStateMachine.auto_approve,
-            effects=[
-                TransitionEffect(
-                    DateStateMachine.succeed,
-                    conditions=[
-                        is_finished, has_participants
-                    ]
-                ),
-                TransitionEffect(
-                    DateStateMachine.expire,
-                    conditions=[
-                        is_finished, has_no_participants
-                    ]
-                ),
-            ]
-        ),
-
-        TransitionTrigger(
-            DateStateMachine.auto_publish,
-            effects=[
-                RelatedTransitionEffect(
-                    'organizer',
-                    OrganizerStateMachine.succeed,
-                    conditions=[has_organizer]
-                ),
-            ]
         ),
 
         TransitionTrigger(
@@ -634,6 +614,18 @@ class DeadlineActivityTriggers(RegistrationActivityTriggers):
                 CreateEffect
             ]
         ),
+        TransitionTrigger(
+            RegistrationActivityStateMachine.succeed,
+            effects=[
+                NotificationEffect(RegistrationActivityThankYouNotification),
+            ]
+        ),
+        TransitionTrigger(
+            RegistrationActivityStateMachine.succeed_manually,
+            effects=[
+                NotificationEffect(RegistrationActivityThankYouNotification),
+            ]
+        ),
     ]
 
 
@@ -702,18 +694,24 @@ class PeriodicActivityTriggers(RegistrationActivityTriggers):
                 CreateFirstSlotEffect,
             ]
         ),
-        TransitionTrigger(
-            PeriodicActivityStateMachine.auto_publish,
-            effects=[
-                CreateFirstSlotEffect,
-            ]
-        ),
         ModelChangedTrigger(
             ['title', 'description', 'start', 'deadline', 'location', 'duration', 'period'],
             effects=[
                 UpdateEventEffect,
             ]
-        )
+        ),
+        TransitionTrigger(
+            PeriodicActivityStateMachine.succeed,
+            effects=[
+                NotificationEffect(PeriodicActivityThankYouNotification),
+            ]
+        ),
+        TransitionTrigger(
+            PeriodicActivityStateMachine.succeed_manually,
+            effects=[
+                NotificationEffect(PeriodicActivityThankYouNotification),
+            ]
+        ),
     ]
 
 
@@ -747,25 +745,6 @@ class RegisteredDateActivityTriggers(TimeBasedTriggers):
                 NotificationEffect(
                     ActivitySubmittedReviewerNotification,
                 )
-            ]
-        ),
-        TransitionTrigger(
-            RegisteredDateActivityStateMachine.auto_publish,
-            effects=[
-                PublishAdoptionEffect,
-                CreateEffect,
-                TransitionEffect(
-                    RegisteredDateActivityStateMachine.succeed,
-                    conditions=[
-                        start_has_passed
-                    ]
-                ),
-                TransitionEffect(
-                    RegisteredDateActivityStateMachine.register,
-                    conditions=[
-                        start_is_not_passed
-                    ]
-                ),
             ]
         ),
         TransitionTrigger(

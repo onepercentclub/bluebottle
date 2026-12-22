@@ -270,9 +270,9 @@ class BaseActivitySerializer(ModelSerializer):
     office_restriction = serializers.CharField(required=False)
     current_status = CurrentStatusField(source='states.current_state')
     admin_url = serializers.SerializerMethodField()
-    partner_organization = ResourceRelatedField(
+    partner_organization = SerializerMethodResourceRelatedField(
         source='organization',
-        queryset=Organization.objects.all(),
+        model=Organization,
         required=False,
         allow_null=True,
     )
@@ -425,6 +425,7 @@ class BaseActivitySerializer(ModelSerializer):
             'next_step_title',
             'next_step_description',
             'next_step_button_label',
+            'send_thank_you_message',
             'admin_url',
             'partner_organization',
             'host_organization',

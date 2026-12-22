@@ -62,7 +62,7 @@ class RegistrationStateMachine(ModelStateMachine):
     )
 
     add = Transition(
-        new,
+        [new, withdrawn, rejected],
         accepted,
         name=_('Add'),
         description=_("Automatically add this person as a participant to the activity."),
@@ -85,6 +85,7 @@ class RegistrationStateMachine(ModelStateMachine):
         rejected,
         name=_('Reject'),
         description=_("Reject this person as a participant of this activity."),
+        passed_label=_('rejected'),
         automatic=False,
         permission=can_accept_registration,
     )

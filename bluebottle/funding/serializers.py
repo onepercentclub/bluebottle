@@ -485,7 +485,7 @@ class FundingSerializer(BaseActivitySerializer):
     def get_partner_organization(self, obj):
         organization = super().get_partner_organization(obj)
         if organization:
-            return obj.initiative.organization
+            return organization
         elif (
             obj.bank_account
             and obj.bank_account.connect_account
@@ -892,7 +892,6 @@ class FundingPlatformSettingsSerializer(ModelSerializer):
         fields = (
             'anonymous_donations',
             'stripe_publishable_key',
-            'public_accounts',
             'matching_name',
             'business_types',
             'enable_iban_check',

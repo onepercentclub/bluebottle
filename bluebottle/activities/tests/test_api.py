@@ -50,7 +50,7 @@ from bluebottle.test.factory_models.geo import (
     LocationFactory,
     PlaceFactory,
 )
-from bluebottle.test.factory_models.organizations import OrganizationFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory, OrganizationMemberFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
 from bluebottle.time_based.models import Registration
@@ -1105,28 +1105,57 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.assertFound(open + [closed[0]])
 
     def test_filter_type(self):
+        # Keep each type within the search page size (8)
         matching = (
-            DateActivityFactory.create_batch(3, status='open') +
-            DeadlineActivityFactory.create_batch(2, status='open')
+            DateActivityFactory.create_batch(2, status='open') +
+            DeadlineActivityFactory.create_batch(1, status='open')
         )
+        linked_matching = [
+            LinkedDateActivityFactory.create(),
+            LinkedDeadlineActivityFactory.create(),
+            LinkedScheduleActivityFactory.create(),
+            LinkedPeriodicActivityFactory.create(),
+        ]
         funding = FundingFactory.create_batch(1, status='open')
         deed = DeedFactory.create_batch(3, status='open')
         collect = CollectActivityFactory.create_batch(4, status='open')
+        linked_funding = [LinkedFundingFactory.create()]
+        linked_deed = LinkedDeedFactory.create_batch(2)
+        linked_collect = [LinkedCollectCampaignFactory.create()]
+
+        def assert_found(local, linked):
+            # Linked activities use ES document id "linked_{pk}" in the API response
+            self.assertEqual(
+                self.data['meta']['pagination']['count'], len(local) + len(linked)
+            )
+            self.assertEqual(
+                {item['id'] for item in self.data['data']},
+                {str(activity.pk) for activity in local} |
+                {f'linked_{activity.pk}' for activity in linked}
+            )
 
         self.search({'activity-type': 'time'})
 
         self.assertFacets(
             'activity-type',
             {
-                'time': (None, len(matching)),
-                'funding': (None, len(funding)),
-                'collect': (None, len(collect)),
-                'deed': (None, len(deed)),
-
+                'time': (None, len(matching) + len(linked_matching)),
+                'funding': (None, len(funding) + len(linked_funding)),
+                'collect': (None, len(collect) + len(linked_collect)),
+                'deed': (None, len(deed) + len(linked_deed)),
             }
         )
 
-        self.assertFound(matching)
+        assert_found(matching, linked_matching)
+
+        self.search({'activity-type': 'funding'})
+        assert_found(funding, linked_funding)
+
+        self.search({'activity-type': 'deed'})
+        assert_found(deed, linked_deed)
+
+        self.search({'activity-type': 'collect'})
+        assert_found(collect, linked_collect)
 
     def test_filter_local(self):
         remote = (
@@ -1240,6 +1269,32 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             }
         )
         self.assertFound(matching)
+
+    def test_filter_managing_as_organization_member(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+        manager = OrganizationMemberFactory.create(organization=organization, role='manager').member
+        colleague = OrganizationMemberFactory.create(organization=organization).member
+
+        drafts = DeedFactory.create_batch(2, status="draft", organization=organization)
+        DeedFactory.create_batch(2, status="draft", organization=other_organization)
+        DeedFactory.create_batch(2, status="draft", organization=None)
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'}, user=manager)
+        self.assertFound(drafts)
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'}, user=colleague)
+        self.assertFound(drafts)
+
+    def test_filter_managing_as_organization_manager_includes_own_activities(self):
+        organization = OrganizationFactory.create()
+        manager = OrganizationMemberFactory.create(organization=organization, role='manager').member
+
+        own = DeedFactory.create(status="open", owner=manager, organization=None)
+        organizational = DeedFactory.create(status="open", organization=organization)
+        DeedFactory.create(status="open", organization=None)
+
+        self.search({'managing': '1'}, user=manager)
+        self.assertFound([own, organizational])
 
     def test_filter_organization_unknown(self):
         DeedFactory.create_batch(2, status="open")

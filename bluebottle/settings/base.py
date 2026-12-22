@@ -599,7 +599,7 @@ EMAIL_BACKEND = 'bluebottle.utils.email_backend.TestMailBackend'
 
 # and provide a default (without it django-rest-framework-jwt will default
 # to SECRET_KEY. Even better, provide one in a client's properties.py file
-TENANT_JWT_SECRET = 'global-tenant-secret'
+TENANT_JWT_SECRET = 'global-tenant-secret-a-bit-longer-for-testing'
 
 CLOSED_SITE = False
 PARTNER_LOGIN = False
@@ -761,6 +761,15 @@ QUILL_CONFIGS = {
         'modules': {
             'toolbar': [
                 ['bold', 'italic'],
+                [{'list': 'ordered'}, {'list': 'bullet'}],
+            ],
+        },
+    },
+    'activity_message': {
+        'theme': 'snow',
+        'modules': {
+            'toolbar': [
+                ['bold', 'italic', 'link'],
                 [{'list': 'ordered'}, {'list': 'bullet'}],
             ],
         },

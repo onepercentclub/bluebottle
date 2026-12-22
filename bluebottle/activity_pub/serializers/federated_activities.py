@@ -110,7 +110,14 @@ class ImageField(serializers.Field):
             response = requests.get(image_url, timeout=30)
             response.raise_for_status()
 
-            return File(BytesIO(response.content), name=image.name or 'file')
+            request = self.context.get('request')
+            user = getattr(request, 'user', None)
+
+            return Image.objects.create(
+                file=File(BytesIO(response.content), name=image.name or ''),
+                owner=user if user and user.is_authenticated else None,
+                used=True,
+            )
         except requests.exceptions.HTTPError as e:
             # If image is not found (404), log and return None since logo is an optional field
             if e.response.status_code == 404:
@@ -123,7 +130,7 @@ class ImageField(serializers.Field):
         if not value:
             return None
 
-        return {'url': connection.tenant.build_absolute_url(value.url)}
+        return {'url': connection.tenant.build_absolute_url(value.file.url)}
 
 
 class DateField(serializers.Field):

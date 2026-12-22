@@ -12,6 +12,7 @@ import httmock
 
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
+from django.core.cache import cache
 from django.urls import reverse
 from django.test.utils import override_settings
 from django.utils.http import base36_to_int, int_to_base36
@@ -23,7 +24,7 @@ from bluebottle.segments.tests.factories import SegmentFactory
 
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
-    OrganizationFactory, OrganizationContactFactory
+    OrganizationFactory, OrganizationContactFactory, OrganizationMemberFactory
 )
 
 from bluebottle.test.factory_models.geo import PlaceFactory, LocationFactory
@@ -60,8 +61,9 @@ class UserApiIntegrationTest(BluebottleTestCase):
                                                        slug='partner-organization',
                                                        website='http://partnerorg.nl')
         self.organization_contact = OrganizationContactFactory.create()
-        self.user_with_partner_organization.partner_organization = self.organization
-        self.user_with_partner_organization.save()
+        OrganizationMemberFactory.create(
+            member=self.user_with_partner_organization, organization=self.organization
+        )
 
         self.current_user_api_url = reverse('user-current')
         self.profile_url = reverse('member-profile-detail', args=(self.user_1.pk,))
@@ -431,11 +433,15 @@ class UserApiIntegrationTest(BluebottleTestCase):
         Test retrieving the currently logged in user with partner organization
         """
         organization = OrganizationFactory.create(name='GoodUp')
-        self.user_1.partner_organization = organization
-        self.user_1.save()
+        OrganizationMemberFactory.create(member=self.user_1, organization=organization)
         response = self.client.get(self.current_user_api_url, HTTP_AUTHORIZATION=self.user_1_token)
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(response.data['organization']['name'], 'GoodUp')
+
+    def test_current_user_without_organization(self):
+        response = self.client.get(self.current_user_api_url, HTTP_AUTHORIZATION=self.user_1_token)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertIsNone(response.data['organization'])
 
     @override_settings(SEND_WELCOME_MAIL=True)
     def test_user_create(self):
@@ -613,6 +619,40 @@ class UserApiIntegrationTest(BluebottleTestCase):
             {'data': {'attributes': attributes, 'type': 'reset-token-confirmations'}},
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_password_reset_closed_platform(self):
+        # The password reset throttle is stored in the cache, which persists between tests
+        cache.clear()
+        BlueBottleUserFactory.create(email='nijntje27@hetkonijntje.nl')
+        settings = MemberPlatformSettings.load()
+        settings.closed = True
+        settings.save()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {
+                'data': {
+                    'attributes': {
+                        'email': 'nijntje27@hetkonijntje.nl'
+                    },
+                    'type': 'reset-tokens'
+                }
+            }
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+        token_regex = re.compile(
+            r'\?token=(?P<uidb36>[0-9A-Za-z]{1,13})-(?P<token>[0-9A-Za-z]{1,13}-[0-9A-Za-z]{1,32})',
+            re.DOTALL)
+        token_matches = token_regex.search(mail.outbox[0].body)
+        attributes = {'password': 'test-password', 'token': f'{token_matches[1]}-{token_matches[2]}'}
+
+        response = self.client.post(
+            reverse('password-reset-confirm'),
+            {'data': {'attributes': attributes, 'type': 'reset-token-confirmations'}},
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
 
     def test_password_reset_rate_limit(self):
         with self.settings(REST_FRAMEWORK={'DEFAULT_THROTTLE_RATES': {'user': '10/hour'}}):
@@ -910,6 +950,20 @@ class LoginJsonApiTestCase(BluebottleTestCase):
                 'type': "auth/token"
             },
         }
+
+    def test_login(self):
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.json()['data']['attributes']['token'])
+
+    def test_login_closed_platform(self):
+        settings = MemberPlatformSettings.load()
+        settings.closed = True
+        settings.save()
+
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.json()['data']['attributes']['token'])
 
     def test_login_wrong_pwd(self):
         expected = {

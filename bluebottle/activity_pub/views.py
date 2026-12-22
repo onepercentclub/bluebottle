@@ -1,6 +1,7 @@
 import logging
 
 from django.db import connection
+from django.http.response import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils.functional import cached_property
 from rest_framework import generics, status, response
@@ -8,7 +9,7 @@ from rest_framework import generics, status, response
 from bluebottle.activity_pub.adapters import adapter
 from bluebottle.activity_pub.authentication import HTTPSignatureAuthentication
 from bluebottle.activity_pub.models import (
-    Accept, ActivityPubModel, Follow, ImpactMeasurement, Inbox
+    Accept, ActivityPubModel, Follow, ImpactMeasurement, Inbox, Tombstone
 )
 from bluebottle.activity_pub.parsers import ActivityJSONParser, JSONLDParser
 from bluebottle.activity_pub.permissions import (
@@ -32,17 +33,26 @@ logger = logging.getLogger(__name__)
 
 class JSONLDView(generics.RetrieveAPIView):
     parser_classes = [JSONLDParser, ActivityJSONParser]
-    # application/ld+json first: it is the default when a client accepts anything
     renderer_classes = [JSONLDRenderer, ActivityJSONRenderer]
     authentication_classes = [HTTPSignatureAuthentication]
     permission_classes = [ActivityPubPermission]
     serializer_class = ActivityPubSerializer
+
     queryset = ActivityPubModel.objects.filter(iri__isnull=True)
 
-    def get_queryset(self):
-        return self.queryset.filter(
-            polymorphic_ctype__model=self.kwargs['type'].replace('-', '')
-        )
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+
+        status_code = status.HTTP_200_OK
+
+        if isinstance(instance, Tombstone):
+            if instance.also_known_as:
+                return HttpResponseRedirect(instance.also_known_as, status=status.HTTP_301_MOVED_PERMANENTLY)
+
+            status_code = status.HTTP_410_GONE
+
+        return response.Response(serializer.data, status=status_code)
 
 
 @app.task(
@@ -53,6 +63,8 @@ def create_task(request, local_actor, tenant):
         serializer = ActivityPubSerializer(
             data=request.data, context={'request': request, 'local_actor': local_actor}
         )
+
+        print(request.data['id'], request.auth)
 
         serializer.is_valid(raise_exception=True)
 

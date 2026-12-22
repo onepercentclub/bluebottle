@@ -143,9 +143,6 @@ class TriggerMixin(object):
         result = self.__class__.__new__(self.__class__)
         result.__dict__.update(self.__dict__)
 
-        # create a new statemachine when copying models.
-        # Without this model.states.instance still points to the old model,
-        # and state changes are only reflected on the old model.
         if hasattr(result, '_state_machines'):
             for name, machine_class in list(result._state_machines.items()):
                 machine = machine_class(result)

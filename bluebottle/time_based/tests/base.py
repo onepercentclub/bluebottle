@@ -14,6 +14,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.segments.tests.factories import SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 
 
@@ -44,6 +45,10 @@ class TimeBasedActivityListAPITestCase:
         self.defaults['theme'] = ThemeFactory.create()
 
         super().setUp()
+
+    def test_get_not_allowed(self):
+        self.perform_get()
+        self.assertStatus(status.HTTP_405_METHOD_NOT_ALLOWED)
 
     def test_create_complete(self):
         self.perform_create(user=self.defaults['initiative'].owner)
@@ -154,6 +159,26 @@ class TimeBasedActivityDetailAPITestCase:
 
         self.assertTransition('publish')
         self.assertTransition('delete')
+
+    def test_get_host_organization(self):
+        host_organization = OrganizationFactory.create()
+        self.model.host_organization = host_organization
+        self.model.save()
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertRelationship('host-organization', [host_organization])
+        self.assertIncluded('host-organization', host_organization)
+
+    def test_get_without_host_organization(self):
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertRelationship('host-organization')
+        self.assertIsNone(
+            self.response.json()['data']['relationships']['host-organization']['data']
+        )
 
     def test_export_url_disabled(self):
         self.perform_get(user=self.model.owner)
@@ -828,7 +853,7 @@ class TimeBasedRegistrationTransitionListAPITestCase:
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(
             mail.outbox[0].subject,
-            'You have been selected for the activity "{}"'.format(
+            'You have been accepted to the activity "{}"'.format(
                 self.activity.title
             ),
         )
@@ -864,7 +889,7 @@ class TimeBasedRegistrationTransitionListAPITestCase:
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(
             mail.outbox[0].subject,
-            'You have not been selected for the activity "{}"'.format(
+            'You have been rejected from the activity "{}"'.format(
                 self.activity.title
             ),
         )

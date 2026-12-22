@@ -2,16 +2,6 @@ import datetime
 import json
 from builtins import str
 
-from django.contrib.auth.models import Group, Permission
-from django.contrib.gis.geos import Point
-from django.test import TestCase, tag
-from django.test.utils import override_settings
-from django.urls import reverse
-from django.utils.timezone import get_current_timezone, now
-from django_elasticsearch_dsl.test import ESTestCase
-from moneyed import Money
-from rest_framework import status
-
 from bluebottle.collect.tests.factories import CollectActivityFactory, CollectContributorFactory
 from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
 from bluebottle.files.tests.factories import ImageFactory
@@ -26,7 +16,7 @@ from bluebottle.segments.tests.factories import SegmentFactory, SegmentTypeFacto
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.categories import CategoryFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory, LocationFactory, CountryFactory
-from bluebottle.test.factory_models.organizations import OrganizationFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory, OrganizationMemberFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import JSONAPITestClient, BluebottleTestCase, APITestCase
 from bluebottle.time_based.tests.factories import (
@@ -36,6 +26,15 @@ from bluebottle.time_based.tests.factories import (
     DateParticipantFactory,
     DateActivitySlotFactory,
     DateRegistrationFactory, )
+from django.contrib.auth.models import Group, Permission
+from django.contrib.gis.geos import Point
+from django.test import TestCase, tag
+from django.test.utils import override_settings
+from django.urls import reverse
+from django.utils.timezone import get_current_timezone, now
+from django_elasticsearch_dsl.test import ESTestCase
+from moneyed import Money
+from rest_framework import status
 
 
 def get_include(response, name):
@@ -85,6 +84,40 @@ class InitiativeListAPITestCase(InitiativeAPITestCase):
                 }
             }
         }
+
+    def create_with_organization(self, organization=None):
+        if organization:
+            self.data['data']['relationships']['organization'] = {
+                'data': {'type': 'organizations', 'id': organization.pk}
+            }
+            self.data['data']['attributes']['has_organization'] = True
+        response = self.client.post(
+            self.url,
+            json.dumps(self.data),
+            user=self.owner
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        return Initiative.objects.get(pk=json.loads(response.content)['data']['id'])
+
+    def test_create_member_organization(self):
+        membership = OrganizationMemberFactory.create(member=self.owner)
+        initiative = self.create_with_organization()
+        self.assertEqual(initiative.organization, membership.organization)
+        self.assertTrue(initiative.has_organization)
+
+    def test_create_member_organization_cannot_be_changed(self):
+        membership = OrganizationMemberFactory.create(member=self.owner)
+        initiative = self.create_with_organization(OrganizationFactory.create())
+        self.assertEqual(initiative.organization, membership.organization)
+
+    def test_create_without_membership_picks_organization(self):
+        other = OrganizationFactory.create()
+        initiative = self.create_with_organization(other)
+        self.assertEqual(initiative.organization, other)
+
+    def test_create_without_membership_no_organization(self):
+        initiative = self.create_with_organization()
+        self.assertIsNone(initiative.organization)
 
     def test_create(self):
         response = self.client.post(
@@ -227,6 +260,31 @@ class InitiativeListAPITestCase(InitiativeAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.json()['data']), 2)
 
+    def test_list_closed_anonymous(self):
+        InitiativeFactory.create(owner=self.owner, is_open=True)
+        MemberPlatformSettings.objects.update(closed=True)
+        anonymous = Group.objects.get(name='Anonymous')
+        anonymous.permissions.remove(
+            Permission.objects.get(codename='api_read_initiative')
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_closed_user(self):
+        InitiativeFactory.create(owner=self.owner, is_open=True)
+        MemberPlatformSettings.objects.update(closed=True)
+        anonymous = Group.objects.get(name='Anonymous')
+        anonymous.permissions.remove(
+            Permission.objects.get(codename='api_read_initiative')
+        )
+
+        response = self.client.get(self.url, user=self.visitor)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.json()['data']), 1)
+
 
 class InitiativeDetailAPITestCase(InitiativeAPITestCase):
     def setUp(self):
@@ -257,6 +315,43 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         data = json.loads(response.content)
         self.assertEqual(data['data']['attributes']['title'], 'Some title')
 
+    def patch_organization(self, organization):
+        self.data['data']['attributes']['has_organization'] = True
+        self.data['data']['relationships'] = {
+            'organization': {'data': {'type': 'organizations', 'id': organization.pk}}
+        }
+        response = self.client.patch(
+            self.url,
+            json.dumps(self.data),
+            user=self.owner
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.initiative.refresh_from_db()
+
+    def test_patch_member_organization_cannot_be_changed(self):
+        membership = OrganizationMemberFactory.create(member=self.owner)
+        self.initiative.has_organization = True
+        self.initiative.organization = membership.organization
+        self.initiative.save()
+
+        self.patch_organization(OrganizationFactory.create())
+        self.assertEqual(self.initiative.organization, membership.organization)
+
+    def test_patch_member_other_organization_stays_editable(self):
+        OrganizationMemberFactory.create(member=self.owner)
+        other = OrganizationFactory.create()
+        self.initiative.has_organization = True
+        self.initiative.organization = OrganizationFactory.create()
+        self.initiative.save()
+
+        self.patch_organization(other)
+        self.assertEqual(self.initiative.organization, other)
+
+    def test_patch_without_membership_changes_organization(self):
+        other = OrganizationFactory.create()
+        self.patch_organization(other)
+        self.assertEqual(self.initiative.organization, other)
+
     def test_patch_activity_manager(self):
         manager = BlueBottleUserFactory.create()
         self.initiative.activity_managers.add(manager)
@@ -268,6 +363,48 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = json.loads(response.content)
         self.assertEqual(data['data']['attributes']['title'], 'Some title')
+
+    def get_included(self):
+        response = self.client.get(self.url, user=self.visitor)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        included = response.json()['included']
+        members = {
+            item['id']: item for item in included if item['type'] == 'members'
+        }
+        organizations = {
+            item['id']: item['attributes']['name']
+            for item in included if item['type'] == 'organizations'
+        }
+        return members, organizations
+
+    def organization_name(self, member, members, organizations):
+        data = members[str(member.pk)]['relationships']['organization']['data']
+        return organizations[data['id']] if data else None
+
+    def test_members_organization(self):
+        manager = BlueBottleUserFactory.create()
+        other_manager = BlueBottleUserFactory.create()
+        lonely_manager = BlueBottleUserFactory.create()
+        self.initiative.activity_managers.add(manager, other_manager, lonely_manager)
+        OrganizationMemberFactory.create(
+            member=self.owner, organization=OrganizationFactory.create(name='Owner org')
+        )
+        OrganizationMemberFactory.create(
+            member=manager, organization=OrganizationFactory.create(name='Manager org')
+        )
+        OrganizationMemberFactory.create(
+            member=other_manager, organization=OrganizationFactory.create(name='Other org')
+        )
+
+        members, organizations = self.get_included()
+        self.assertEqual(self.organization_name(self.owner, members, organizations), 'Owner org')
+        self.assertEqual(self.organization_name(manager, members, organizations), 'Manager org')
+        self.assertEqual(self.organization_name(other_manager, members, organizations), 'Other org')
+        self.assertIsNone(self.organization_name(lonely_manager, members, organizations))
+
+    def test_members_without_organization(self):
+        members, organizations = self.get_included()
+        self.assertIsNone(self.organization_name(self.owner, members, organizations))
 
     def test_put_image(self):
         file_path = './bluebottle/files/tests/files/test-image.png'
@@ -402,6 +539,21 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
         data = response.json()['data']
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(data['attributes']['title'], self.initiative.title)
+
+    def test_get_migrated_to_organization(self):
+        self.initiative.migrated_to_organization = True
+        self.initiative.save()
+
+        response = self.client.get(self.url, user=self.owner)
+        data = json.loads(response.content)
+        self.assertTrue(data['data']['attributes']['migrated-to-organization'])
+
+    def test_patch_migrated_to_organization_is_read_only(self):
+        self.data['data']['attributes']['migrated_to_organization'] = True
+        self.client.patch(self.url, json.dumps(self.data), user=self.owner)
+
+        self.initiative.refresh_from_db()
+        self.assertFalse(self.initiative.migrated_to_organization)
 
     def test_get_no_image(self):
         self.initiative.image = None
@@ -939,6 +1091,53 @@ class InitiativeListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         self.search({'organization': 999999})
         self.assertFound([])
 
+    def test_filter_managing_as_organization_member(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+        member = OrganizationMemberFactory.create(organization=organization).member
+
+        drafts = InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=other_organization
+        )
+
+        self.search(
+            {'managing': '1', 'organization': organization.pk, 'status': 'draft'},
+            user=member
+        )
+        self.assertFound(drafts)
+
+    def test_filter_managing_as_non_member(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search(
+            {'managing': '1', 'organization': organization.pk, 'status': 'draft'},
+            user=BlueBottleUserFactory.create()
+        )
+        self.assertFound([])
+
+    def test_filter_managing_anonymous(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'})
+        self.assertFound([])
+
+    def test_draft_initiatives_are_not_public(self):
+        organization = OrganizationFactory.create()
+        InitiativeFactory.create_batch(
+            2, status='draft', has_organization=True, organization=organization
+        )
+
+        self.search({'organization': organization.pk, 'status': 'draft'})
+        self.assertFound([])
+
     def test_filter_theme(self):
         matching_theme, other_theme = ThemeFactory.create_batch(2)
 
@@ -1452,6 +1651,19 @@ class InitiativePlatformSettingsApiTestCase(APITestCase):
         data = response.json()
         self.assertTrue(data['platform']['initiatives']['include_full_activities'])
 
+    def test_get_allowed_organizations(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['platform']['initiatives']['allowed_organizations'], 'any')
+
+        self.settings.allowed_organizations = 'verified_only'
+        self.settings.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['platform']['initiatives']['allowed_organizations'], 'verified_only')
+
     def test_get_office_restriction_settings(self):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
@@ -1498,7 +1710,7 @@ class InitiativePlatformSettingsApiTestCase(APITestCase):
             [
                 {'type': 'date', 'name': 'Date', 'highlight': False, 'placeholder': 'Select a date'},
                 {'type': 'distance', 'name': 'Distance', 'highlight': False, 'placeholder': 'Select distance'},
-                {'type': 'is_online', 'name': 'Online / In-person', 'highlight': False, 'placeholder': 'Make a choice'}
+                {'type': 'is_online', 'name': 'Where', 'highlight': False, 'placeholder': 'Make a choice'}
             ]
 
         )

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import json
 from builtins import str
 
 from django.contrib.admin.sites import AdminSite
@@ -9,10 +10,13 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.status import HTTP_200_OK
 
+from bluebottle.clients import properties
+from bluebottle.deeds.tests.factories import DeedFactory
 from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.initiatives.admin import InitiativeAdmin, ThemeAdmin
 from bluebottle.initiatives.models import Initiative, Theme, InitiativePlatformSettings
 from bluebottle.initiatives.tests.factories import InitiativeFactory, InitiativePlatformSettingsFactory
+from bluebottle.organizations.models import Organization
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import OrganizationContactFactory, OrganizationFactory
 from bluebottle.test.utils import BluebottleAdminTestCase
@@ -422,3 +426,190 @@ class TestMyReviewingInitiativesDashboard(BluebottleAdminTestCase):
         module.init_with_context(None)
 
         self.assertTrue(module.title_url.endswith('?reviewer=me'))
+
+
+class TestMigrateToOrganization(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.owner = BlueBottleUserFactory.create()
+        self.initiative = InitiativeFactory.create(
+            title='Dharma Initiative',
+            pitch='Making the island better',
+            story=json.dumps({'html': '<p>We study the island</p>', 'delta': ''}),
+            owner=self.owner,
+            status='approved',
+        )
+        self.deed = DeedFactory.create(initiative=self.initiative, status='open')
+        self.other_initiative = InitiativeFactory.create(title='Other Initiative')
+        self.other_deed = DeedFactory.create(initiative=self.other_initiative)
+        self.url = reverse(
+            'admin:initiatives_initiative_migrate_to_organization', args=(self.initiative.pk,)
+        )
+        self.changelist_url = reverse('admin:initiatives_initiative_changelist')
+        self.app.set_user(self.superuser)
+
+    def test_link_on_detail(self):
+        page = self.app.get(
+            reverse('admin:initiatives_initiative_change', args=(self.initiative.pk,))
+        )
+        self.assertIn('Migrate to organisation', page.text)
+        self.assertIn(self.url, page.text)
+
+    def test_info_box_when_migrated(self):
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        page = self.app.get(
+            reverse('admin:initiatives_initiative_change', args=(self.initiative.pk,))
+        )
+        self.assertIn('This initiative was migrated to the organisation Dharma Initiative', page.text)
+
+    def test_migrated_flag_can_be_reset(self):
+        self.app.get(self.url).forms[1].submit('confirm')
+        url = reverse('admin:initiatives_initiative_change', args=(self.initiative.pk,))
+
+        form = self.app.get(url).forms['initiative_form']
+        form['migrated_to_organization'] = False
+        form.submit()
+
+        self.initiative.refresh_from_db()
+        self.assertFalse(self.initiative.migrated_to_organization)
+        self.assertIsNotNone(self.initiative.organization)
+
+    def test_no_info_box_when_not_migrated(self):
+        page = self.app.get(
+            reverse('admin:initiatives_initiative_change', args=(self.initiative.pk,))
+        )
+        self.assertNotIn('This initiative was migrated', page.text)
+
+    def test_no_link_when_adding(self):
+        page = self.app.get(reverse('admin:initiatives_initiative_add'))
+        self.assertNotIn('Migrate to organisation', page.text)
+
+    def test_migrate_creates_organization(self):
+        page = self.app.get(self.url)
+        self.assertIn('Dharma Initiative', page.text)
+        response = page.forms[1].submit('confirm').follow(
+            extra_environ={'wsgi.url_scheme': 'https'}
+        )
+
+        self.initiative.refresh_from_db()
+        organization = self.initiative.organization
+        self.assertEqual(organization.name, 'Dharma Initiative')
+        self.assertEqual(organization.owner, self.owner)
+        self.assertTrue(self.initiative.has_organization)
+        messages = [str(message) for message in response.context['messages']]
+        self.assertEqual(
+            messages, ['The initiative was migrated to the organisation Dharma Initiative.']
+        )
+
+    def test_migrate_marks_initiative_as_migrated(self):
+        self.assertFalse(self.initiative.migrated_to_organization)
+
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.initiative.refresh_from_db()
+        self.assertTrue(self.initiative.migrated_to_organization)
+
+    def test_migrate_copies_pitch_and_story_in_base_language(self):
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.initiative.refresh_from_db()
+        organization = Organization.objects.get(pk=self.initiative.organization.pk)
+        organization.set_current_language(properties.LANGUAGE_CODE)
+        self.assertEqual(organization.slogan, 'Making the island better')
+        self.assertIn('We study the island', organization.story.html)
+        self.assertEqual(
+            list(organization.get_available_languages()), [properties.LANGUAGE_CODE]
+        )
+
+    def test_migrate_truncates_long_pitch(self):
+        self.initiative.pitch = 'x' * 350
+        self.initiative.save()
+
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.initiative.refresh_from_db()
+        self.assertEqual(len(self.initiative.organization.slogan), 255)
+
+    def test_migrate_moves_activities(self):
+        title = self.deed.title
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.initiative.refresh_from_db()
+        self.deed.refresh_from_db()
+        self.other_deed.refresh_from_db()
+        self.assertEqual(self.deed.organization, self.initiative.organization)
+        self.assertEqual(self.deed.status, 'open')
+        self.assertEqual(self.deed.title, title)
+        self.assertNotEqual(self.other_deed.organization, self.deed.organization)
+
+    def test_migrate_twice_does_not_create_a_second_organization(self):
+        self.app.get(self.url).forms[1].submit('confirm')
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.assertEqual(Organization.objects.filter(name='Dharma Initiative').count(), 1)
+
+    def test_migrate_overwrites_partner_organization_of_activity(self):
+        self.deed.organization = OrganizationFactory.create()
+        self.deed.save()
+
+        self.app.get(self.url).forms[1].submit('confirm')
+
+        self.initiative.refresh_from_db()
+        self.deed.refresh_from_db()
+        self.assertEqual(self.deed.organization, self.initiative.organization)
+
+    def test_migrate_without_confirm_changes_nothing(self):
+        self.app.get(self.url)
+
+        self.initiative.refresh_from_db()
+        self.assertIsNone(self.initiative.organization)
+
+    def test_migrate_without_permission(self):
+        self.app.set_user(BlueBottleUserFactory.create(is_staff=True))
+        response = self.app.post(
+            self.url, {'confirm': 'Confirm'}, expect_errors=True
+        )
+
+        self.assertNotEqual(response.status_code, 200)
+        self.initiative.refresh_from_db()
+        self.assertIsNone(self.initiative.organization)
+
+    def bulk_action(self, initiatives):
+        page = self.app.get(self.changelist_url)
+        form = page.forms['changelist-form']
+        form['action'] = 'migrate_to_organization'
+        form['_selected_action'] = [str(initiative.pk) for initiative in initiatives]
+        page = form.submit()
+        self.assertIn('Migrate to organisation', page.text)
+
+        return page.forms[1].submit('confirm').follow(
+            extra_environ={'wsgi.url_scheme': 'https'}
+        )
+
+    def test_bulk_action_asks_for_confirmation(self):
+        page = self.app.get(self.changelist_url)
+        form = page.forms['changelist-form']
+        form['action'] = 'migrate_to_organization'
+        form['_selected_action'] = [str(self.initiative.pk)]
+        page = form.submit()
+
+        self.assertIn('Dharma Initiative', page.text)
+        self.assertNotIn('Other Initiative', page.text)
+        self.initiative.refresh_from_db()
+        self.assertIsNone(self.initiative.organization)
+
+    def test_bulk_action_creates_organizations(self):
+        response = self.bulk_action([self.initiative, self.other_initiative])
+
+        self.initiative.refresh_from_db()
+        self.other_initiative.refresh_from_db()
+        self.assertEqual(self.initiative.organization.name, 'Dharma Initiative')
+        self.assertEqual(self.other_initiative.organization.name, 'Other Initiative')
+        self.assertNotEqual(self.initiative.organization, self.other_initiative.organization)
+        messages = [str(message) for message in response.context['messages']]
+        self.assertEqual(messages, ['2 initiatives migrated to an organisation.'])

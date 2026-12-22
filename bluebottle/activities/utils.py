@@ -254,6 +254,23 @@ def relax_validation_for_draft(fields):
         field.required = False
 
 
+def organization_locked_to_owner(instance, user):
+    """
+    The organization a member's activity or initiative is tied to, or None if it may be chosen freely.
+
+    A new item always gets the organization of its owner (the requesting user). An existing item is
+    only locked while it still has the organization of its owner, so one that was set to something
+    else, for instance in the back office, can still be changed.
+    """
+    owner = instance.owner if instance else user
+    organization = getattr(owner, 'organization', None)
+
+    if organization and (instance is None or instance.organization_id == organization.pk):
+        return organization
+
+    return None
+
+
 class BaseActivitySerializer(ModelSerializer):
     title = serializers.CharField(max_length=255)
     description = RichTextField()
@@ -263,6 +280,7 @@ class BaseActivitySerializer(ModelSerializer):
     permissions = ResourcePermissionField('activity-detail', view_args=('pk',))
     roles = ResourceRolesField(read_only=True)
     transitions = AvailableTransitionsField(source='states')
+    contributor_count = serializers.SerializerMethodField()
     team_count = serializers.SerializerMethodField()
     is_follower = serializers.SerializerMethodField()
     goals = ResourceRelatedField(required=False, many=True, read_only=True)
@@ -270,11 +288,14 @@ class BaseActivitySerializer(ModelSerializer):
     office_restriction = serializers.CharField(required=False)
     current_status = CurrentStatusField(source='states.current_state')
     admin_url = serializers.SerializerMethodField()
-    partner_organization = ResourceRelatedField(
+    partner_organization = SerializerMethodResourceRelatedField(
         source='organization',
-        queryset=Organization.objects.all(),
+        model=Organization,
         required=False,
         allow_null=True,
+    )
+    host_organization = ResourceRelatedField(
+        read_only=True
     )
 
     updates = RelativeHyperlinkedRelatedField(
@@ -413,6 +434,7 @@ class BaseActivitySerializer(ModelSerializer):
         'office_location.subregion': 'bluebottle.offices.serializers.SubregionSerializer',
         'office_location.subregion.region': 'bluebottle.offices.serializers.RegionSerializer',
         'partner_organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
+        'host_organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
         'answers': 'bluebottle.activities.serializers.ActivityAnswerSerializer',
         'answers.segment': 'bluebottle.segments.serializers.SegmentListSerializer',
         'answers.file': 'bluebottle.files.serializers.DocumentSerializer',
@@ -423,6 +445,11 @@ class BaseActivitySerializer(ModelSerializer):
     def get_is_follower(self, instance):
         user = self.context['request'].user
         return bool(user.is_authenticated) and instance.followers.filter(user=user).exists()
+
+    def get_contributor_count(self, instance):
+        return instance.deleted_successful_contributors + instance.contributors.not_instance_of(Organizer).filter(
+            status__in=['accepted', 'succeeded', 'activity_refunded']
+        ).count()
 
     def get_team_count(self, instance):
         return instance.old_teams.filter(status__in=['open', 'finished']).count()
@@ -456,8 +483,10 @@ class BaseActivitySerializer(ModelSerializer):
             'next_step_title',
             'next_step_description',
             'next_step_button_label',
+            'send_thank_you_message',
             'admin_url',
             'partner_organization',
+            'host_organization',
             'theme',
             'answers',
             'tos_accepted',
@@ -475,6 +504,7 @@ class BaseActivitySerializer(ModelSerializer):
             'required',
             'matching_properties',
             'deleted_successful_contributors',
+            'contributor_count',
             'team_count',
             'current_status',
             'admin_url',
@@ -486,6 +516,7 @@ class BaseActivitySerializer(ModelSerializer):
         included_resources = [
             'owner',
             'owner.avatar',
+            'owner.organization',
             'image',
             'initiative',
             'theme',
@@ -505,6 +536,7 @@ class BaseActivitySerializer(ModelSerializer):
             'office_location.subregion',
             'office_location.subregion.region',
             'partner_organization',
+            'host_organization',
             'answers',
             'answers.segment',
             'answers.file',

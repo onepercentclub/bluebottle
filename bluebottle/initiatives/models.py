@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils.functional import lazy
 from django.utils.translation import gettext_lazy as _
 from django_quill.fields import QuillField
+from djchoices import ChoiceItem, DjangoChoices
 from future.utils import python_2_unicode_compatible
 from multiselectfield import MultiSelectField
 from parler.models import TranslatedFields
@@ -154,6 +155,7 @@ class Initiative(TriggerMixin, ValidatedModelMixin, models.Model):
     )
 
     has_organization = models.BooleanField(null=True, default=False)
+    migrated_to_organization = models.BooleanField(default=False)
 
     organization = models.ForeignKey(
         Organization,
@@ -255,14 +257,12 @@ class Initiative(TriggerMixin, ValidatedModelMixin, models.Model):
         except InitiativePlatformSettings.DoesNotExist:
             pass
 
-        if (
-            not self.organization
-            and self.owner
-            and self.owner.partner_organization
-            and self.has_organization is not False
-        ):
+        member_organization = (
+            self.owner.organization if self.owner and not self.organization else None
+        )
+        if member_organization and self.has_organization is not False:
             self.has_organization = True
-            self.organization = self.owner.partner_organization
+            self.organization = member_organization
 
         if self.has_organization is None and (
             self.organization or self.organization_contact
@@ -280,9 +280,9 @@ SEARCH_FILTERS = {
     "country": (_("Country"), _("Select country")),
     "date": (_("Date"), _('Select a date')),
     "distance": (_("Distance"), _("Select distance")),
-    "is_online": (_("Online / In-person"), _("Make a choice")),
+    "is_online": (_("Where"), _("Make a choice")),
     "skill": (_("Skill"), _("Select a skill")),
-    "team_activity": (_("Individual / Team"), _("Make a choice")),
+    "team_activity": (_("Sign up"), _("Make a choice")),
     "theme": (_("Theme"), _("Select a theme")),
     "category": (_("Category"), _("Select a category")),
     "office": (_("Work location"), _("Select work location")),
@@ -335,6 +335,17 @@ class ActivityCardLocationChoices(models.TextChoices):
     CITY_COUNTRY = 'city_country', _('City + country')
 
 
+class AllowedOrganizationChoices(DjangoChoices):
+    any = ChoiceItem(
+        'any',
+        label=_("Any organization")
+    )
+    verified_only = ChoiceItem(
+        'verified_only',
+        label=_("Verified organizations only")
+    )
+
+
 class InitiativePlatformSettings(BasePlatformSettings):
     ACTIVITY_TYPES = (
         ("funding", _("Funding")),
@@ -369,7 +380,6 @@ class InitiativePlatformSettings(BasePlatformSettings):
             "Require initiators to specify a partner organisation when creating an initiative."
         ),
     )
-
     vet_organizations = models.BooleanField(
         _('Enable due diligence'),
         default=False,
@@ -377,6 +387,14 @@ class InitiativePlatformSettings(BasePlatformSettings):
             "Allow admins to indicate if due diligence has been completed "
             "when approving a grant application."
         )),
+    )
+    allowed_organizations = models.CharField(
+        _('Allowed organizations'),
+        choices=AllowedOrganizationChoices.choices,
+        default=AllowedOrganizationChoices.any,
+        help_text=_(
+            "What type of organizations can activity managers pick?"
+        ),
     )
 
     contact_activity_manager = models.BooleanField(

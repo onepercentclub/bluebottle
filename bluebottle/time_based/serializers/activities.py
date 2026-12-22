@@ -32,7 +32,11 @@ from bluebottle.time_based.models import (
     Interest,
     TeamMember,
 )
-from bluebottle.time_based.permissions import CanExportParticipantsPermission
+from bluebottle.time_based.states.teams import TeamStateMachine
+from bluebottle.time_based.permissions import (
+    CanExportParticipantsPermission,
+    is_activity_manager,
+)
 from bluebottle.time_based.serializers.interest_link_field import (
     InterestLinkField,
     remove_interests_field_for_non_managers,
@@ -450,17 +454,30 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
 
     largest_team_size = serializers.SerializerMethodField()
 
+    def _is_detail_of(self, obj):
+        view = self.context.get('view')
+        return (
+            getattr(view, 'serializer_class', None) is type(self)
+            and str(getattr(view, 'kwargs', {}).get('pk')) == str(obj.pk)
+        )
+
     def get_largest_team_size(self, obj):
-        user = self.context['request'].user
-        if obj.team_activity != 'teams' or not (
-            user.is_staff or user.is_superuser or user in obj.owners
+        if (
+            obj.team_activity != 'teams'
+            or not self._is_detail_of(obj)
+            or not is_activity_manager(self.context['request'].user, obj)
         ):
             return None
+        lockable_statuses = [
+            TeamStateMachine.accepted.value,
+            TeamStateMachine.scheduled.value,
+            TeamStateMachine.full.value,
+        ]
         largest = TeamMember.objects.filter(
             status='active',
             team__activity=obj,
             team__participant_limit__isnull=True,
-            team__status__in=['accepted', 'scheduled', 'full'],
+            team__status__in=lockable_statuses,
         ).values('team').annotate(size=Count('pk')).order_by('-size').values_list('size', flat=True).first()
         return largest or 0
 

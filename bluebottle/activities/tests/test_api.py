@@ -21,6 +21,7 @@ from rest_framework import status
 
 from bluebottle.activities.models import Activity, ActivityMessage
 from bluebottle.activities.models import Contributor
+from bluebottle.activity_links.models import LinkedDateSlot
 from bluebottle.activity_links.tests.factories import (
     LinkedDateActivityFactory, LinkedDateSlotFactory, LinkedDeadlineActivityFactory,
     LinkedDeedFactory, LinkedFundingFactory,
@@ -53,7 +54,7 @@ from bluebottle.test.factory_models.geo import (
 from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
-from bluebottle.time_based.models import Registration
+from bluebottle.time_based.models import DateActivitySlot, Registration
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateActivitySlotFactory,
@@ -2536,6 +2537,138 @@ class ActivityLocationAPITestCase(APITestCase):
         self.assertTotal(2)
         self.assertAttribute('position')
         self.assertRelationship('activity')
+
+    def get_location_ids(self, *filters):
+        self.url = f"{reverse('activity-location-list')}?{'&'.join(filters)}"
+        self.perform_get(user=self.user)
+        self.assertStatus(status.HTTP_200_OK)
+        return {location['id'] for location in self.response.json()['data']}
+
+    def location_id(self, activity, location=None):
+        location = location or activity.location
+        return f'{activity.__class__.__name__}-{activity.pk}-{location.pk}'
+
+    def set_include_full_activities(self, value):
+        initiative_settings = InitiativePlatformSettings.load()
+        initiative_settings.include_full_activities = value
+        initiative_settings.save()
+
+    def test_get_registration_closed(self):
+        activity = DeadlineActivityFactory.create(status='registration_closed')
+
+        self.assertIn(self.location_id(activity), self.get_location_ids())
+
+    def test_get_upcoming(self):
+        Activity.objects.update(status='succeeded')
+        linked_date_ids = {
+            self.location_id(slot.activity, slot.location)
+            for slot in LinkedDateSlot.objects.all()
+        }
+        activities = [
+            CollectActivityFactory.create(status='open'),
+            DeadlineActivityFactory.create(status='running'),
+            DeadlineActivityFactory.create(status='full'),
+            DeadlineActivityFactory.create(status='registration_closed'),
+            LinkedDeadlineActivityFactory.create(status='open', location=GeolocationFactory.create()),
+            LinkedDeadlineActivityFactory.create(status='full', location=GeolocationFactory.create()),
+        ]
+        funding = FundingFactory.create(
+            status='open',
+            initiative=InitiativeFactory.create(place=GeolocationFactory.create())
+        )
+        FundingFactory.create(
+            status='succeeded',
+            initiative=InitiativeFactory.create(place=GeolocationFactory.create())
+        )
+
+        self.assertEqual(
+            self.get_location_ids('filter[upcoming]=1'),
+            {self.location_id(activity) for activity in activities}
+            | {self.location_id(funding, funding.initiative.place)}
+            | linked_date_ids
+        )
+
+    def test_get_upcoming_exclude_full(self):
+        self.set_include_full_activities(False)
+        open_activity = DeadlineActivityFactory.create(status='open')
+        hidden = [
+            DeadlineActivityFactory.create(status='full'),
+            DeadlineActivityFactory.create(status='registration_closed'),
+            LinkedDeadlineActivityFactory.create(status='full', location=GeolocationFactory.create()),
+        ]
+
+        ids = self.get_location_ids('filter[upcoming]=1')
+
+        self.assertIn(self.location_id(open_activity), ids)
+        for activity in hidden:
+            self.assertNotIn(self.location_id(activity), ids)
+
+    def test_get_upcoming_date_slots(self):
+        activity = DateActivityFactory.create(status='open', slots=[])
+        slots = {
+            slot_status: DateActivitySlotFactory.create(
+                activity=activity, location=GeolocationFactory.create()
+            )
+            for slot_status in ('open', 'full', 'running', 'finished', 'cancelled')
+        }
+        for slot_status, slot in slots.items():
+            DateActivitySlot.objects.filter(pk=slot.pk).update(status=slot_status)
+        Activity.objects.filter(pk=activity.pk).update(status='open')
+
+        def ids_for(*statuses):
+            return {self.location_id(activity, slots[slot_status].location) for slot_status in statuses}
+
+        prefix = f'DateActivity-{activity.pk}-'
+        self.assertEqual(
+            {pk for pk in self.get_location_ids('filter[upcoming]=1') if pk.startswith(prefix)},
+            ids_for('open', 'full', 'running')
+        )
+        self.assertEqual(
+            {pk for pk in self.get_location_ids() if pk.startswith(prefix)},
+            ids_for('open', 'full', 'running', 'finished', 'cancelled')
+        )
+
+    def test_get_upcoming_linked_date_slots(self):
+        activity = LinkedDateActivityFactory.create(status='open')
+        dates = {
+            'future': (now() + timedelta(days=1), now() + timedelta(days=2)),
+            'ongoing': (now() - timedelta(days=1), now() + timedelta(days=1)),
+            'future_without_end': (now() + timedelta(days=1), None),
+            'past': (now() - timedelta(days=2), now() - timedelta(days=1)),
+            'past_without_end': (now() - timedelta(days=1), None),
+        }
+        slots = {
+            name: LinkedDateSlotFactory.create(
+                activity=activity, start=start, end=end, location=GeolocationFactory.create()
+            )
+            for name, (start, end) in dates.items()
+        }
+
+        def ids_for(*names):
+            return {self.location_id(activity, slots[name].location) for name in names}
+
+        prefix = f'LinkedDateActivity-{activity.pk}-'
+        self.assertEqual(
+            {pk for pk in self.get_location_ids('filter[upcoming]=1') if pk.startswith(prefix)},
+            ids_for('future', 'ongoing', 'future_without_end')
+        )
+        self.assertEqual(
+            {pk for pk in self.get_location_ids() if pk.startswith(prefix)},
+            ids_for(*dates)
+        )
+
+    def test_get_upcoming_region(self):
+        region_activity = DeadlineActivityFactory.create(
+            status='open',
+            office_location=LocationFactory.create(subregion=self.user.location.subregion)
+        )
+        DeadlineActivityFactory.create(status='open')
+
+        for type_filter in ('office_region', 'office_subregion'):
+            self.assertEqual(
+                self.get_location_ids(f'filter[type]={type_filter}', 'filter[upcoming]=1'),
+                {self.location_id(region_activity)}
+            )
 
     def test_get_closed_platform(self):
         with self.closed_site():

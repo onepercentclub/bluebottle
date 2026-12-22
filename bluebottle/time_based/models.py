@@ -18,7 +18,7 @@ from bluebottle.time_based.validators import (
 from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.widgets import get_human_readable_duration
-from django.core.validators import MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import connection
 from django.db.models import Exists, OuterRef, Q, Sum
 from django.utils import timezone
@@ -741,6 +741,7 @@ class ScheduleActivity(RegistrationActivity):
         help_text=_('Number of participants that can join each team. Leave empty for no limit.'),
         null=True,
         blank=True,
+        validators=[MinValueValidator(1)],
     )
 
     @property
@@ -1659,6 +1660,7 @@ class Team(TriggerMixin, models.Model):
         ),
         null=True,
         blank=True,
+        validators=[MinValueValidator(1)],
     )
 
     status = models.CharField(max_length=40)

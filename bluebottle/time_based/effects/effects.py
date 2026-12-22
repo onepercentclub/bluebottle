@@ -31,12 +31,9 @@ class CreateSlotTimeContributionEffect(Effect):
                 value=slot.duration,
                 start=slot.start,
                 end=end,
-                status=(
-                    'succeeded'
-                    if self.instance.status == 'succeeded'
-                    else 'new'
-                )
             )
+            if self.instance.status == 'succeeded':
+                contribution.status = 'succeeded'
             contribution.save()
 
 

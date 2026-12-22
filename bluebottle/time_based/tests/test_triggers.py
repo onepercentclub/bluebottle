@@ -26,7 +26,7 @@ from bluebottle.time_based.messages.registrations import ManagerRegistrationCrea
     UserRegistrationAcceptedNotification, UserRegistrationRejectedNotification, UserRegistrationStoppedNotification, \
     UserRegistrationRestartedNotification, PeriodicUserAppliedNotification, PeriodicUserJoinedNotification, \
     ScheduleUserJoinedNotification
-from bluebottle.time_based.models import DateRegistration, Interest
+from bluebottle.time_based.models import DateActivitySlot, DateRegistration, Interest
 from bluebottle.time_based.states.participants import PeriodicParticipantStateMachine
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
@@ -668,6 +668,19 @@ class DateActivitySlotTriggerTestCase(BluebottleTestCase):
         participant = self.add_participant(registration.user, admin)
 
         self.assertStatus(participant, 'succeeded')
+        self.assertStatus(participant.contributions.get(), 'succeeded')
+
+    def test_add_participant_to_ended_slot_not_yet_finished(self):
+        DateActivitySlot.objects.filter(pk=self.slot.pk).update(
+            start=now() - timedelta(days=1)
+        )
+        self.slot.refresh_from_db()
+        self.assertStatus(self.slot, 'open')
+        admin = BlueBottleUserFactory.create(is_staff=True)
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+
+        participant = self.add_participant(registration.user, admin)
+
         self.assertStatus(participant.contributions.get(), 'succeeded')
 
     def test_add_participant_accepts_withdrawn_registration(self):

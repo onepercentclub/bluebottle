@@ -191,6 +191,14 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
         self.assertStatus(status.HTTP_200_OK)
         self.assertAttribute('largest_team_size', 3)
 
+    def test_get_largest_team_size_other_user(self):
+        self.create_team(3)
+
+        self.perform_get(user=BlueBottleUserFactory.create())
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', None)
+
     def test_get_largest_team_size_without_teams(self):
         self.perform_get(user=self.model.owner)
 

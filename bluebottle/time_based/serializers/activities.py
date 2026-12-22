@@ -451,7 +451,10 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
     largest_team_size = serializers.SerializerMethodField()
 
     def get_largest_team_size(self, obj):
-        if obj.team_activity != 'teams':
+        user = self.context['request'].user
+        if obj.team_activity != 'teams' or not (
+            user.is_staff or user.is_superuser or user in obj.owners
+        ):
             return None
         largest = TeamMember.objects.filter(
             status='active',

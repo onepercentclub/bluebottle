@@ -30,6 +30,7 @@ from bluebottle.time_based.models import (
     DateActivity,
     RegisteredDateActivity,
     Interest,
+    TeamMember,
 )
 from bluebottle.time_based.permissions import CanExportParticipantsPermission
 from bluebottle.time_based.serializers.interest_link_field import (
@@ -447,6 +448,19 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
         related_link_url_kwarg='activity_id',
     )
 
+    largest_team_size = serializers.SerializerMethodField()
+
+    def get_largest_team_size(self, obj):
+        if obj.team_activity != 'teams':
+            return None
+        largest = TeamMember.objects.filter(
+            status='active',
+            team__activity=obj,
+            team__participant_limit__isnull=True,
+            team__status__in=['accepted', 'scheduled', 'full'],
+        ).values('team').annotate(size=Count('pk')).order_by('-size').values_list('size', flat=True).first()
+        return largest or 0
+
     def validate_team_participant_limit(self, value):
         if value is not None:
             MinValueValidator(0)(value)
@@ -470,6 +484,7 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
             "location_hint",
             "team_activity",
             "team_participant_limit",
+            "largest_team_size",
             "teams",
             "my_interest",
             "interests",

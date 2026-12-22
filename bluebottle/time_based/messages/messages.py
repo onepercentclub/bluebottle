@@ -755,7 +755,7 @@ class ManagerTeamAddedOwnerNotification(TeamActionLinkMixin, TransitionMessage):
 
     subject = pgettext("platform-email", 'A team has been added to your activity "{title}" 🎉')
     template = "messages/teams/manager_team_added"
-    context = {"title": "activity.title", "participant_name": "user.full_name"}
+    context = {"title": "activity.title", "name": "user.full_name"}
 
     def get_recipients(self):
         """activity owner"""

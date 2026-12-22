@@ -10,6 +10,7 @@ from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory
 from bluebottle.test.utils import NotificationTestCase
 from bluebottle.time_based.messages import (
+    TeamAddedNotification, ManagerTeamAddedOwnerNotification,
     ParticipantRemovedNotification, ParticipantFinishedNotification,
     ParticipantWithdrewNotification, NewParticipantNotification, ManagerParticipantAddedOwnerNotification,
     ParticipantRemovedOwnerNotification, ParticipantJoinedNotification,
@@ -17,12 +18,8 @@ from bluebottle.time_based.messages import (
     ParticipantSlotParticipantRegisteredNotification,
     ManagerSlotParticipantRegisteredNotification,
     ManagerSlotParticipantWithdrewNotification,
-    SpotOpenedNotification,
+    SpotOpenedNotification, ReminderTeamSlotNotification,
     InterestRegisteredNotification,
-)
-from bluebottle.time_based.messages.messages import (
-    TeamAddedNotification, ManagerTeamAddedOwnerNotification,
-    ReminderTeamSlotNotification,
 )
 from bluebottle.time_based.messages.thank_you import TeamThankYouNotification
 from bluebottle.time_based.messages.activity_manager import PastActivityRegisteredNotification
@@ -43,7 +40,7 @@ from bluebottle.time_based.messages.teams import (
     UserTeamMemberRemovedNotification, UserTeamMemberWithdrewNotification,
     UserTeamMemberScheduledNotification, UserTeamDetailsChangedNotification,
     CaptainTeamDetailsChangedNotification, UserTeamMemberTeamWithdrewNotification,
-    CaptainTeamFullNotification, CaptainTeamReopenedNotification,
+    UserTeamReAddedNotification, CaptainTeamFullNotification, CaptainTeamReopenedNotification,
 )
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
@@ -1195,3 +1192,45 @@ class TeamInviteNotificationTestCase(NotificationTestCase):
         self.assertBodyContains(
             "You can invite people to your team and let them join your team."
         )
+
+
+class TeamAddedNotificationTestCase(NotificationTestCase):
+
+    def setUp(self):
+        self.captain = BlueBottleUserFactory.create(first_name='Frans')
+        self.activity = ScheduleActivityFactory.create(
+            title="Save the world!",
+            team_activity='teams',
+        )
+        self.obj = TeamFactory.create(activity=self.activity, user=self.captain)
+
+    def test_team_added(self):
+        self.message_class = TeamAddedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team was added to the activity "Save the world!" 🎉')
+        self.assertBodyContains('Your team was added to the activity "Save the world!".')
+        self.assertBodyContains('You can view your team on the activity detail page.')
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View activity')
+
+    def test_manager_team_added(self):
+        self.message_class = ManagerTeamAddedOwnerNotification
+        self.create()
+        self.assertRecipients([self.activity.owner])
+        self.assertSubject('A team has been added to your activity "Save the world!" 🎉')
+        self.assertBodyContains(
+            f'{self.captain.full_name}\'s team has been added to your activity "Save the world!".'
+        )
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View this activity')
+
+    def test_user_team_readded(self):
+        self.message_class = UserTeamReAddedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team was re-added to the activity "Save the world!"')
+        self.assertBodyContains('Your team has been re-added to the activity "Save the world!".')
+        self.assertBodyContains('You can view your team on the activity detail page.')
+        self.assertActionLink(self.activity.get_absolute_url())
+        self.assertActionTitle('View activity')

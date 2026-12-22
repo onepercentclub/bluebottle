@@ -864,3 +864,27 @@ class TeamScheduleParticipantTriggerTestCase(BluebottleTestCase):
 
         self.assertStatus(self.participant, "cancelled")
         self.assertStatus(self.participant.contributions.get(), "failed")
+
+    def test_restore_cancelled_team_after_slot_finished(self):
+        self.create()
+        self.schedule(now())
+        self.schedule(now() - timedelta(days=2))
+        self.assertStatus(self.participant, "succeeded")
+        self.team_member.team.states.cancel(save=True)
+        self.assertStatus(self.participant, "cancelled")
+        self.assertStatus(self.participant.contributions.get(), "failed")
+
+        self.team_member.team.states.restore(save=True)
+
+        self.assertStatus(self.participant, "succeeded")
+        self.assertStatus(self.participant.contributions.get(), "succeeded")
+
+    def test_restore_cancelled_team_unscheduled_slot(self):
+        self.create()
+        self.team_member.team.states.cancel(save=True)
+        self.assertStatus(self.participant.contributions.get(), "failed")
+
+        self.team_member.team.states.restore(save=True)
+
+        self.assertStatus(self.participant, "accepted")
+        self.assertStatus(self.participant.contributions.get(), "new")

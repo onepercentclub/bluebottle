@@ -199,6 +199,43 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
         self.assertStatus(status.HTTP_200_OK)
         self.assertAttribute('largest_team_size', None)
 
+    def test_get_largest_team_size_anonymous(self):
+        self.create_team(3)
+
+        self.perform_get()
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', None)
+
+    def test_get_largest_team_size_staff(self):
+        self.create_team(3)
+
+        self.perform_get(user=BlueBottleUserFactory.create(is_staff=True))
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', 3)
+
+    def test_get_largest_team_size_individual_activity(self):
+        self.create_team(3)
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(team_activity='individuals')
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', None)
+
+    def test_get_largest_team_size_includes_full_teams(self):
+        self.model.team_participant_limit = 2
+        self.model.save()
+        team = self.create_team(2)
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+        self.create_team(1)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertAttribute('largest_team_size', 2)
+
     def test_get_largest_team_size_without_teams(self):
         self.perform_get(user=self.model.owner)
 

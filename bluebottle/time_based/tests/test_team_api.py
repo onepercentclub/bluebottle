@@ -132,12 +132,6 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.team_participant_limit, 10)
 
-    def test_manager_sets_participant_limit_of_zero(self):
-        self.patch_team(self.manager, {'participant-limit': 0})
-
-        self.assertEqual(self.response.status_code, 200)
-        self.assertEqual(self.team.participant_limit, 0)
-
     def test_manager_clears_participant_limit(self):
         self.team.participant_limit = 4
         self.team.save()

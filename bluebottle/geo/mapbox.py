@@ -79,6 +79,20 @@ def lookup_by_mapbox_id(mapbox_id, language=None):
     })
 
 
+def feature_for_position(position):
+    """Area-level (neighborhood, locality or place) Mapbox feature for a point, or None."""
+    try:
+        return first_feature(geocode_request('/reverse', {
+            'longitude': position.x,
+            'latitude': position.y,
+            'types': 'neighborhood,locality,place',
+            'limit': 1,
+            'language': platform_language_param(),
+        }))
+    except requests.RequestException:
+        return None
+
+
 def _language_keys(language):
     """Mapbox and parler may use `en` or `en-GB`; try both."""
     if not language:

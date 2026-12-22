@@ -49,13 +49,15 @@ class ActivityTriggerTestCase:
         self.initiative.states.submit(save=True)
         self.activity.refresh_from_db()
 
-        self.assertEqual(self.activity.status, "submitted")
+        self.assertEqual(self.activity.status, "draft")
 
     def test_approve_initiative(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
         self.activity.refresh_from_db()
+        self.assertEqual(self.activity.status, "draft")
 
+        self.activity.states.publish(save=True)
         self.assertEqual(self.activity.status, "open")
 
         organizer = self.activity.contributors.instance_of(Organizer).get()

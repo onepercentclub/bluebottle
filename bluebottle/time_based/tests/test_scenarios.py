@@ -16,6 +16,7 @@ from bluebottle.time_based.tests.factories import (
     DateActivitySlotFactory,
 )
 from bluebottle.time_based.tests.steps import (
+    api_activity_transition,
     assert_participant_status,
     api_participant_transition,
     assert_status,
@@ -67,7 +68,9 @@ class DateActivityScenarioTestCase(BluebottleTestCase):
         assert_status(self, self.initiative, 'submitted')
 
         self.initiative.states.approve(save=True)
+        assert_status(self, activity, 'draft')
 
+        api_activity_transition(self, activity, 'publish')
         assert_status(self, activity, 'open')
         assert_status(self, slot1, 'open')
         assert_status(self, slot2, 'draft')

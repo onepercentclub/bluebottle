@@ -6,7 +6,7 @@ from django.utils.translation import pgettext_lazy as pgettext
 from bluebottle.activities.messages.base import BaseParticipantNotification
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.notifications.messages import TransitionMessage
-from bluebottle.time_based.messages import get_slot_info
+from bluebottle.time_based.messages.messages import TeamActionLinkMixin, get_slot_info
 from bluebottle.time_based.models import DateActivity, PeriodicActivity, DeadlineActivity
 from bluebottle.time_based.utils import duration_to_hours
 
@@ -65,18 +65,6 @@ class ManagerRegistrationRestartedNotification(ManagerRegistrationNotification):
     template = "messages/registrations/manager_registration_restarted"
 
 
-class TeamActionLinkMixin:
-    @property
-    def action_link(self):
-        url = self.obj.activity.get_absolute_url()
-        team = self.obj.teams.first()
-        if team:
-            return url + f"?teamId={team.pk}"
-        return url
-
-    action_title = pgettext("platform-email", "View team")
-
-
 class UserRegistrationNotification(BaseParticipantNotification):
     context = {
         'title': 'activity.title',
@@ -89,7 +77,8 @@ class UserRegistrationNotification(BaseParticipantNotification):
         if isinstance(self.obj.activity, PeriodicActivity):
             context['start'] = self.obj.activity.start
             context['end'] = self.obj.activity.deadline
-            context['duration'] = duration_to_hours(self.obj.activity.duration)
+            context['hours'] = duration_to_hours(self.obj.activity.duration)
+            context['duration'] = context['hours']
             if self.obj.activity.period == 'days':
                 context['period'] = _('day')
             if self.obj.activity.period == 'weeks':
@@ -99,7 +88,8 @@ class UserRegistrationNotification(BaseParticipantNotification):
         if isinstance(self.obj.activity, DeadlineActivity):
             context['start'] = self.obj.activity.start
             context['end'] = self.obj.activity.deadline
-            context['duration'] = duration_to_hours(self.obj.activity.duration)
+            context['hours'] = duration_to_hours(self.obj.activity.duration)
+            context['duration'] = context['hours']
 
         settings = InitiativePlatformSettings.load()
         context['hour_registration'] = (
@@ -178,13 +168,14 @@ class UserRegistrationRestartedNotification(UserRegistrationNotification):
 
     def get_context(self, recipient):
         context = super(UserRegistrationNotification, self).get_context(recipient)
-        context['duration'] = duration_to_hours(self.obj.activity.duration)
+        context['hours'] = duration_to_hours(self.obj.activity.duration)
+        context['duration'] = context['hours']
         if self.obj.activity.period == 'days':
             context['period'] = pgettext('platform-email', 'day')
         if self.obj.activity.period == 'weeks':
             context['period'] = pgettext('platform-email', 'week')
         if self.obj.activity.period == 'months':
-            context['period'] = pgettext('platform-email', 'months')
+            context['period'] = pgettext('platform-email', 'month')
         return context
 
 
@@ -206,16 +197,6 @@ class ScheduleUserAppliedNotification(UserRegistrationNotification):
 class ScheduleUserJoinedNotification(UserRegistrationNotification):
     subject = pgettext('platform-email', 'You have joined the activity "{title}"')
     template = 'messages/registrations/schedule/user_joined'
-
-
-class TeamScheduleUserAppliedNotification(TeamActionLinkMixin, UserRegistrationNotification):
-    subject = pgettext('platform-email', 'Your team\'s application for "{title}" is being reviewed')
-    template = 'messages/registrations/schedule/team_applied'
-
-
-class TeamScheduleUserJoinedNotification(TeamActionLinkMixin, UserRegistrationNotification):
-    subject = pgettext('platform-email', 'You have joined the activity "{title}"')
-    template = 'messages/registrations/schedule/team_joined'
 
 
 class PeriodicUserAppliedNotification(UserRegistrationNotification):
@@ -260,12 +241,10 @@ class ManagerTeamRegistrationCreatedNotification(TeamActionLinkMixin, ManagerReg
 
 
 class TeamAppliedNotification(TeamActionLinkMixin, UserRegistrationNotification):
-    subject = pgettext("platform-email", 'You have registered your team on "{site_name}"')
+    subject = pgettext("platform-email", 'Your team\'s application for "{title}" is being reviewed')
     template = "messages/registrations/schedule/team_applied"
 
 
 class TeamJoinedNotification(TeamActionLinkMixin, UserRegistrationNotification):
-    subject = pgettext(
-        "platform-email", 'You have registered your team to the activity "{title}"'
-    )
+    subject = pgettext("platform-email", 'Your team has joined "{title}"')
     template = "messages/registrations/schedule/team_joined"

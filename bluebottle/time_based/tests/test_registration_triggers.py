@@ -255,7 +255,15 @@ class DateRegistrationTriggerTestCase(
 
         self.slot.save()
         self.assertEqual(self.registration.participants.count(), 1)
+        self.assertStatus(self.slot, "finished")
         self.assertStatus(self.registration, "new")
+        self.assertStatus(self.participant, "new")
+        self.assertStatus(self.contribution, "new")
+
+    def test_accept_review_past(self):
+        self.test_initial_review_past()
+        self.registration.states.accept(save=True)
+        self.assertStatus(self.registration, "accepted")
         self.assertStatus(self.participant, "succeeded")
         self.assertStatus(self.contribution, "succeeded")
 
@@ -667,9 +675,7 @@ class TeamScheduleRegistrationTriggerTestCase(
         )
         self.assertEqual(
             mail.outbox[1].subject,
-            'You have registered your team to the activity "{}"'.format(
-                self.activity.title
-            ),
+            f'Your team has joined "{self.activity.title}"'
         )
         self.assertIn(
             "You registered your team to an activity on Test!",
@@ -692,7 +698,7 @@ class TeamScheduleRegistrationTriggerTestCase(
         )
         self.assertEqual(
             mail.outbox[1].subject,
-            'You have registered your team on "Test"'
+            f'Your team\'s application for "{self.activity.title}" is being reviewed'
         )
         self.assertEqual(self.team.status, "new")
         self.assertEqual(self.team.team_members.get().status, "active")

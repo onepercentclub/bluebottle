@@ -4,6 +4,11 @@ from bluebottle.fsm.state import register, ModelStateMachine, Transition, EmptyS
 from bluebottle.time_based.models import TeamMember, Team
 
 
+def team_status_is_not_full(machine):
+    """The team does not have the status full"""
+    return machine.instance.team.status != 'full'
+
+
 @register(Team)
 class TeamStateMachine(ModelStateMachine):
     new = State(_("Pending"), "new", _("This team is pending review."))
@@ -12,6 +17,11 @@ class TeamStateMachine(ModelStateMachine):
     withdrawn = State(_("Withdrawn"), "withdrawn", _("This team has withdrawn."))
 
     scheduled = State(_("Scheduled"), "scheduled", _("This team has been scheduled."))
+    full = State(
+        _("Full"),
+        "full",
+        _("The participant limit of this team is reached and people can no longer join."),
+    )
     succeeded = State(_("Succeeded"), "succeeded", _("This team was successful."))
 
     cancelled = State(_("Cancelled"), "cancelled", _("This team has been cancelled."))
@@ -74,8 +84,53 @@ class TeamStateMachine(ModelStateMachine):
         automatic=True,
     )
 
-    remove = Transition(
+    lock = Transition(
         [accepted, scheduled],
+        full,
+        name=_("Lock"),
+        passed_label=_("locked"),
+        description=_(
+            "People can no longer join the team. "
+            "Triggered when the participant limit of the team is reached."
+        ),
+        automatic=True,
+    )
+
+    unlock = Transition(
+        full,
+        accepted,
+        name=_("Unlock"),
+        passed_label=_("unlocked"),
+        description=_(
+            "People can join the team again. "
+            "Triggered when the number of team members drops below the participant limit."
+        ),
+        automatic=True,
+    )
+
+    unlock_scheduled = Transition(
+        full,
+        scheduled,
+        name=_("Unlock"),
+        passed_label=_("unlocked"),
+        description=_(
+            "People can join the scheduled team again. "
+            "Triggered when the number of team members drops below the participant limit."
+        ),
+        automatic=True,
+    )
+
+    schedule_full = Transition(
+        full,
+        full,
+        name=_("Schedule"),
+        passed_label=_("scheduled"),
+        description=_("Assign a slot to this team while it is full"),
+        automatic=True,
+    )
+
+    remove = Transition(
+        [accepted, scheduled, full],
         removed,
         name=_("Remove"),
         passed_label=_("removed"),
@@ -95,7 +150,7 @@ class TeamStateMachine(ModelStateMachine):
     )
 
     withdraw = Transition(
-        [scheduled, accepted],
+        [scheduled, accepted, full],
         withdrawn,
         name=_("Withdraw"),
         passed_label=_("withdrawn"),
@@ -123,7 +178,7 @@ class TeamStateMachine(ModelStateMachine):
     )
 
     cancel = Transition(
-        [new, accepted, scheduled, succeeded],
+        [new, accepted, scheduled, full, succeeded],
         cancelled,
         name=_("Cancel"),
         passed_label=_("cancelled"),
@@ -143,7 +198,7 @@ class TeamStateMachine(ModelStateMachine):
     )
 
     succeed = Transition(
-        [cancelled, scheduled, new, accepted],
+        [cancelled, scheduled, new, accepted, full],
         succeeded,
         name=_('Succeed'),
         automatic=True,
@@ -212,6 +267,7 @@ class TeamMemberStateMachine(ModelStateMachine):
         active,
         automatic=False,
         permission=is_manager,
+        conditions=[team_status_is_not_full],
         name=_("Re-add"),
         passed_label=_("re-added"),
         description=_("Re-add member to team."),
@@ -235,6 +291,7 @@ class TeamMemberStateMachine(ModelStateMachine):
         passed_label=_("re-applied"),
         hide_from_admin=True,
         permission=is_owner,
+        conditions=[team_status_is_not_full],
         description=_("Re-apply to team."),
         automatic=False,
     )

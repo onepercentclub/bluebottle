@@ -12,6 +12,7 @@ import httmock
 
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
+from django.core.cache import cache
 from django.urls import reverse
 from django.test.utils import override_settings
 from django.utils.http import base36_to_int, int_to_base36
@@ -614,6 +615,40 @@ class UserApiIntegrationTest(BluebottleTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_password_reset_closed_platform(self):
+        # The password reset throttle is stored in the cache, which persists between tests
+        cache.clear()
+        BlueBottleUserFactory.create(email='nijntje27@hetkonijntje.nl')
+        settings = MemberPlatformSettings.load()
+        settings.closed = True
+        settings.save()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {
+                'data': {
+                    'attributes': {
+                        'email': 'nijntje27@hetkonijntje.nl'
+                    },
+                    'type': 'reset-tokens'
+                }
+            }
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+        token_regex = re.compile(
+            r'\?token=(?P<uidb36>[0-9A-Za-z]{1,13})-(?P<token>[0-9A-Za-z]{1,13}-[0-9A-Za-z]{1,32})',
+            re.DOTALL)
+        token_matches = token_regex.search(mail.outbox[0].body)
+        attributes = {'password': 'test-password', 'token': f'{token_matches[1]}-{token_matches[2]}'}
+
+        response = self.client.post(
+            reverse('password-reset-confirm'),
+            {'data': {'attributes': attributes, 'type': 'reset-token-confirmations'}},
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
     def test_password_reset_rate_limit(self):
         with self.settings(REST_FRAMEWORK={'DEFAULT_THROTTLE_RATES': {'user': '10/hour'}}):
             # Setup: create a user.
@@ -910,6 +945,20 @@ class LoginJsonApiTestCase(BluebottleTestCase):
                 'type': "auth/token"
             },
         }
+
+    def test_login(self):
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.json()['data']['attributes']['token'])
+
+    def test_login_closed_platform(self):
+        settings = MemberPlatformSettings.load()
+        settings.closed = True
+        settings.save()
+
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.json()['data']['attributes']['token'])
 
     def test_login_wrong_pwd(self):
         expected = {

@@ -135,12 +135,12 @@ class InitiativeReviewStateMachineTests(FundingStripeMixin, BluebottleTestCase):
 
         activity.refresh_from_db()
         self.assertEqual(
-            activity.status, ReviewStateMachine.submitted.value
+            activity.status, ReviewStateMachine.draft.value
         )
 
         funding.refresh_from_db()
         self.assertEqual(
-            funding.status, ReviewStateMachine.submitted.value
+            funding.status, ReviewStateMachine.draft.value
         )
 
         for activity in incomplete_activities:
@@ -194,7 +194,7 @@ class InitiativeReviewStateMachineTests(FundingStripeMixin, BluebottleTestCase):
 
         activity.refresh_from_db()
         self.assertEqual(
-            activity.status, DateStateMachine.open.value
+            activity.status, DateStateMachine.draft.value
         )
         incomplete_activity.refresh_from_db()
         self.assertEqual(
@@ -202,7 +202,7 @@ class InitiativeReviewStateMachineTests(FundingStripeMixin, BluebottleTestCase):
         )
         funding.refresh_from_db()
         self.assertEqual(
-            funding.status, FundingStateMachine.submitted.value
+            funding.status, FundingStateMachine.draft.value
         )
 
     def test_reject(self):

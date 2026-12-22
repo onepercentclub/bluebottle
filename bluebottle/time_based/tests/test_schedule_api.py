@@ -11,6 +11,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase
+from bluebottle.time_based.models import ScheduleActivity
 from bluebottle.time_based.serializers import (
     ScheduleActivitySerializer,
     ScheduleParticipantSerializer,
@@ -120,6 +121,62 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
         }
     )
 
+    def test_get_team_participant_limit(self):
+        self.model.team_participant_limit = 6
+        self.model.save()
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', 6)
+
+    def test_update_team_participant_limit(self):
+        self.perform_update({'team_participant_limit': 4}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', 4)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 4)
+
+    def test_clear_team_participant_limit(self):
+        self.model.team_participant_limit = 6
+        self.model.save()
+
+        self.perform_update({'team_participant_limit': None}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', None)
+
+    def test_update_open_activity_negative_team_participant_limit(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': -1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+    def test_update_open_activity_zero_team_participant_limit(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': 0}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 0)
+
+    def test_update_draft_negative_team_participant_limit(self):
+        self.perform_update({'team_participant_limit': -1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+        self.model.refresh_from_db()
+        self.assertIsNone(self.model.team_participant_limit)
+
+    def test_update_draft_zero_team_participant_limit(self):
+        self.perform_update({'team_participant_limit': 0}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 0)
+
     def test_get_team_member(self):
         user = BlueBottleUserFactory.create()
         team = TeamFactory.create(activity=self.model)
@@ -181,6 +238,46 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
             response.json()['data'][0]['id'],
             str(team.pk)
         )
+
+    def get_team_links(self):
+        self.perform_get(user=BlueBottleUserFactory.create())
+        return self.response.json()['data']['relationships']['teams']['links']
+
+    def get_team_ids(self, link):
+        return [team['id'] for team in self.client.get(link['href']).json()['data']]
+
+    def test_get_unscheduled_full_team(self):
+        team = TeamFactory.create(activity=self.model, participant_limit=1)
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+
+        links = self.get_team_links()
+
+        self.assertEqual(links['unscheduled']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['unscheduled']), [str(team.pk)])
+        self.assertEqual(links['scheduled']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['scheduled']), [])
+        self.assertEqual(links['active']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['active']), [])
+
+    def test_get_scheduled_full_team(self):
+        team = TeamFactory.create(activity=self.model, participant_limit=1)
+        slot = team.slots.get()
+        slot.start = now() + timedelta(days=1)
+        slot.duration = timedelta(hours=2)
+        slot.is_online = True
+        slot.save()
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+
+        links = self.get_team_links()
+
+        self.assertEqual(links['scheduled']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['scheduled']), [str(team.pk)])
+        self.assertEqual(links['active']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['active']), [str(team.pk)])
+        self.assertEqual(links['unscheduled']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['unscheduled']), [])
 
 
 class ScheduleActivityTransitionListAPITestCase(TimeBasedActivityTransitionListAPITestCase, APITestCase):

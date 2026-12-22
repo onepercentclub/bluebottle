@@ -18,9 +18,10 @@ from bluebottle.time_based.messages import (
     ParticipantSlotParticipantRegisteredNotification,
     ManagerSlotParticipantRegisteredNotification,
     ManagerSlotParticipantWithdrewNotification,
-    SpotOpenedNotification,
+    SpotOpenedNotification, ReminderTeamSlotNotification,
     InterestRegisteredNotification,
 )
+from bluebottle.time_based.messages.thank_you import TeamThankYouNotification
 from bluebottle.time_based.messages.activity_manager import PastActivityRegisteredNotification
 from bluebottle.time_based.messages.messages import TeamParticipantRemovedNotification
 from bluebottle.time_based.messages.participants import RegisteredActivityParticipantAddedNotification
@@ -29,7 +30,6 @@ from bluebottle.time_based.messages.registrations import (
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification,
     ManagerTeamRegistrationCreatedNotification, ManagerTeamRegistrationCreatedReviewNotification,
     TeamAppliedNotification, TeamJoinedNotification, UserTeamRegistrationAcceptedNotification,
-    TeamScheduleUserAppliedNotification, TeamScheduleUserJoinedNotification
 )
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
 from bluebottle.time_based.messages.teams import (
@@ -40,7 +40,7 @@ from bluebottle.time_based.messages.teams import (
     UserTeamMemberRemovedNotification, UserTeamMemberWithdrewNotification,
     UserTeamMemberScheduledNotification, UserTeamDetailsChangedNotification,
     CaptainTeamDetailsChangedNotification, UserTeamMemberTeamWithdrewNotification,
-    UserTeamReAddedNotification,
+    UserTeamReAddedNotification, CaptainTeamFullNotification, CaptainTeamReopenedNotification,
 )
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
@@ -764,7 +764,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamAppliedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have registered your team on "Test"')
+        self.assertSubject(f'Your team\'s application for "{self.activity.title}" is being reviewed')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
@@ -776,7 +776,7 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         self.message_class = TeamJoinedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('You have registered your team to the activity "Save the world!"')
+        self.assertSubject(f'Your team has joined "{self.activity.title}"')
         self.assertBodyContains('You registered your team to an activity on')
         self.assertBodyNotContains('The activity manager will review your application.')
         self.assertActionLink(
@@ -794,21 +794,19 @@ class TeamScheduleRegistrationNotificationTestCase(NotificationTestCase):
         )
         self.assertActionTitle('View team')
 
-    def test_team_schedule_user_applied(self):
-        self.message_class = TeamScheduleUserAppliedNotification
+    def test_team_added(self):
+        self.message_class = TeamAddedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('Your team\'s application for "Save the world!" is being reviewed')
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
         self.assertActionTitle('View team')
 
-    def test_team_schedule_user_joined(self):
-        self.message_class = TeamScheduleUserJoinedNotification
+    def test_manager_team_added(self):
+        self.message_class = ManagerTeamAddedOwnerNotification
         self.create()
-        self.assertRecipients([self.captain])
-        self.assertSubject('You have joined the activity "Save the world!"')
+        self.assertRecipients([self.activity.owner])
         self.assertActionLink(
             self.activity.get_absolute_url() + '?teamId={}'.format(self.team.pk)
         )
@@ -897,6 +895,35 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         self.create()
         self.assertRecipients([self.captain])
         self.assertSubject('Your team has been scheduled for the activity "Save the world!"')
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('View team')
+
+    def test_captain_team_full(self):
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team for the activity "Save the world!" is full')
+        self.assertBodyContains(
+            'Your team for the activity "Save the world!" has reached its participant limit.'
+        )
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('Open your team')
+
+    def test_captain_team_reopened(self):
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertRecipients([self.captain])
+        self.assertSubject('Your team for the activity "Save the world!" is open again')
+        self.assertBodyContains(
+            'A place has opened up in your team for the activity "Save the world!".'
+        )
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('Open your team')
+
+    def test_team_thank_you(self):
+        self.message_class = TeamThankYouNotification
+        self.create()
+        self.assertRecipients([self.captain])
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
 
@@ -998,6 +1025,12 @@ class TeamSlotMessagesNotificationTestCase(TeamNotificationTestCase):
         self.assertSubject(
             'The date or location for your team has been changed for the activity "Save the world!"'
         )
+        self.assertActionLink(self.team_link)
+        self.assertActionTitle('View team')
+
+    def test_reminder_team_slot(self):
+        self.message_class = ReminderTeamSlotNotification
+        self.create()
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
 

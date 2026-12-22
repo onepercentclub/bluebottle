@@ -4,21 +4,17 @@ from unittest import mock
 
 from django.contrib.gis.geos import Point
 from django.urls import reverse
-from django.utils.timezone import now
 from rest_framework import status
 
-from bluebottle.funding.tests.factories import FundingFactory
 from bluebottle.geo.models import Country, Location
 from bluebottle.geo.serializers import InitiativeCountrySerializer, PlaceSerializer
 from bluebottle.geo.tests.mapbox_fixtures import MAPBOX_V6_ADDRESS_FEATURE as mapbox_response
-from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import (
     CountryFactory, GeolocationFactory, LocationFactory, PlaceFactory
 )
 from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient, APITestCase
-from bluebottle.time_based.tests.factories import DateActivityFactory, DeadlineActivityFactory, DateActivitySlotFactory
 
 
 class GeoTestCase(BluebottleTestCase):
@@ -34,129 +30,6 @@ class GeoTestCase(BluebottleTestCase):
         super(GeoTestCase, self).setUp()
         self.init_projects()
         self.country_1 = Country.objects.get(translations__name="Abkhazia")
-
-
-class CountryListTestCase(GeoTestCase):
-    """
-    Test case for ``CountryList`` API view.
-
-    Endpoint: /api/geo/countries
-    """
-
-    def test_api_country_list_endpoint(self):
-        """
-        Ensure get request returns 200.
-        """
-        response = self.client.get(reverse('country-list'))
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 245)
-
-    def test_api_country_list_data(self):
-        """
-        Ensure get request returns record with correct data.
-        """
-        response = self.client.get(
-            reverse('country-list'),
-            HTTP_X_APPLICATION_LANGUAGE='nl'
-        )
-
-        countries = response.data
-        self.assertTrue('Abchazië' in [c['name'] for c in countries])
-        self.assertTrue('Zuid-Soedan' in [c['name'] for c in countries])
-
-
-class UsedCountryListTestCase(GeoTestCase):
-    """
-    Test case for ``CountryList`` API view.
-
-    Endpoint: /api/geo/used_countries
-    """
-
-    def create_geolocation(self, **kwargs):
-        geolocation = GeolocationFactory.build(**kwargs)
-        geolocation.save(skip_mapbox_sync=True)
-        return geolocation
-
-    def setUp(self):
-        super(UsedCountryListTestCase, self).setUp()
-
-        belgium = Country.objects.get(alpha2_code="BE")
-        location_be = self.create_geolocation(country=belgium)
-
-        bulgaria = Country.objects.get(alpha2_code="BG")
-        location_bg = self.create_geolocation(country=bulgaria)
-
-        germany = Country.objects.get(alpha2_code="DE")
-        location_de = self.create_geolocation(country=germany)
-
-        turkey = Country.objects.get(alpha2_code="TR")
-        location_tr = self.create_geolocation(country=turkey)
-
-        initiative = InitiativeFactory.create(
-            status='approved',
-            place=location_tr
-        )
-
-        activity = DateActivityFactory.create(
-            status='open',
-            initiative=initiative,
-            slots=[]
-        )
-        DateActivitySlotFactory.create(
-            activity=activity,
-            location=location_be,
-            status='open',
-        )
-
-        activity = DateActivityFactory.create(
-            status='full',
-            initiative=initiative,
-            slots=[]
-        )
-        DateActivitySlotFactory.create(
-            activity=activity,
-            location=location_bg,
-            status='full',
-        )
-
-        DeadlineActivityFactory.create(
-            status='draft',
-            location=location_de,
-            initiative=initiative,
-        )
-
-        activity = DateActivityFactory.create(
-            status='submitted',
-            initiative=initiative,
-            slots=[]
-        )
-        DateActivitySlotFactory.create(
-            activity=activity,
-            location=location_de
-        )
-
-        FundingFactory.create(
-            initiative=initiative,
-            status='open'
-        )
-
-    def test_api_used_country_list_endpoint(self):
-        response = self.client.get(reverse('country-list'), {'filter[used]': True, '_': now()})
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.json()), 3)
-        countries = [country['id'] for country in response.json()]
-        self.assertEqual(len(countries), 3)
-
-    def test_api_used_country_list_endpoint_with_offices(self):
-        ireland = Country.objects.filter(translations__name="Ireland").first()
-        office = LocationFactory.create(country=ireland)
-        InitiativeFactory.create(location=office, status='approved', place=None)
-        response = self.client.get(reverse('country-list'), {'filter[used]': True, '_': now()})
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.json()), 4)
-        countries = [country['id'] for country in response.json()]
-        self.assertEqual(len(countries), 4)
 
 
 class LocationListTestCase(GeoTestCase):
@@ -317,7 +190,7 @@ class JSONAPICountryListTestCase(APITestCase):
         ]
         self.countries = [CountryFactory.create(alpha2_code=code) for code in codes]
 
-        self.url = reverse('new-country-list')
+        self.url = reverse('country-list')
 
     def test_get(self):
         self.perform_get()

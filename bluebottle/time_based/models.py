@@ -1,17 +1,8 @@
+import datetime
 import uuid
 from urllib.parse import urlencode
-import datetime
 
 import pytz
-from django.core.validators import MaxValueValidator
-from django.db import connection
-from django.db.models import Sum
-from django.utils import timezone
-from djchoices.choices import DjangoChoices, ChoiceItem
-from parler.models import TranslatableModel, TranslatedFields
-from polymorphic.models import PolymorphicModel
-from timezonefinder import TimezoneFinder
-
 from bluebottle.activities.models import Activity, Contributor, Contribution
 from bluebottle.files.fields import PrivateDocumentField
 from bluebottle.fsm.triggers import TriggerMixin
@@ -27,6 +18,14 @@ from bluebottle.time_based.validators import (
 from bluebottle.utils.models import ValidatedModelMixin
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.widgets import get_human_readable_duration
+from django.core.validators import MaxValueValidator
+from django.db import connection
+from django.db.models import Exists, OuterRef, Q, Sum
+from django.utils import timezone
+from djchoices.choices import DjangoChoices, ChoiceItem
+from parler.models import TranslatableModel, TranslatedFields
+from polymorphic.models import PolymorphicModel
+from timezonefinder import TimezoneFinder
 
 tf = TimezoneFinder()
 
@@ -425,7 +424,7 @@ class ActivitySlot(TriggerMixin, ValidatedModelMixin, models.Model):
         if self.pk:
             return self.participants.filter(
                 status__in=['new', 'accepted', 'succeeded']
-            )
+            ).exclude(registration__status='new')
         else:
             return []
 
@@ -735,6 +734,13 @@ class ScheduleActivity(RegistrationActivity):
             'You will be able to add specific locations to individual participants when they are scheduled.'
         ),
         null=True, blank=True, on_delete=models.SET_NULL
+    )
+
+    team_participant_limit = models.PositiveIntegerField(
+        _('participant limit per team'),
+        help_text=_('Number of participants that can join each team. Leave empty for no limit.'),
+        null=True,
+        blank=True,
     )
 
     @property
@@ -1645,8 +1651,56 @@ class Team(TriggerMixin, models.Model):
         blank=True
     )
 
+    participant_limit = models.PositiveIntegerField(
+        _('participant limit for this team'),
+        help_text=_(
+            'Number of participants that can join this team. '
+            'Leave empty to use the participant limit per team of the activity.'
+        ),
+        null=True,
+        blank=True,
+    )
+
     status = models.CharField(max_length=40)
     created = models.DateTimeField(default=timezone.now)
+
+    @property
+    def effective_participant_limit(self):
+        if self.participant_limit is not None:
+            return self.participant_limit
+        return getattr(self.activity, 'team_participant_limit', None)
+
+    @property
+    def participant_count(self):
+        annotated = getattr(self, 'annotated_participant_count', None)
+        if annotated is not None:
+            return annotated
+        return self.team_members.filter(status='active').count()
+
+    @property
+    def is_full(self):
+        limit = self.effective_participant_limit
+        if limit is None:
+            return False
+        return self.participant_count >= limit
+
+    @property
+    def has_scheduled_slot(self):
+        return self.slots.filter(status='scheduled').exists()
+
+    @classmethod
+    def status_filter(cls, statuses):
+        scheduled_slot = Exists(
+            cls._meta.get_field('slots').related_model.objects.filter(
+                team=OuterRef('pk'), status='scheduled'
+            )
+        )
+        query = Q(status__in=statuses)
+        if 'scheduled' in statuses:
+            query |= Q(scheduled_slot, status='full')
+        if 'accepted' in statuses:
+            query |= Q(~scheduled_slot, status='full')
+        return query
 
     @property
     def owner(self):
@@ -1900,7 +1954,6 @@ class OldSlotParticipant(TriggerMixin, models.Model):
     updated = models.DateTimeField(auto_now=True)
 
     status = models.CharField(max_length=40)
-    auto_approve = True
 
     def __str__(self):
         return '{name} / {slot}'.format(name=self.participant.user, slot=self.slot)

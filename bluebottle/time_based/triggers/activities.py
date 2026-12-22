@@ -65,6 +65,12 @@ from bluebottle.time_based.states.states import (
     PeriodicActivityStateMachine,
 )
 from bluebottle.time_based.states.teams import TeamStateMachine
+from bluebottle.time_based.triggers.teams import (
+    has_no_scheduled_slot,
+    has_scheduled_slot,
+    team_is_full,
+    team_is_not_full,
+)
 
 
 def is_full(effect):
@@ -425,35 +431,6 @@ class DateActivityTriggers(TimeBasedTriggers):
         ),
 
         TransitionTrigger(
-            DateStateMachine.auto_approve,
-            effects=[
-                TransitionEffect(
-                    DateStateMachine.succeed,
-                    conditions=[
-                        is_finished, has_participants
-                    ]
-                ),
-                TransitionEffect(
-                    DateStateMachine.expire,
-                    conditions=[
-                        is_finished, has_no_participants
-                    ]
-                ),
-            ]
-        ),
-
-        TransitionTrigger(
-            DateStateMachine.auto_publish,
-            effects=[
-                RelatedTransitionEffect(
-                    'organizer',
-                    OrganizerStateMachine.succeed,
-                    conditions=[has_organizer]
-                ),
-            ]
-        ),
-
-        TransitionTrigger(
             RegistrationActivityStateMachine.approve,
             effects=[
                 PublishAdoptionEffect,
@@ -662,6 +639,24 @@ class DeadlineActivityTriggers(RegistrationActivityTriggers):
 class ScheduleActivityTriggers(RegistrationActivityTriggers):
     triggers = RegistrationActivityTriggers.triggers + [
         ModelChangedTrigger(
+            "team_participant_limit",
+            effects=[
+                RelatedTransitionEffect(
+                    "teams", TeamStateMachine.lock, related_conditions=[team_is_full]
+                ),
+                RelatedTransitionEffect(
+                    "teams",
+                    TeamStateMachine.unlock,
+                    related_conditions=[team_is_not_full, has_no_scheduled_slot],
+                ),
+                RelatedTransitionEffect(
+                    "teams",
+                    TeamStateMachine.unlock_scheduled,
+                    related_conditions=[team_is_not_full, has_scheduled_slot],
+                ),
+            ],
+        ),
+        ModelChangedTrigger(
             "capacity",
             effects=[
                 TransitionEffect(
@@ -723,12 +718,6 @@ class PeriodicActivityTriggers(RegistrationActivityTriggers):
                 CreateFirstSlotEffect,
             ]
         ),
-        TransitionTrigger(
-            PeriodicActivityStateMachine.auto_publish,
-            effects=[
-                CreateFirstSlotEffect,
-            ]
-        ),
         ModelChangedTrigger(
             ['title', 'description', 'start', 'deadline', 'location', 'duration', 'period'],
             effects=[
@@ -780,25 +769,6 @@ class RegisteredDateActivityTriggers(TimeBasedTriggers):
                 NotificationEffect(
                     ActivitySubmittedReviewerNotification,
                 )
-            ]
-        ),
-        TransitionTrigger(
-            RegisteredDateActivityStateMachine.auto_publish,
-            effects=[
-                PublishAdoptionEffect,
-                CreateEffect,
-                TransitionEffect(
-                    RegisteredDateActivityStateMachine.succeed,
-                    conditions=[
-                        start_has_passed
-                    ]
-                ),
-                TransitionEffect(
-                    RegisteredDateActivityStateMachine.register,
-                    conditions=[
-                        start_is_not_passed
-                    ]
-                ),
             ]
         ),
         TransitionTrigger(

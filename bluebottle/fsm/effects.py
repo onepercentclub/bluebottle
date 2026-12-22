@@ -123,18 +123,30 @@ class BaseTransitionEffect(Effect):
         )
 
 
+class BasePostSaveTransitionEffect(BaseTransitionEffect):
+    @property
+    def is_valid(self):
+        return True
+
+    def pre_save(self, **kwargs):
+        pass
+
+    def post_save(self, **kwargs):
+        if super().is_valid:
+            self.transition.execute(self.machine)
+            self.instance.save()
+
+
 def TransitionEffect(transition, field='states', conditions=None, post_save=False, display=True):
     _transition = transition
     _field = field
     _conditions = conditions
-    _post_save = post_save
     _display = display
 
-    class _TransitionEffect(BaseTransitionEffect):
+    class _TransitionEffect(BasePostSaveTransitionEffect if post_save else BaseTransitionEffect):
         transition = _transition
         field = _field
         conditions = _conditions or []
-        post_save = _post_save
         display = _display
 
     return _TransitionEffect
@@ -192,9 +204,10 @@ class BaseRelatedTransitionEffect(Effect):
         return '<Related Transition Effect: {} on {}>'.format(self.transition, list(self.instances))
 
     def to_html(self):
-        if self.conditions:
+        all_conditions = self.conditions + self.transition_effect_class.conditions
+        if all_conditions:
             conditions = []
-            for c in self.conditions:
+            for c in all_conditions:
                 try:
                     conditions.append(c.__doc__ or str(c))
                 except TypeError:
@@ -211,11 +224,14 @@ class BaseRelatedTransitionEffect(Effect):
 
 
 def RelatedTransitionEffect(
-        _relation, transition, field='states', conditions=None, description=None, display=True
+        _relation, transition, field='states', conditions=None, description=None, display=True,
+        related_conditions=None
 ):
     _transition = transition
     _conditions = conditions or []
-    _transition_effect_class = TransitionEffect(transition, field, display=display)
+    _transition_effect_class = TransitionEffect(
+        transition, field, conditions=related_conditions, display=display
+    )
     _description = description
 
     class _RelatedTransitionEffect(BaseRelatedTransitionEffect):

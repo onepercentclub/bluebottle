@@ -147,6 +147,43 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
         self.assertStatus(status.HTTP_200_OK)
         self.assertAttribute('team_participant_limit', None)
 
+    def test_get_teams_with_own_participant_limit(self):
+        TeamFactory.create(activity=self.model, status='accepted', participant_limit=10)
+        TeamFactory.create(activity=self.model, status='scheduled', participant_limit=0)
+        TeamFactory.create(activity=self.model, status='accepted', participant_limit=None)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('teams_with_own_participant_limit', 2)
+
+    def test_get_teams_with_own_participant_limit_ignores_inactive_teams(self):
+        for team_status in ['rejected', 'withdrawn', 'cancelled', 'removed']:
+            TeamFactory.create(activity=self.model, status=team_status, participant_limit=10)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('teams_with_own_participant_limit', 0)
+
+    def test_get_teams_with_own_participant_limit_ignores_other_activities(self):
+        TeamFactory.create(
+            activity=ScheduleActivityFactory.create(team_activity='teams'),
+            status='accepted',
+            participant_limit=10
+        )
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('teams_with_own_participant_limit', 0)
+
+    def test_update_teams_with_own_participant_limit_is_read_only(self):
+        self.perform_update({'teams_with_own_participant_limit': 3}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('teams_with_own_participant_limit', 0)
+
     def test_update_open_activity_negative_team_participant_limit(self):
         ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
 

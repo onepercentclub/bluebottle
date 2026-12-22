@@ -202,8 +202,6 @@ class Funding(Activity):
         TosAcceptedValidator
     ]
 
-    auto_approve = False
-
     activity_type = _('Crowdfunding campaign')
 
     @property

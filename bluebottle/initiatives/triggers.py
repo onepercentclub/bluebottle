@@ -10,7 +10,6 @@ from bluebottle.initiatives.messages.reviewer import InitiativeSubmittedReviewer
 from bluebottle.initiatives.models import Initiative
 from bluebottle.initiatives.states import ReviewStateMachine
 from bluebottle.notifications.effects import NotificationEffect
-from bluebottle.time_based.states import DateStateMachine
 
 
 def reviewer_is_set(effect):
@@ -23,7 +22,6 @@ class InitiativeTriggers(TriggerManager):
         TransitionTrigger(
             ReviewStateMachine.submit,
             effects=[
-                RelatedTransitionEffect('activities', ActivityStateMachine.auto_submit),
                 NotificationEffect(InitiativeSubmittedReviewerMessage),
                 NotificationEffect(InitiativeSubmittedInitiatorMessage)
             ]
@@ -42,14 +40,6 @@ class InitiativeTriggers(TriggerManager):
             ReviewStateMachine.approve,
             effects=[
                 SetPublishedDateEffect,
-                RelatedTransitionEffect(
-                    'activities',
-                    ActivityStateMachine.auto_approve,
-                ),
-                RelatedTransitionEffect(
-                    'activities',
-                    DateStateMachine.auto_publish,
-                ),
                 NotificationEffect(InitiativeApprovedInitiatorMessage)
             ]
         ),

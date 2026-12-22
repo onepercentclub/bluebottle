@@ -1,63 +1,48 @@
 from __future__ import absolute_import
 
+import uuid
+
 from builtins import object
 from datetime import timedelta, datetime
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
+from django.contrib.auth.models import Group
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.validators import validate_email
-from django.db import models
+from django.db import models, connection
 from django.db.models import Sum, CharField
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 from django_better_admin_arrayfield.models.fields import ArrayField
 from future.utils import python_2_unicode_compatible
-from multiselectfield import MultiSelectField
+from django.urls import reverse
+
 from parler.models import TranslatableModel, TranslatedFields
+from polymorphic.models import PolymorphicModel
 
 from bluebottle.bb_accounts.models import BlueBottleBaseUser
 from bluebottle.files.fields import ImageField
 from bluebottle.geo.models import Place, Location
 from bluebottle.utils.fields import CheckboxField
+from bluebottle.utils.managers import TranslatablePolymorphicManager
 from bluebottle.utils.models import BasePlatformSettings
 from bluebottle.utils.validators import FileMimetypeValidator, validate_file_infection
 from ..offices.models import OfficeSubRegion
 from ..segments.models import SegmentType, Segment
 
 from bluebottle.fsm.triggers import TriggerMixin
+from onelogin.saml2 import idp_metadata_parser
+from cryptography import x509
+
+metadata_parser = idp_metadata_parser.OneLogin_Saml2_IdPMetadataParser()
 
 
 def default_support_groups():
     return ['Engineering Team', 'Support']
 
 
-class SocialLoginSettings(models.Model):
-    LOGIN_BACKENDS = (
-        ('facebook', _('Facebook')),
-        ('google', _('Google')),
-    )
-    settings = models.ForeignKey(
-        'members.MemberPlatformSettings',
-        on_delete=models.CASCADE,
-        related_name='social_login_methods'
-    )
-
-    backend = models.CharField(_('Platform'), choices=LOGIN_BACKENDS)
-    secret = models.CharField(_('Secret'))
-    client_id = models.CharField(_('Client id'))
-
-    class Meta(object):
-        verbose_name_plural = _('Social login settings')
-        verbose_name = _('Social login settings')
-
-
-class MemberPlatformSettings(TranslatableModel, BasePlatformSettings):
-    LOGIN_METHODS = (
-        ('SSO', _('Company SSO')),
-        ('password', _('Email + password')),
-    )
-
+class MemberPlatformSettings(BasePlatformSettings):
     DISPLAY_MEMBER_OPTIONS = (
         ('full_name', _('Full name')),
         ('first_name', _('First name (members)')),
@@ -67,20 +52,6 @@ class MemberPlatformSettings(TranslatableModel, BasePlatformSettings):
     REQUIRED_QUESTIONS_OPTIONS = (
         ('login', _('After log in')),
         ('contribution', _('When making a contribution')),
-    )
-
-    ACCOUNT_CREATION_RULES = (
-        ('anyone', _('Anyone can create an account')),
-        ('whitelist', _('Only people with a whitelisted domain can create an account')),
-        (
-            'whitelist_and_request',
-            _('People with a whitelisted domain can create an account; all others can request access')
-        ),
-    )
-
-    REQUEST_ACCESS_METHODS = (
-        ('email', _('People request access by entering their email address')),
-        ('instructions', _('People request access by following your instructions')),
     )
 
     closed = CheckboxField(
@@ -122,37 +93,6 @@ class MemberPlatformSettings(TranslatableModel, BasePlatformSettings):
         default=False,
     )
 
-    login_methods = MultiSelectField(
-        _('login methods'),
-        help_text=_(
-            'People can use any selected method to sign up or log in. '
-            'For social log in options, see the ‘Social log in’ tab.'
-        ),
-        max_length=100,
-        choices=LOGIN_METHODS,
-        default=['password']
-    )
-    confirm_signup = CheckboxField(
-        _('verify email on sign up'),
-        default=False,
-        inline_label=_('Require users to verify their email on sign-up'),
-        help_text=_('This rule only applies to the email + password method.'),
-    )
-
-    account_creation_rules = CharField(
-        _('account creation rules'),
-        help_text=_('This rule only applies to the email + password method.'),
-        choices=ACCOUNT_CREATION_RULES,
-        default='anyone',
-    )
-
-    email_domains = ArrayField(
-        models.CharField(),
-        verbose_name=_('Whitelisted email domains'),
-        blank=True, null=True,
-        default=list,
-    )
-
     support_groups = ArrayField(
         models.CharField(),
         verbose_name=_('Support login groups'),
@@ -170,38 +110,6 @@ class MemberPlatformSettings(TranslatableModel, BasePlatformSettings):
         _('Explicit terms'),
         default=False,
         help_text=_('Users have to explicitly accept terms when logging in')
-    )
-
-    request_access_method = models.CharField(
-        _('request access method'),
-        help_text=_('This rule only applies when requesting access is allowed.'),
-        choices=REQUEST_ACCESS_METHODS,
-        default='email',
-    )
-
-    translations = TranslatedFields(
-        request_access_instructions=models.CharField(
-            _('request access instructions'),
-            help_text=_('Explain how people can request access to the platform.'),
-            max_length=2000,
-            null=True,
-            blank=True
-        ),
-    )
-
-    request_access_email = models.EmailField(
-        _('Request access mail to address'),
-        help_text=_('Enter the email address where people should send their access request.'),
-        null=True,
-        blank=True
-    )
-
-    request_access_code = models.CharField(
-        _('Request access code'),
-        help_text=_('With this code people can sign-up without a white-listed email address.'),
-        max_length=255,
-        null=True,
-        blank=True
     )
 
     required_questions_location = models.CharField(
@@ -613,6 +521,360 @@ class UserActivity(models.Model):
         verbose_name = _('User activity')
         verbose_name_plural = _('User activities')
         ordering = ['-created']
+
+
+class AuthenticationMethod(PolymorphicModel):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    enabled = models.BooleanField(
+        _('Enabled'),
+        help_text=_('Only enabled methods show in the login flow and let users authenticate.'),
+        default=True
+    )
+    secondary = models.BooleanField(
+        _('Secondary'),
+        help_text=_('Secondary authentication methods are shown with less emphasis in the authentication flow.'),
+        default=False
+    )
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods'
+
+    def __str__(self):
+        return str(self._meta.verbose_name)
+
+
+class SingletonAuthenticationMixin(models.Model):
+    class Meta:
+        abstract = True
+        constraints = [
+            models.UniqueConstraint(models.Value(True), name='unique_%(class)s'),
+        ]
+
+    @classmethod
+    def load(cls):
+        return cls.objects.filter(enabled=True).first()
+
+
+class PasswordAuthentication(SingletonAuthenticationMixin, TranslatableModel, AuthenticationMethod):
+    ACCOUNT_CREATION_RULES = (
+        ('anyone', _('Anyone can create an account')),
+        ('whitelist', _('Only people with a whitelisted domain can create an account')),
+        (
+            'whitelist_and_request',
+            _('People with a whitelisted domain can create an account; all others can request access')
+        ),
+        ('nobody', _('Nobody can create an account')),
+    )
+
+    confirm_signup = CheckboxField(
+        _('verify email on sign up'),
+        default=False,
+        inline_label=_('Require users to verify their email on sign-up'),
+    )
+
+    account_creation_rules = CharField(
+        _('account creation rules'),
+        choices=ACCOUNT_CREATION_RULES,
+        default='anyone',
+    )
+
+    email_domains = ArrayField(
+        models.CharField(),
+        verbose_name=_('Whitelisted email domains'),
+        blank=True, null=True,
+        default=list,
+    )
+
+    request_access_email = models.EmailField(
+        _('Request access mail to address'),
+        help_text=_('Enter the email address where people should send their access request.'),
+        null=True,
+        blank=True
+    )
+
+    request_access_code = models.CharField(
+        _('Request access code'),
+        help_text=_('With this code people can sign-up without a white-listed email address.'),
+        max_length=255,
+        null=True,
+        blank=True
+    )
+
+    translations = TranslatedFields(
+        request_access_instructions=models.CharField(
+            _('request access instructions'),
+            help_text=_('Explain how people can request access to the platform.'),
+            max_length=2000,
+            null=True,
+            blank=True
+        ),
+    )
+
+    objects = TranslatablePolymorphicManager()
+
+    class Meta(SingletonAuthenticationMixin.Meta):
+        verbose_name = _('Email & password')
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods/password'
+
+    @classmethod
+    def is_enabled(cls):
+        return bool(cls.load())
+
+    @classmethod
+    def confirm_signup_enabled(cls):
+        method = cls.load()
+
+        if method:
+            return method.confirm_signup
+        else:
+            return False
+
+
+class FacebookAuthentication(SingletonAuthenticationMixin, AuthenticationMethod):
+    secret = models.CharField(_('Secret'))
+    client_id = models.CharField(_('Client id'))
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods/facebook'
+
+    class Meta(SingletonAuthenticationMixin.Meta):
+        verbose_name = _('Facebook login')
+
+
+class GoogleAuthentication(SingletonAuthenticationMixin, AuthenticationMethod):
+    secret = models.CharField(_('Secret'))
+    client_id = models.CharField(_('Client id'))
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods/google'
+
+    class Meta(SingletonAuthenticationMixin.Meta):
+        verbose_name = _('Google login')
+
+
+class SAMLAuthentication(AuthenticationMethod):
+    entity_id = models.CharField(_('Entity ID'), blank=True, unique=True)
+    organization = models.ForeignKey('organizations.Organization', on_delete=models.CASCADE)
+
+    remote_id_attribute = models.CharField(_('Remote id attribute'), default='nameId')
+    email_attribute = models.CharField(
+        _('Email attribute'),
+        default='http://schemas.xmlsoap.org/ws/2005/05/identity/claims/email'
+    )
+    first_name_attribute = models.CharField(
+        _('First name attribute'),
+        default='http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname'
+    )
+    last_name_attribute = models.CharField(
+        _('Last name attribute'),
+        default='http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname'
+    )
+    work_location_attribute = models.CharField(_('Work location attribute'), null=True, blank=True)
+
+    metadata_file = models.FileField(upload_to='members/saml-metadata', null=True, blank=True)
+
+    admin_login_enabled = models.BooleanField(
+        _('Admin login enabled'), default=True, help_text=_('Let users log in to the admin using SSO')
+    )
+
+    restricted_ips = ArrayField(
+        models.GenericIPAddressField(),
+        verbose_name=_('Restricted IP addresses'),
+        help_text=_('Restrict access to this method to these IP addresses.'),
+        blank=True,
+        default=list,
+    )
+    provision = models.BooleanField(
+        _('Provision users'),
+        default=True,
+        help_text=_('Provision user on login. Disable this if the platform implments SCIM')
+    )
+    debug = models.BooleanField(
+        _('Debug'), default=False, help_text=_('Log more data to make it easier to debug the integration.')
+    )
+    strict = models.BooleanField(_('Strict'), default=False, help_text=_('Be more strict when checking login requests'))
+
+    class Meta:
+        verbose_name = _('SAML')
+
+    def save(self, *args, **kwargs):
+        if not self.entity_id and self.organization:
+            self.entity_id = f'https://{connection.tenant.domain_url}/saml/{self.organization.slug}'
+
+        super().save(*args, **kwargs)
+
+    @property
+    def idp_metadata(self):
+        if not hasattr(self, '_parsed') and self.metadata_file:
+            self.metadata_file.seek(0)
+            self._parsed = metadata_parser.parse(self.metadata_file.read())
+
+        return getattr(self, '_parsed', None)
+
+    @property
+    def signon_url(self):
+        if self.idp_metadata:
+            return self.idp_metadata['idp']['singleSignOnService']['url']
+
+    @property
+    def idp_entity_id(self):
+        if self.idp_metadata:
+            return self.idp_metadata['idp']['entityId']
+
+    @property
+    def metadata(self):
+        metadata = {
+            'sp': {
+                'entityId': self.entity_id,
+                'NameIDFormat': self.name_id_format,
+                'assertionConsumerService': {
+                    'binding': 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST',
+                    'url': connection.tenant.build_absolute_url(
+                        reverse('token-auth:saml-login')
+                    )
+                },
+                'singleLogoutService': {
+                    'binding': 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect',
+                    'url': connection.tenant.build_absolute_url(
+                        reverse('token-auth:saml-logout')
+                    )
+
+                }
+            }
+        }
+        if self.idp_metadata:
+            metadata['idp'] = self.idp_metadata['idp']
+
+        return metadata
+
+    @property
+    def settings(self):
+        metadata = self.metadata
+        return dict(
+            strict=self.strict,
+            debug=self.debug,
+            provision=self.provision,
+            security={'requestedAuthnContext': False},
+            **metadata
+        )
+
+    @property
+    def certificate(self):
+        if self.idp_metadata:
+            cert_string = (
+                f"-----BEGIN CERTIFICATE-----\n{self.idp_metadata['idp']['x509cert']}\n-----END CERTIFICATE-----"
+            )
+            return x509.load_pem_x509_certificate(cert_string.encode())
+
+    @property
+    def idp_certificate_expiration(self):
+        if self.certificate:
+            return self.certificate.not_valid_after_utc
+
+    idp_certificate_expiration.fget.short_description = _('IdP certificate expiration')
+
+    @property
+    def single_signon_url(self):
+        if self.idp_metadata:
+            return self.idp_metadata['idp']['singleSignOnService']['url']
+
+    single_signon_url.fget.short_description = _('Single sign-on URL')
+
+    @property
+    def redirect_url(self):
+        if self.pk:
+            return connection.tenant.build_absolute_url(
+                reverse('token-auth:saml-redirect', args=(self.pk, ))
+            )
+    redirect_url.fget.short_description = _('Redirect URL')
+
+    @property
+    def metadata_url(self):
+        if self.pk:
+            return connection.tenant.build_absolute_url(
+                reverse('token-auth:saml-metadata', args=(self.pk, ))
+            )
+    metadata_url.fget.short_description = _('Metadata URL')
+
+    @property
+    def name_id_format(self):
+        if self.idp_metadata and 'sp' in self.idp_metadata and 'NameIDFormat' in self.idp_metadata['sp']:
+            return self.idp_metadata['sp']['NameIDFormat']
+        else:
+            return 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified'
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods/saml'
+
+    def __str__(self):
+        return str(_('{method} for {organization}'.format(
+            method=str(super().__str__()), organization=self.organization.name)
+        ))
+
+
+class SAMLSegmentMapping(models.Model):
+    authentication_method = models.ForeignKey(
+        SAMLAuthentication, on_delete=models.CASCADE, related_name="segment_mappings"
+    )
+    source_attribute = models.CharField(_('Source attribute'))
+    segment_type = models.ForeignKey('segments.segmenttype', on_delete=models.CASCADE)
+
+    class Meta:
+        verbose_name_plural = _('SAML segment mappings')
+        verbose_name = _('SAML segment mapping')
+
+
+class SAMLGroupMapping(models.Model):
+    authentication_method = models.ForeignKey(
+        SAMLAuthentication, on_delete=models.CASCADE, related_name="group_mappings"
+    )
+
+    group_names = ArrayField(
+        models.CharField(),
+        verbose_name=_('Group names'),
+        help_text=_('Group names that should belong the authentication group'),
+        blank=True,
+        default=list,
+    )
+    group = models.ForeignKey(Group, verbose_name=_('Authentication group'), on_delete=models.CASCADE)
+    staff = models.BooleanField(_('Staff'), default=False)
+    superuser = models.BooleanField(_('Super user'), default=False)
+
+    class Meta:
+        verbose_name_plural = _('SAML group mappings')
+        verbose_name = _('SAML group mapping')
+
+
+class AuthenticationLog(models.Model):
+    method = models.ForeignKey(
+        AuthenticationMethod, on_delete=models.CASCADE, null=True, related_name="logs"
+    )
+    user = models.ForeignKey(
+        Member, on_delete=models.CASCADE, related_name="logs"
+    )
+    admin = models.BooleanField(_('Admin'), default=False)
+    created = models.DateTimeField(_('Date'), auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = _('Authentication logs')
+        verbose_name = _('Authentication log')
+        ordering = ['-created']
+        indexes = [
+            models.Index(fields=['user', '-created'], name='members_authlog_user_created'),
+        ]
+
+    @classmethod
+    def log(cls, user, method, admin=False):
+        return cls.objects.create(user=user, method=method, admin=admin)
+
+    @classmethod
+    def last_login(cls, user):
+        """
+        Return the time of the most recent login of `user`, or None if they never logged in
+        """
+        return cls.objects.filter(user=user).order_by('-created').values_list('created', flat=True).first()
 
 
 from . import signals  # noqa

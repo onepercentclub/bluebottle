@@ -149,8 +149,14 @@ class ActivityAdminSegmentQueryTest(BluebottleAdminTestCase):
         self.assertLess(len(segment_queries), 10, segment_queries)
 
         content = response.content.decode()
-        self.assertIn("admin-autocomplete", content)
-        self.assertNotIn(f'value="{segments[1].id}"', content)
+        select = re.search(
+            r'<select name="{}".*?</select>'.format(segment_type.field_name),
+            content,
+            re.S
+        ).group(0)
+        self.assertIn("admin-autocomplete", select)
+        self.assertIn(f'value="{segments[0].id}"', select)
+        self.assertNotIn(f'value="{segments[1].id}"', select)
 
 
 class TestSegmentTypeAdmin(BluebottleAdminTestCase):

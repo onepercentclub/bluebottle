@@ -1,6 +1,7 @@
 # coding=utf-8
 import json
 import os
+import uuid
 from builtins import object
 from datetime import timedelta
 
@@ -20,7 +21,8 @@ from bluebottle.funding.tests.factories import DonorFactory
 from bluebottle.funding_pledge.models import PledgePaymentProvider
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.admin import MemberAdmin, MemberCreationForm
-from bluebottle.members.models import Member, MemberPlatformSettings
+from bluebottle.members.models import AuthenticationLog, Member, MemberPlatformSettings
+from bluebottle.members.tests.factories import PasswordAuthenticationFactory, SAMLAuthenticationFactory
 from bluebottle.notifications.models import MessageTemplate
 from bluebottle.offices.tests.factories import LocationFactory
 from bluebottle.segments.tests.factories import SegmentTypeFactory, SegmentFactory
@@ -293,7 +295,6 @@ class MemberAdminFieldsTest(BluebottleTestCase):
         fields = self.member_admin.get_readonly_fields(self.request, self.member)
         expected_fields = {
             "date_joined",
-            "last_login",
             "updated",
             "deleted",
             "login_as_link",
@@ -325,7 +326,6 @@ class MemberAdminFieldsTest(BluebottleTestCase):
         fields = self.member_admin.get_readonly_fields(self.request)
         expected_fields = {
             "date_joined",
-            "last_login",
             "updated",
             "deleted",
             "login_as_link",
@@ -757,3 +757,236 @@ class MemberNotificationsAdminTestCase(BluebottleAdminTestCase):
 
         self.user.refresh_from_db()
         self.assertTrue(self.user.submitted_initiative_notifications)
+
+
+class AdminLoginViewTestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('two_factor:login')
+
+    def get_sso_methods(self, **kwargs):
+        response = self.client.get(self.url, **kwargs)
+        self.assertEqual(response.status_code, 200)
+        return response.context['sso_methods']
+
+    def test_url_is_overridden(self):
+        self.assertEqual(self.url, reverse('admin-login'))
+
+    def test_no_methods(self):
+        self.assertEqual(self.get_sso_methods(), [])
+
+    def test_method(self):
+        method = SAMLAuthenticationFactory.create()
+        self.assertEqual(self.get_sso_methods(), [method])
+
+        response = self.client.get(self.url, {'next': '/en/admin/'})
+        self.assertContains(
+            response,
+            '{}?url=/en/admin/'.format(reverse('token-auth:saml-redirect', args=(method.pk, )))
+        )
+
+    def test_disabled_method(self):
+        SAMLAuthenticationFactory.create(enabled=False)
+        self.assertEqual(self.get_sso_methods(), [])
+
+    def test_admin_login_disabled(self):
+        SAMLAuthenticationFactory.create(admin_login_enabled=False)
+        self.assertEqual(self.get_sso_methods(), [])
+
+    def test_no_metadata(self):
+        SAMLAuthenticationFactory.create(metadata_file=None)
+        self.assertEqual(self.get_sso_methods(), [])
+
+    def test_restricted_ips_allowed(self):
+        method = SAMLAuthenticationFactory.create(restricted_ips=['10.0.0.1'])
+        self.assertEqual(self.get_sso_methods(REMOTE_ADDR='10.0.0.1'), [method])
+
+    def test_restricted_ips_not_allowed(self):
+        SAMLAuthenticationFactory.create(restricted_ips=['10.0.0.1'])
+        self.assertEqual(self.get_sso_methods(REMOTE_ADDR='10.0.0.2'), [])
+
+    def test_multiple_methods_show_organization(self):
+        first = SAMLAuthenticationFactory.create()
+        second = SAMLAuthenticationFactory.create()
+
+        response = self.client.get(self.url)
+        self.assertContains(response, first.organization.name)
+        self.assertContains(response, second.organization.name)
+
+    def test_password_login_creates_authentication_log(self):
+        method = PasswordAuthenticationFactory.create()
+        user = BlueBottleUserFactory.create(is_staff=True, password='test-password-123')
+
+        response = self.client.post(self.url, {
+            'auth-username': user.email,
+            'auth-password': 'test-password-123',
+            'admin_login_view-current_step': 'auth',
+        }, format='multipart')
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
+
+        log = AuthenticationLog.objects.get()
+        self.assertEqual(log.user, user)
+        self.assertEqual(log.method.pk, method.pk)
+
+    def test_failed_password_login_no_authentication_log(self):
+        PasswordAuthenticationFactory.create()
+        user = BlueBottleUserFactory.create(is_staff=True, password='test-password-123')
+
+        response = self.client.post(self.url, {
+            'auth-username': user.email,
+            'auth-password': 'wrong',
+            'admin_login_view-current_step': 'auth',
+        }, format='multipart')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertFalse(AuthenticationLog.objects.exists())
+
+
+class AuthenticationLogInlineTestCase(BluebottleAdminTestCase):
+    csrf_checks = False
+
+    def assert_latest_logins(self, method, url):
+        logs = [
+            AuthenticationLog.log(user, method)
+            for user in BlueBottleUserFactory.create_batch(25)
+        ]
+
+        page = self.app.get(url, user=self.superuser)
+        self.assertEqual(page.status, '200 OK')
+        self.assertContains(page, 'Authentication logs')
+
+        form = page.forms['{}_form'.format(method._meta.model_name)]
+        self.assertEqual(form['logs-TOTAL_FORMS'].value, '20')
+        self.assertEqual(
+            [int(form['logs-{}-id'.format(index)].value) for index in range(20)],
+            [log.pk for log in reversed(logs[5:])]
+        )
+
+        response = form.submit()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(AuthenticationLog.objects.count(), 25)
+
+    def test_password_authentication(self):
+        method = PasswordAuthenticationFactory.create()
+        self.assert_latest_logins(
+            method, reverse('admin:members_passwordauthentication_change', args=(method.pk,))
+        )
+
+    def test_saml_authentication(self):
+        method = SAMLAuthenticationFactory.create()
+        self.assert_latest_logins(
+            method, reverse('admin:members_samlauthentication_change', args=(method.pk,))
+        )
+
+    def test_saml_authentication_add(self):
+        AuthenticationLog.log(BlueBottleUserFactory.create(), None)
+
+        page = self.app.get(reverse('admin:members_samlauthentication_add'), user=self.superuser)
+        self.assertEqual(page.status, '200 OK')
+
+        form = page.forms['samlauthentication_form']
+        self.assertEqual(form['logs-TOTAL_FORMS'].value, '0')
+
+    def test_member(self):
+        member = BlueBottleUserFactory.create()
+        password = PasswordAuthenticationFactory.create()
+        saml = SAMLAuthenticationFactory.create()
+
+        AuthenticationLog.log(member, None)
+        AuthenticationLog.log(member, saml, admin=True)
+        logs = [AuthenticationLog.log(member, password) for _ in range(20)]
+        AuthenticationLog.log(BlueBottleUserFactory.create(), saml)
+
+        page = self.app.get(
+            reverse('admin:members_member_change', args=(member.pk,)), user=self.superuser
+        )
+        self.assertEqual(page.status, '200 OK')
+        self.assertContains(page, 'Authentication logs')
+        self.assertContains(page, 'Email &amp; password')
+
+        form = page.forms['member_form']
+        self.assertEqual(form['logs-TOTAL_FORMS'].value, '20')
+        self.assertEqual(
+            [int(form['logs-{}-id'.format(index)].value) for index in range(20)],
+            [log.pk for log in reversed(logs)]
+        )
+
+        AuthenticationLog.objects.filter(pk__in=[log.pk for log in logs]).delete()
+        page = self.app.get(
+            reverse('admin:members_member_change', args=(member.pk,)), user=self.superuser
+        )
+        self.assertEqual(page.forms['member_form']['logs-TOTAL_FORMS'].value, '2')
+        self.assertContains(page, 'SAML for {}'.format(saml.organization.name))
+        self.assertNotContains(page, 'Email &amp; password')
+
+        response = page.forms['member_form'].submit()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(AuthenticationLog.objects.filter(user=member).count(), 2)
+
+
+class PasswordAuthenticationAccessCodeAdminTestCase(BluebottleAdminTestCase):
+    # The messages cookie is marked Secure, so it is only sent back over https
+    extra_environ = {'wsgi.url_scheme': 'https'}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.method = PasswordAuthenticationFactory.create(
+            account_creation_rules='whitelist_and_request',
+            request_access_code=None,
+        )
+        self.change_url = reverse('admin:members_passwordauthentication_change', args=(self.method.pk,))
+        self.renew_url = reverse('admin:members_passwordauthentication_renew_code', args=(self.method.pk,))
+
+    def test_generate_link(self):
+        self.app.set_user(self.superuser)
+        page = self.app.get(self.change_url)
+        self.assertEqual(page.status, '200 OK')
+        self.assertContains(page, 'Generate link')
+        self.assertContains(page, self.renew_url)
+
+        page = page.click(href=self.renew_url).follow()
+        self.assertEqual(page.request.path, self.change_url)
+        self.assertContains(page, 'Access code has been renewed successfully.')
+
+        self.method.refresh_from_db()
+        code = self.method.request_access_code
+        self.assertEqual(len(code), 12)
+        self.assertTrue(code.isalnum())
+
+        self.assertContains(page, 'Re-new link')
+        self.assertContains(page, f'/auth/signup-with-code?code={code}')
+
+    def test_renew_link(self):
+        self.method.request_access_code = 'old-code'
+        self.method.save()
+
+        self.app.set_user(self.superuser)
+        page = self.app.get(self.change_url)
+        self.assertContains(page, 'Re-new link')
+        self.assertContains(page, '/auth/signup-with-code?code=old-code')
+
+        page = page.click(href=self.renew_url).follow()
+        self.assertEqual(page.request.path, self.change_url)
+
+        self.method.refresh_from_db()
+        self.assertNotEqual(self.method.request_access_code, 'old-code')
+        self.assertEqual(len(self.method.request_access_code), 12)
+        self.assertNotContains(page, 'code=old-code')
+        self.assertContains(page, f'/auth/signup-with-code?code={self.method.request_access_code}')
+
+    def test_renew_unknown_method(self):
+        url = reverse('admin:members_passwordauthentication_renew_code', args=(uuid.uuid4(),))
+        self.app.get(url, user=self.superuser, status=404)
+
+    def test_renew_anonymous(self):
+        response = self.app.get(self.renew_url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('login', response.location)
+
+        self.method.refresh_from_db()
+        self.assertIsNone(self.method.request_access_code)

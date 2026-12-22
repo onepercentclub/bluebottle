@@ -3,8 +3,10 @@ from django.urls import reverse
 
 from bluebottle.activity_pub.tests.factories import CreateFactory, DoGoodEventFactory, OrganizationFactory
 from bluebottle.cms.models import SitePlatformSettings
+from bluebottle.deeds.tests.factories import DeedFactory
 from bluebottle.offices.tests.factories import LocationFactory
 from bluebottle.test.utils import BluebottleAdminTestCase
+from bluebottle.time_based.models import DateActivity
 from bluebottle.time_based.tests.factories import DateActivityFactory
 
 
@@ -46,11 +48,49 @@ class DateActivityAdminTestCase(BluebottleAdminTestCase):
         form = page.forms['dateactivity_form']
         form['title'] = 'Complete activity'
         form['description'] = json.dumps({'html': 'Description', 'delta': ''})
-        form.submit()
+
+        page = form.submit()
+        page.forms[1].submit()
 
         activity.refresh_from_db()
+        self.assertEqual(activity.title, 'Complete activity')
+        self.assertEqual(activity.status, 'draft')
 
-        self.assertEqual(activity.status, 'open')
+    def test_admin_save_keeps_reopened_activity_in_draft(self):
+        activity = DateActivityFactory.create()
+        activity.initiative.states.submit()
+        activity.initiative.states.approve(save=True)
+        DateActivity.objects.filter(pk=activity.pk).update(status='expired')
+        activity.refresh_from_db()
+        activity.states.reopen_manually(save=True)
+        self.assertEqual(activity.status, 'draft')
+
+        url = reverse('admin:time_based_dateactivity_change', args=(activity.id,))
+        form = self.app.get(url).forms['dateactivity_form']
+        form['title'] = 'Reopened activity'
+        form['description'] = json.dumps({'html': 'Description', 'delta': ''})
+        page = form.submit()
+        page.forms[1].submit()
+
+        activity.refresh_from_db()
+        self.assertEqual(activity.title, 'Reopened activity')
+        self.assertEqual(activity.status, 'draft')
+
+    def test_admin_deed_not_submit_when_complete(self):
+        activity = DeedFactory.create()
+        activity.initiative.states.submit()
+        activity.initiative.states.approve(save=True)
+
+        url = reverse('admin:deeds_deed_change', args=(activity.id,))
+        form = self.app.get(url).forms['deed_form']
+        form['title'] = 'Complete deed'
+        form['description'] = json.dumps({'html': 'Description', 'delta': ''})
+        page = form.submit()
+        self.assertEqual(page.status_int, 302)
+
+        activity.refresh_from_db()
+        self.assertEqual(activity.title, 'Complete deed')
+        self.assertEqual(activity.status, 'draft')
 
     def test_admin_not_submit_when_incomplete(self):
         activity = DateActivityFactory.create(title='', description='')

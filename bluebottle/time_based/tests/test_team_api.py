@@ -181,6 +181,12 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.assertEqual(self.response.status_code, 200)
         self.assertIsNone(self.team.participant_limit)
 
+    def test_captain_zero_participant_limit_is_rejected(self):
+        self.patch_team(self.captain, {'participant-limit': 0})
+
+        self.assertEqual(self.response.status_code, 400)
+        self.assertIsNone(self.team.participant_limit)
+
     def test_captain_can_update_team_with_stale_participant_limit(self):
         self.team.participant_limit = 6
         self.team.save()

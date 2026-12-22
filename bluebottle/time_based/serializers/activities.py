@@ -447,6 +447,15 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
         related_link_url_kwarg='activity_id',
     )
 
+    teams_with_own_participant_limit = serializers.SerializerMethodField()
+
+    def get_teams_with_own_participant_limit(self, obj):
+        return obj.teams.filter(
+            participant_limit__isnull=False
+        ).exclude(
+            status__in=['rejected', 'withdrawn', 'cancelled', 'removed']
+        ).count()
+
     def validate_team_participant_limit(self, value):
         if value is not None:
             MinValueValidator(0)(value)
@@ -470,6 +479,7 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
             "location_hint",
             "team_activity",
             "team_participant_limit",
+            "teams_with_own_participant_limit",
             "teams",
             "my_interest",
             "interests",

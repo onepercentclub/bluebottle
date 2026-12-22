@@ -179,7 +179,8 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
 
     def create_team(self, size, **kwargs):
         team = TeamFactory.create(activity=self.model, **kwargs)
-        TeamMemberFactory.create_batch(size - 1, team=team)
+        members_besides_captain = size - 1
+        TeamMemberFactory.create_batch(members_besides_captain, team=team)
         return team
 
     def test_get_largest_team_size(self):
@@ -187,6 +188,16 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
         self.create_team(3)
 
         self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', 3)
+
+    def test_get_largest_team_size_initiative_activity_manager(self):
+        manager = BlueBottleUserFactory.create()
+        self.model.initiative.activity_managers.add(manager)
+        self.create_team(3)
+
+        self.perform_get(user=manager)
 
         self.assertStatus(status.HTTP_200_OK)
         self.assertAttribute('largest_team_size', 3)

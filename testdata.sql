@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict yohCLAUCU5ZoCkhnnBavSK8XCGWwYEqkA17uriLtJ332mXewAXN01bdOW87F4xw
+\restrict u8Q1TnYtALpFROV6IzlGF0hcITK6CbW0SYwFsBODX3nLga5WE1XR7XQOI4lIlHz
 
 -- Dumped from database version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
@@ -26780,8 +26780,8 @@ COPY test.updates_updateimage (id, image_id, update_id) FROM stdin;
 --
 
 COPY test.utils_language (id, code, language_name, native_name, "default", sub_code) FROM stdin;
-178	en	English	English	t
-179	nl	Dutch	Nederlands	f
+178	en	English	English	t	
+179	nl	Dutch	Nederlands	f	
 \.
 
 
@@ -35759,8 +35759,8 @@ COPY test2.updates_updateimage (id, image_id, update_id) FROM stdin;
 --
 
 COPY test2.utils_language (id, code, language_name, native_name, "default", sub_code) FROM stdin;
-146	en	English	English	t
-147	nl	Dutch	Nederlands	f
+146	en	English	English	t	
+147	nl	Dutch	Nederlands	f	
 \.
 
 
@@ -61125,4 +61125,5 @@ ALTER TABLE ONLY test2.voting_pollvote
 -- PostgreSQL database dump complete
 --
 
-\unrestrict yohCLAUCU5ZoCkhnnBavSK8XCGWwYEqkA17uriLtJ332mXewAXN01bdOW87F4xw
+\unrestrict u8Q1TnYtALpFROV6IzlGF0hcITK6CbW0SYwFsBODX3nLga5WE1XR7XQOI4lIlHz
+

@@ -333,7 +333,7 @@ class ShareActivityGeofeatureLocationTestCase(BluebottleTestCase):
         geolocation.save(skip_mapbox_sync=True)
         funding = FundingFactory.create(impact_location=geolocation)
 
-        event = adapter.create_or_update_event(funding)
+        event = adapter.sync(funding)
         self.assertEqual(event.location.name, 'Assendelft')
 
     def test_share_geofeature_without_place_name_uses_name(self):
@@ -356,7 +356,7 @@ class ShareActivityGeofeatureLocationTestCase(BluebottleTestCase):
         geolocation, place = self.create_geolocation_from_geofeatures(primary=place)
         funding = FundingFactory.create(impact_location=geolocation)
 
-        event = adapter.create_or_update_event(funding)
+        event = adapter.sync(funding)
         self.assertEqual(event.location.name, '-')
 
     def test_share_neighborhood_includes_parent_city(self):

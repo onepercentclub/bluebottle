@@ -2021,7 +2021,7 @@ msgid "Partner URL"
 msgstr "URL del socio"
 
 #: bluebottle/activity_pub/admin.py:322
-msgid "Thi is the website address of the partner you want to follow."
+msgid "This is the website address of the partner you want to follow."
 msgstr "Esta es la dirección web del socio que deseas seguir."
 
 #: bluebottle/activity_pub/admin.py:327 bluebottle/activity_pub/admin.py:390
@@ -2395,7 +2395,7 @@ msgid "Shared to"
 msgstr "Compartido con"
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:35
-msgid "Click the button bellow to share this to your connected partners."
+msgid "Click the button below to share this to your connected partners."
 msgstr "Haz clic en el botón de abajo para compartir esto con tus socios conectados."
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:36

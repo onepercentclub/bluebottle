@@ -534,3 +534,18 @@ class DateParticipantStateMachine(RegistrationParticipantStateMachine):
             'open',
             'running',
         )
+
+    reapply = Transition(
+        [
+            ParticipantStateMachine.withdrawn,
+            ParticipantStateMachine.removed,
+        ],
+        ParticipantStateMachine.new,
+        name=_('Reapply'),
+        passed_label=_('reapplied'),
+        description=_("User re-applies for the activity after previously withdrawing or being removed."),
+        description_front_end=_("Do you want to sign up for this activity again?"),
+        automatic=False,
+        conditions=[activity_is_open],
+        permission=ParticipantStateMachine.is_user,
+    )

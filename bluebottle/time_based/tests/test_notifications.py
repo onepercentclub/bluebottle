@@ -1,16 +1,15 @@
+from datetime import date, timedelta
+
 from bluebottle.activities.messages.activity_manager import (
     ActivityRejectedNotification, ActivityCancelledNotification,
     ActivitySucceededNotification, ActivityRestoredNotification,
     ActivityExpiredNotification
 )
+from bluebottle.activities.tests.factories import RemoteMemberFactory
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory
 from bluebottle.test.utils import NotificationTestCase
-from django.contrib.gis.geos import Point
-from django.template import defaultfilters
-from datetime import date, timedelta
-from django.utils.timezone import now
 from bluebottle.time_based.messages import (
     ParticipantRemovedNotification, ParticipantFinishedNotification,
     ParticipantWithdrewNotification, NewParticipantNotification, ManagerParticipantAddedOwnerNotification,
@@ -24,17 +23,24 @@ from bluebottle.time_based.messages import (
     TeamParticipantRemovedNotification,
 )
 from bluebottle.time_based.messages.activity_manager import PastActivityRegisteredNotification
-from bluebottle.time_based.messages.participants import RegisteredActivityParticipantAddedNotification
+from bluebottle.time_based.messages.participants import (
+    RegisteredActivityParticipantAddedNotification, ManagerParticipantWithdrewNotification
+)
 from bluebottle.time_based.messages.registrations import ManagerRegistrationCreatedNotification, \
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification
-from bluebottle.time_based.messages.teams import UserTeamMemberScheduledNotification
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
+from bluebottle.time_based.messages.teams import ManagerTeamWithdrewNotification
+from bluebottle.time_based.messages.teams import UserTeamMemberScheduledNotification
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
-    RegisteredDateParticipantFactory, InterestFactory,
-    ScheduleActivityFactory, TeamFactory, TeamMemberFactory,
+    TeamMemberFactory,
+    RegisteredDateParticipantFactory, InterestFactory, DeadlineParticipantFactory, TeamFactory,
+    TeamScheduleRegistrationFactory, ScheduleActivityFactory
 )
+from django.contrib.gis.geos import Point
+from django.template import defaultfilters
+from django.utils.timezone import now
 
 
 class DateActivityNotificationTestCase(NotificationTestCase):
@@ -752,3 +758,61 @@ class UserTeamMemberScheduledNotificationTestCase(NotificationTestCase):
     def test_attachment(self):
         attachments = self.message.attachments()
         self.assertEqual(len(attachments), 1)
+
+
+class RemoteParticipantWithdrewNotificationTestCase(NotificationTestCase):
+
+    def setUp(self):
+        self.owner = BlueBottleUserFactory.create()
+        self.remote_user = RemoteMemberFactory.create(first_name='Remy', last_name='Remote')
+
+    def assertNamed(self):
+        self.assertBodyContains('Remy Remote')
+        self.assertBodyNotContains('None')
+
+    def test_slot_participant_withdrew(self):
+        activity = DateActivityFactory.create(owner=self.owner, slots=[])
+        slot = DateActivitySlotFactory.create(activity=activity)
+        self.obj = DateParticipantFactory.create(
+            activity=activity, slot=slot, user=None, remote_user=self.remote_user,
+            registration=DateRegistrationFactory.create(
+                activity=activity, user=None, remote_user=self.remote_user
+            ),
+        )
+        self.message_class = ManagerSlotParticipantWithdrewNotification
+        self.create()
+        self.assertNamed()
+
+    def test_participant_withdrew(self):
+        activity = DateActivityFactory.create(owner=self.owner, slots=[])
+        slot = DateActivitySlotFactory.create(activity=activity)
+        self.obj = DateParticipantFactory.create(
+            activity=activity, slot=slot, user=None, remote_user=self.remote_user,
+            registration=DateRegistrationFactory.create(
+                activity=activity, user=None, remote_user=self.remote_user
+            ),
+        )
+        self.message_class = ParticipantWithdrewNotification
+        self.create()
+        self.assertNamed()
+
+    def test_manager_participant_withdrew(self):
+        activity = DeadlineActivityFactory.create(owner=self.owner)
+        self.obj = DeadlineParticipantFactory.create(
+            activity=activity, user=None, remote_user=self.remote_user,
+        )
+        self.message_class = ManagerParticipantWithdrewNotification
+        self.create()
+        self.assertNamed()
+
+    def test_manager_team_withdrew(self):
+        activity = ScheduleActivityFactory.create(owner=self.owner)
+        registration = TeamScheduleRegistrationFactory.create(
+            activity=activity, user=None, remote_user=self.remote_user
+        )
+        self.obj = TeamFactory.create(
+            activity=activity, registration=registration, user=None, remote_user=self.remote_user
+        )
+        self.message_class = ManagerTeamWithdrewNotification
+        self.create()
+        self.assertNamed()

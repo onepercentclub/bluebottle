@@ -721,7 +721,7 @@ class ParticipantWithdrewNotification(TransitionMessage):
     template = 'messages/participant_withdrew'
     context = {
         'title': 'activity.title',
-        'applicant_name': 'user.full_name'
+        'applicant_name': 'actual_user.full_name'
     }
 
     @property
@@ -746,7 +746,7 @@ class ManagerSlotParticipantWithdrewNotification(TransitionMessage):
     template = 'messages/manager/slot_participant_withdrew'
     context = {
         'title': 'activity.title',
-        'participant_name': 'user.full_name',
+        'participant_name': 'actual_user.full_name',
     }
 
     def get_context(self, recipient):

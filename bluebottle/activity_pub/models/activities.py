@@ -367,7 +367,10 @@ class Create(Activity):
 
         if created and self.is_local:
             if self.object.origin:
-                if self.object.origin.status in ('open', 'granted', ):
+                if (
+                    self.object.origin.status in ('open', 'granted', ) and
+                    not isinstance(self.object, SubEvent)
+                ):
                     Start.objects.create(object=self.object)
                 elif self.object.origin.status == 'succeeded':
                     Finish.objects.create(object=self.object)

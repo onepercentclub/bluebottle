@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta
 from io import BytesIO
 from urllib.parse import urlparse
@@ -10,6 +11,7 @@ from django.db import connection
 from django.test import Client as TestClient
 from django.test.client import RequestFactory
 from django.test.utils import override_settings
+from django.urls import reverse
 from django.utils.timezone import get_current_timezone, now
 from djmoney.money import Money
 from pytz import UTC
@@ -523,7 +525,7 @@ class SyncTestCase(ActivityPubTestCase):
                 actor.adopted.name, 'New name'
             )
 
-    def test_adopt(self):
+    def adopt(self):
         self.test_publish()
 
         with LocalTenant(self.consumer):
@@ -545,6 +547,14 @@ class SyncTestCase(ActivityPubTestCase):
                             self.adopted.location.formatted_address, self.model.location.formatted_address
                         )
 
+    def test_adopt(self):
+        self.adopt()
+
+        with LocalTenant(self.consumer):
+            with httmock.HTTMock(image_mock):
+                with mock.patch.object(
+                    Geolocation, 'save', _geolocation_save_skip_mapbox
+                ):
                     self.complete()
                     self.adopted.states.submit(save=True)
 
@@ -763,6 +773,33 @@ class SyncTestCase(ActivityPubTestCase):
             self.adopted.refresh_from_db()
             self.assertStatus(self.adopted, 'cancelled')
 
+    def test_cancel_supplier_adopted_draft(self):
+        self.adopt()
+
+        with LocalTenant(self.consumer):
+            self.assertStatus(self.adopted, 'draft')
+
+        with httmock.HTTMock(image_mock):
+            self.model.states.cancel(save=True)
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertStatus(self.adopted, 'cancelled')
+
+    def test_cancel_supplier_adopted_needs_work(self):
+        self.test_cancel_consumer()
+
+        with LocalTenant(self.consumer):
+            self.adopted.states.restore(save=True)
+            self.assertStatus(self.adopted, 'needs_work')
+
+        with httmock.HTTMock(image_mock):
+            self.model.states.cancel(save=True)
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertStatus(self.adopted, 'cancelled')
+
     def test_cancel_consumer(self):
         self.test_adopt()
 
@@ -919,7 +956,7 @@ class LinkTestCase(ActivityPubTestCase):
         if not location:
             return
 
-        with LocalTenant(self.other_tenant):
+        with LocalTenant(self.consumer):
             event = Event.objects.get()
             link = LinkedActivity.objects.get()
 
@@ -1033,6 +1070,34 @@ class SyncDeedTestCase(SyncTestCase, BluebottleTestCase):
         if 'status' not in kwargs:
             self.submit()
 
+    def test_clear_dates(self):
+        self.test_adopt()
+
+        self.model.start = None
+        self.model.end = None
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertIsNone(self.adopted.start)
+            self.assertIsNone(self.adopted.end)
+
+    def test_clear_start_date_notifies_participant_of_new_date(self):
+        self.test_join()
+
+        mail.outbox = []
+        self.model.start = None
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertIsNone(self.adopted.start)
+
+        bodies = [message.body for message in mail.outbox if self.email in message.to]
+        self.assertTrue(bodies)
+        for body in bodies:
+            self.assertIn('Start: Today', body)
+
 
 class SyncDeadlineActivityTestCase(SyncTestCase, BluebottleTestCase):
     factory = DeadlineActivityFactory
@@ -1050,6 +1115,18 @@ class SyncDeadlineActivityTestCase(SyncTestCase, BluebottleTestCase):
             **kwargs
         )
         self.submit()
+
+    def test_clear_dates(self):
+        self.test_adopt()
+
+        self.model.start = None
+        self.model.deadline = None
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.refresh_from_db()
+            self.assertIsNone(self.adopted.start)
+            self.assertIsNone(self.adopted.deadline)
 
     def test_lock(self):
         self.test_adopt()
@@ -2401,6 +2478,53 @@ class SyncDateActivityTestCase(SyncTestCase, BluebottleTestCase):
             adopted_slot = self.adopted.slots.order_by('start', 'id').first()
             self.assertEqual(adopted_slot.capacity, 42)
 
+    def test_add_slot(self):
+        self.test_adopt()
+
+        response = self.json_api_client.post(
+            reverse('date-slot-list'),
+            json.dumps({
+                'data': {
+                    'type': 'activities/time-based/date-slots',
+                    'attributes': {
+                        'start': (now() + timedelta(days=5)).isoformat(),
+                        'duration': '02:00',
+                        'is-online': True,
+                        'title': 'A new slot',
+                    },
+                    'relationships': {
+                        'activity': {
+                            'data': {
+                                'type': 'activities/time-based/dates',
+                                'id': self.model.pk
+                            }
+                        }
+                    }
+                }
+            }),
+            user=self.user,
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+
+        self.assertEqual(self.model.slots.count(), 4)
+        with LocalTenant(self.consumer):
+            self.assertEqual(self.adopted.slots.count(), 4)
+
+    def test_add_slot_with_location(self):
+        self.test_adopt()
+        location = GeolocationFactory.create(country=self.country)
+
+        with mock.patch.object(Geolocation, 'save', _geolocation_save_skip_mapbox):
+            slot = DateActivitySlotFactory.create(
+                activity=self.model,
+                location=location,
+                is_online=False,
+            )
+
+        self.assertEqual(slot.status, 'open')
+        with LocalTenant(self.consumer):
+            self.assertEqual(self.adopted.slots.count(), 4)
+
     def test_join_with_review(self):
         self.test_adopt()
         self.model.review = True
@@ -2433,6 +2557,54 @@ class SyncDateActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.assertFalse(
             [message for message in mail.outbox if message.subject == slot_subject]
         )
+
+    def test_rejoin_with_review(self):
+        self.test_adopt()
+        self.model.review = True
+        self.model.save()
+
+        with LocalTenant(self.consumer):
+            self.adopted.review = True
+            self.adopted.save()
+            self.join()
+
+        self.synced_participant = self.participant_factory._meta.model.objects.get()
+        self.assertEqual(self.synced_participant.status, 'new')
+
+        with LocalTenant(self.consumer):
+            self.participant.states.withdraw(save=True)
+
+        self.synced_participant.refresh_from_db()
+        self.assertEqual(self.synced_participant.status, 'withdrawn')
+
+        with LocalTenant(self.consumer):
+            self.participant.states.reapply(save=True)
+            self.assertStatus(self.participant, 'new')
+
+        self.synced_participant.refresh_from_db()
+        self.assertEqual(self.synced_participant.status, 'new')
+        self.assertEqual(self.synced_participant.registration.status, 'new')
+
+        self.synced_participant.registration.states.accept(save=True)
+        with LocalTenant(self.consumer):
+            self.participant.refresh_from_db()
+            self.participant.registration.refresh_from_db()
+            self.assertStatus(self.participant, 'accepted')
+            self.assertStatus(self.participant.registration, 'accepted')
+
+    def test_rejoin_after_remove_consumer(self):
+        self.test_remove_consumer()
+
+        with LocalTenant(self.consumer):
+            self.assertIn(
+                'reapply',
+                [t.field for t in self.participant.states.possible_transitions(user=self.participant.user)]
+            )
+            self.participant.states.reapply(save=True)
+            self.assertStatus(self.participant, 'accepted')
+
+        self.synced_participant.refresh_from_db()
+        self.assertStatus(self.synced_participant, 'accepted')
 
     def test_join_with_slot_location(self):
         location = GeolocationFactory.create(country=self.country)
@@ -2657,6 +2829,24 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.synced_participant.refresh_from_db()
         self.assertStatus(self.synced_team, self.expected_participant_status)
 
+    def test_withdraw_captain(self):
+        self.test_join()
+
+        with LocalTenant(self.consumer):
+            member = self.team.team_members.get()
+            member.states.withdraw(save=True)
+
+            self.assertEqual(member.status, 'withdrawn')
+            self.team.refresh_from_db()
+            self.adopted.refresh_from_db()
+            self.assertEqual(self.team.status, 'accepted')
+
+        self.synced_registration = TeamScheduleRegistration.objects.get()
+        self.synced_team = Team.objects.get()
+        self.assertEqual(self.team.status, 'accepted')
+        synced_member = self.synced_team.team_members.get()
+        self.assertEqual(synced_member.status, 'withdrawn')
+
     def test_join_after_registration(self):
         self.test_adopt()
 
@@ -2780,12 +2970,13 @@ class SyncTeamScheduleActivityTestCase(SyncTestCase, BluebottleTestCase):
         self.assert_activity_manager_not_notified()
 
     def test_readd_supplier(self):
+        self.remove_supplier()
         self.test_remove_supplier()
         mail.outbox = []
 
         self.synced_team.states.readd(save=True)
         self.assertStatus(self.synced_team, 'accepted')
-        self.assertEqual(len(Join.objects.filter(object=self.model.activity_pub_model)), 2)
+        self.assertEqual(len(Join.objects.all()), 2)
 
         with LocalTenant(self.consumer):
             self.assertEqual(len(Join.objects.filter(object=self.adopted.origin)), 2)

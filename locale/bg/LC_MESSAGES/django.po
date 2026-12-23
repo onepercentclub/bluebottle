@@ -1952,7 +1952,7 @@ msgid "Partner URL"
 msgstr "URL на партньор"
 
 #: bluebottle/activity_pub/admin.py:322
-msgid "Thi is the website address of the partner you want to follow."
+msgid "This is the website address of the partner you want to follow."
 msgstr "Това е уеб адресът на партньора, когото искате да следвате."
 
 #: bluebottle/activity_pub/admin.py:327 bluebottle/activity_pub/admin.py:390
@@ -2325,7 +2325,7 @@ msgid "Shared to"
 msgstr "Споделено на"
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:35
-msgid "Click the button bellow to share this to your connected partners."
+msgid "Click the button below to share this to your connected partners."
 msgstr "Щракнете бутона по-долу, за да споделите това с вашите свързани партньори."
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:36

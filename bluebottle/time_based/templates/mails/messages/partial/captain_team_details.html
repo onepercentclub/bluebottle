@@ -1,0 +1,7 @@
+<p>
+    {{ team_name }}
+    {% if slot %}
+        <br/>
+        {{ slot.start_date }}, {{ slot.start_time }} - {{ slot.end_time }} ({{ slot.timezone }})
+    {% endif %}
+</p>

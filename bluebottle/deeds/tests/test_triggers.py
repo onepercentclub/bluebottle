@@ -627,6 +627,14 @@ class DeedParticipantTriggersTestCase(TriggerTestCase):
             )
             self.assertNotificationEffect(ParticipantRemovedNotification)
 
+    def test_remove_synced_emits_remove_effect(self):
+        self.make_synced('https://example.com/good-deed/3')
+        self.create()
+
+        self.model.states.remove()
+        with self.execute():
+            self.assertEffect(SendRemoveEffect)
+
     def test_remove_by_owner(self):
         self.create()
 
@@ -642,14 +650,6 @@ class DeedParticipantTriggersTestCase(TriggerTestCase):
         with self.execute(user=self.staff_user):
             self.assertNotificationEffect(ParticipantRemovedNotification, [self.user])
             self.assertNotificationEffect(ParticipantRemovedOwnerNotification, [self.owner])
-
-    def test_remove_synced_emits_remove_effect(self):
-        self.make_synced('https://example.com/good-deed/3')
-        self.create()
-
-        self.model.states.remove()
-        with self.execute():
-            self.assertEffect(SendRemoveEffect)
 
     def test_expire_remove(self):
         self.create()

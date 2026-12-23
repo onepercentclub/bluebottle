@@ -153,19 +153,16 @@ class IncorrectContributionsScriptTestCase(BluebottleTestCase):
 
         self.assertStatus(contribution, 'new')
 
-    def test_date_failed_contribution_with_cancelled_slot_is_set_to_succeeded(self):
-        """
-        Unchanged by BB-30168, which only covers slots that have not finished yet.
-        Probably wrong as well: the contribution should most likely stay 'failed'.
-        """
+    def test_date_failed_contribution_with_cancelled_slot_stays_failed(self):
         participant = self.create_date_participant()
         self.force_status(participant.slot, 'cancelled')
         contribution = self.contribution(participant)
         self.force_status(contribution, 'failed')
 
-        self.run_script('fix')
+        output = self.run_script('fix')
 
-        self.assertStatus(contribution, 'succeeded')
+        self.assertIn('No errors found!', output)
+        self.assertStatus(contribution, 'failed')
 
     def test_date_failed_contribution_with_past_slot_is_set_to_succeeded(self):
         participant = self.create_date_participant()
@@ -425,6 +422,18 @@ class IncorrectContributionsScriptTestCase(BluebottleTestCase):
         self.run_script('fix')
 
         self.assertStatus(contribution, 'failed')
+
+    def test_team_new_contribution_succeeded_team_is_not_reported(self):
+        participant = self.create_team_participant()
+        self.force_status(participant.team_member.team, 'succeeded')
+        self.force_status(participant, 'succeeded')
+        contribution = self.contribution(participant)
+        self.assertStatus(contribution, 'new')
+
+        output = self.run_script('fix')
+
+        self.assertIn('No errors found!', output)
+        self.assertStatus(contribution, 'new')
 
     # Periodic activities
 

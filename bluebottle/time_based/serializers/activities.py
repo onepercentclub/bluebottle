@@ -13,7 +13,7 @@ from rest_framework_json_api.relations import (
 )
 from rest_framework_json_api.serializers import ModelSerializer
 
-from bluebottle.activities.models import Activity, Organizer
+from bluebottle.activities.models import Activity
 from bluebottle.activities.utils import BaseActivitySerializer
 from bluebottle.bluebottle_drf2.serializers import PrivateFileSerializer
 from bluebottle.fsm.serializers import TransitionSerializer
@@ -596,14 +596,6 @@ class DateActivitySerializer(TimeBasedBaseSerializer):
         related_link_url_kwarg='activity_id',
         activity_level_only=False,
     )
-
-    def get_contributor_count(self, instance):
-        return (
-            instance.deleted_successful_contributors
-            + instance.contributors.not_instance_of(Organizer)
-            .filter(status__in=["accepted", "participating"])
-            .count()
-        )
 
     def get_slot_count(self, obj):
         slots = obj.slots.exclude(status__in=['draft', 'cancelled'])

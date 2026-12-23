@@ -21,8 +21,7 @@ from bluebottle.time_based.admin import (
     TeamAdmin,
     TeamScheduleSlotAdminInline,
 )
-from bluebottle.time_based.models import DateActivity, DateParticipant, DeadlineActivity, ScheduleActivity, Skill
-from bluebottle.time_based.models import Team
+from bluebottle.time_based.models import DateActivity, DateParticipant, DeadlineActivity, ScheduleActivity, Skill, Team
 from bluebottle.time_based.models import TimeContribution
 from bluebottle.time_based.states import TimeContributionStateMachine
 from bluebottle.time_based.tests.factories import (
@@ -30,6 +29,7 @@ from bluebottle.time_based.tests.factories import (
     DateParticipantFactory, DateRegistrationFactory,
     DeadlineActivityFactory,
     InterestFactory,
+    RegisteredDateActivityFactory, RegisteredDateParticipantFactory,
     ScheduleActivityFactory, ScheduleRegistrationFactory,
     TeamFactory, TeamMemberFactory,
     TimeContributionFactory,
@@ -449,6 +449,34 @@ class DateActivityAdminTestCase(BluebottleAdminTestCase):
             "0 Activities on a date" in page.text
         )
         self.assertEqual(DateActivity.objects.count(), 0)
+
+
+class RegisteredDateActivityAdminTestCase(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.activity = RegisteredDateActivityFactory.create(initiative=None)
+        self.participant = RegisteredDateParticipantFactory.create(activity=self.activity)
+        self.initiative = InitiativeFactory.create(status='approved')
+        self.url = reverse('admin:time_based_registereddateactivity_change', args=(self.activity.id,))
+
+    def test_adding_initiative_keeps_draft_activity_in_draft(self):
+        page = self.app.get(self.url)
+        form = page.forms['registereddateactivity_form']
+        form['initiative'] = self.initiative.id
+        page = form.submit()
+
+        self.assertEqual(page.status_int, 302)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.initiative, self.initiative)
+        self.assertEqual(self.activity.status, 'draft')
+        self.participant.refresh_from_db()
+        self.assertEqual(self.participant.status, 'new')
+        self.assertEqual(self.activity.organizer.status, 'new')
 
 
 class DateActivityAdminScenarioTestCase(BluebottleAdminTestCase):

@@ -173,7 +173,7 @@ class TeamMemberSerializer(ModelSerializer):
     class Meta:
         model = TeamMember
         fields = (
-            "id", "team", "user", "invite_code", "participants", "email", "send_messages"
+            "id", "team", "user", "remote_user", "invite_code", "participants", "email", "send_messages"
         )
         meta_fields = ("permissions", "transitions", "current_status")
 

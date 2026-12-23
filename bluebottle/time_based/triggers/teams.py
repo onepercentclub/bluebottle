@@ -104,6 +104,8 @@ class TeamTriggers(TriggerManager):
                 TransitionEffect(
                     TeamStateMachine.accept, conditions=[should_auto_accept]
                 ),
+                SendTeamJoinEffect,
+                SyncRelatedEvent,
                 NotificationEffect(
                     TeamJoinedNotification,
                     conditions=[no_review_needed, is_captain, captain_has_other_team]

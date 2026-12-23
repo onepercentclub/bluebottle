@@ -269,14 +269,6 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
         """ Activity has started """
         if effect.instance.activity.start:
             return effect.instance.activity.start <= date.today()
-
-    def activity_has_completed(effect):
-        """ Activity has completed: deadline has passed, or started when there is no deadline """
-        activity = effect.instance.activity
-        if activity.deadline:
-            return activity.deadline < date.today()
-        if activity.start:
-            return activity.start <= date.today()
         return True
 
     def is_not_self(self):
@@ -312,12 +304,14 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 FollowActivityEffect,
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
-                    conditions=[activity_has_completed],
+                    conditions=[
+                        activity_has_started
+                    ]
                 ),
                 RelatedTransitionEffect(
                     "contributions",
                     ContributionStateMachine.succeed,
-                    conditions=[activity_has_completed],
+                    conditions=[activity_has_started],
                 ),
                 RelatedTransitionEffect(
                     'activity',

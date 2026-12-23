@@ -167,10 +167,6 @@ class ActivityStateMachine(ModelStateMachine):
             or user.is_staff
         )
 
-    def should_auto_approve(self):
-        """the activity should be approved automatically"""
-        return self.instance.auto_approve
-
     initiate = Transition(
         EmptyState(),
         draft,
@@ -189,18 +185,6 @@ class ActivityStateMachine(ModelStateMachine):
         name=_("Submit"),
         permission=is_owner,
         conditions=[is_complete, is_valid, can_submit],
-    )
-
-    auto_submit = Transition(
-        [
-            draft,
-            needs_work,
-        ],
-        submitted,
-        description=_("The activity will be submitted for review."),
-        automatic=True,
-        name=_("Submit"),
-        conditions=[is_complete, is_valid],
     )
 
     reject = Transition(
@@ -233,25 +217,12 @@ class ActivityStateMachine(ModelStateMachine):
         conditions=[is_complete, is_valid, can_publish],
     )
 
-    auto_publish = Transition(
-        [
-            submitted,
-            draft,
-            needs_work,
-        ],
-        open,
-        description=_("Automatically publish activity when initiative is approved"),
-        automatic=True,
-        name=_("Auto-publish"),
-        conditions=[is_complete, is_valid, should_auto_approve],
-    )
-
     auto_approve = Transition(
-        [submitted, rejected, cancelled],
+        cancelled,
         open,
         name=_("Approve"),
         automatic=True,
-        conditions=[is_complete, is_valid, should_auto_approve],
+        conditions=[is_complete, is_valid],
         description=_(
             "The activity will be visible in the frontend and people can apply to "
             "the activity."
@@ -272,7 +243,7 @@ class ActivityStateMachine(ModelStateMachine):
         description=_(
             "The activity will be published and visible in the frontend for people to contribute to,"
         ),
-        conditions=[is_complete, is_valid, should_auto_approve],
+        conditions=[is_complete, is_valid],
     )
 
     request_changes = Transition(

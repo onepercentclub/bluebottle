@@ -22,8 +22,7 @@ from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.validators import MaxValueValidator
 from django.db import connection
-from django.db.models import Q
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.urls import reverse
 from django.utils import timezone
 from djchoices.choices import DjangoChoices, ChoiceItem
@@ -2109,7 +2108,6 @@ class OldSlotParticipant(TriggerMixin, models.Model):
     updated = models.DateTimeField(auto_now=True)
 
     status = models.CharField(max_length=40)
-    auto_approve = True
 
     def __str__(self):
         return '{name} / {slot}'.format(name=self.participant.user, slot=self.slot)

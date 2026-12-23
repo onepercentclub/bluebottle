@@ -829,6 +829,50 @@ class DeadlineActivityPeriodicTasksTest(BluebottleTestCase):
         participant.refresh_from_db()
         self.assertEqual(participant.status, "new")
 
+    def test_start_without_deadline(self):
+        self.activity.start = date.today() + timedelta(days=7)
+        self.activity.deadline = None
+        self.activity.save()
+
+        user = BlueBottleUserFactory.create()
+        self.participant = DeadlineRegistrationFactory.create(
+            activity=self.activity,
+            user=user,
+            as_user=user,
+        ).participants.get()
+
+        self.run_task(
+            make_aware(
+                datetime.combine(self.activity.start, time(12)),
+                timezone.get_current_timezone(),
+            )
+        )
+
+        self.participant.refresh_from_db()
+        self.assertEqual(self.participant.status, 'succeeded')
+
+    def test_finish_without_start(self):
+        self.activity.start = None
+        self.activity.deadline = date.today() + timedelta(days=7)
+        self.activity.save()
+
+        user = BlueBottleUserFactory.create()
+        self.participant = DeadlineRegistrationFactory.create(
+            activity=self.activity,
+            user=user,
+            as_user=user,
+        ).participants.get()
+
+        self.run_task(
+            make_aware(
+                datetime.combine(self.activity.deadline + timedelta(days=1), time(12)),
+                timezone.get_current_timezone(),
+            )
+        )
+
+        self.participant.refresh_from_db()
+        self.assertEqual(self.participant.status, 'succeeded')
+
 
 class SlotActivityPeriodicTasksTest(BluebottleTestCase):
 

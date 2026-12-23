@@ -327,15 +327,15 @@ class DeadlineParticipantTriggerCase(ParticipantTriggerTestCase, BluebottleTestC
         self.assertEqual(self.participant.status, status)
 
     def test_initial_deadline_in_future(self):
-        self.assert_initial('accepted', start=None, deadline=self.future)
+        self.assert_initial('succeeded', start=None, deadline=self.future)
 
     def test_reapply_deadline_in_future(self):
-        self.assert_initial('accepted', start=None, deadline=self.future)
-        self.assert_reapply('accepted')
+        self.assert_initial('succeeded', start=None, deadline=self.future)
+        self.assert_reapply('succeeded')
 
     def test_readd_deadline_in_future(self):
-        self.assert_initial('accepted', start=None, deadline=self.future)
-        self.assert_readd('accepted')
+        self.assert_initial('succeeded', start=None, deadline=self.future)
+        self.assert_readd('succeeded')
 
     def test_initial_deadline_in_past(self):
         self.assert_initial('succeeded', start=None, deadline=self.passed)
@@ -367,15 +367,15 @@ class DeadlineParticipantTriggerCase(ParticipantTriggerTestCase, BluebottleTestC
         self.assert_readd('succeeded')
 
     def test_initial_start_in_past_deadline_in_future(self):
-        self.assert_initial('accepted', start=self.passed, deadline=self.future)
+        self.assert_initial('succeeded', start=self.passed, deadline=self.future)
 
     def test_reapply_start_in_past_deadline_in_future(self):
-        self.assert_initial('accepted', start=self.passed, deadline=self.future)
-        self.assert_reapply('accepted')
+        self.assert_initial('succeeded', start=self.passed, deadline=self.future)
+        self.assert_reapply('succeeded')
 
     def test_readd_start_in_past_deadline_in_future(self):
-        self.assert_initial('accepted', start=self.passed, deadline=self.future)
-        self.assert_readd('accepted')
+        self.assert_initial('succeeded', start=self.passed, deadline=self.future)
+        self.assert_readd('succeeded')
 
     def test_initial_added_through_admin(self):
         mail.outbox = []

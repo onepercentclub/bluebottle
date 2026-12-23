@@ -92,7 +92,9 @@ class DeedAdminTestCase(BluebottleAdminTestCase):
         for field in NEXT_STEP_FIELDS:
             self.assertNotIn(field, fields)
 
-        self.assertEqual(fields, ('start', 'end', 'target', 'review_info_box'))
+        self.assertEqual(
+            fields, ('start', 'end', 'target', 'send_thank_you_message', 'review_info_box')
+        )
 
     def test_registration_fields_supplier(self):
         deed = DeedFactory.create()
@@ -103,7 +105,9 @@ class DeedAdminTestCase(BluebottleAdminTestCase):
         for field in NEXT_STEP_FIELDS:
             self.assertNotIn(field, fields)
 
-        self.assertEqual(fields, ('start', 'end', 'target', 'review_info_box'))
+        self.assertEqual(
+            fields, ('start', 'end', 'target', 'send_thank_you_message', 'review_info_box')
+        )
 
     def test_review_info_box(self):
         deed = DeedFactory.create()

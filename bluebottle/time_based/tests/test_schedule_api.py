@@ -11,6 +11,7 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase
+from bluebottle.time_based.models import ScheduleActivity
 from bluebottle.time_based.serializers import (
     ScheduleActivitySerializer,
     ScheduleParticipantSerializer,
@@ -120,6 +121,208 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
         }
     )
 
+    def test_get_team_participant_limit(self):
+        self.model.team_participant_limit = 6
+        self.model.save()
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', 6)
+
+    def test_update_team_participant_limit(self):
+        self.perform_update({'team_participant_limit': 4}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', 4)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 4)
+
+    def test_clear_team_participant_limit(self):
+        self.model.team_participant_limit = 6
+        self.model.save()
+
+        self.perform_update({'team_participant_limit': None}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('team_participant_limit', None)
+
+    def test_get_teams_with_own_participant_limit(self):
+        TeamFactory.create(activity=self.model, status='accepted', participant_limit=10)
+        TeamFactory.create(activity=self.model, status='scheduled', participant_limit=0)
+        TeamFactory.create(activity=self.model, status='accepted', participant_limit=None)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('teams_with_own_participant_limit', 2)
+
+    def test_get_teams_with_own_participant_limit_ignores_inactive_teams(self):
+        for team_status in ['rejected', 'withdrawn', 'cancelled', 'removed']:
+            TeamFactory.create(activity=self.model, status=team_status, participant_limit=10)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('teams_with_own_participant_limit', 0)
+
+    def test_get_teams_with_own_participant_limit_ignores_other_activities(self):
+        TeamFactory.create(
+            activity=ScheduleActivityFactory.create(team_activity='teams'),
+            status='accepted',
+            participant_limit=10
+        )
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('teams_with_own_participant_limit', 0)
+
+    def test_update_teams_with_own_participant_limit_is_read_only(self):
+        self.perform_update({'teams_with_own_participant_limit': 3}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('teams_with_own_participant_limit', 0)
+
+    def test_update_open_activity_negative_team_participant_limit(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': -1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+
+    def test_update_open_activity_team_participant_limit_of_one(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': 1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.team_participant_limit, 1)
+
+    def test_update_open_activity_zero_team_participant_limit_is_rejected(self):
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(status='open')
+
+        self.perform_update({'team_participant_limit': 0}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+        self.model.refresh_from_db()
+        self.assertIsNone(self.model.team_participant_limit)
+
+    def test_update_draft_zero_team_participant_limit_is_rejected(self):
+        self.perform_update({'team_participant_limit': 0}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+        self.model.refresh_from_db()
+        self.assertIsNone(self.model.team_participant_limit)
+
+    def test_update_draft_negative_team_participant_limit(self):
+        self.perform_update({'team_participant_limit': -1}, user=self.model.owner)
+
+        self.assertStatus(status.HTTP_400_BAD_REQUEST)
+        self.model.refresh_from_db()
+        self.assertIsNone(self.model.team_participant_limit)
+
+    def create_team(self, size, **kwargs):
+        team = TeamFactory.create(activity=self.model, **kwargs)
+        members_besides_captain = size - 1
+        TeamMemberFactory.create_batch(members_besides_captain, team=team)
+        return team
+
+    def test_get_largest_team_size(self):
+        self.create_team(1)
+        self.create_team(3)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', 3)
+
+    def test_get_largest_team_size_initiative_activity_manager(self):
+        manager = BlueBottleUserFactory.create()
+        self.model.initiative.activity_managers.add(manager)
+        self.create_team(3)
+
+        self.perform_get(user=manager)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', 3)
+
+    def test_get_largest_team_size_other_user(self):
+        self.create_team(3)
+
+        self.perform_get(user=BlueBottleUserFactory.create())
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', None)
+
+    def test_get_largest_team_size_anonymous(self):
+        self.create_team(3)
+
+        self.perform_get()
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', None)
+
+    def test_get_largest_team_size_staff(self):
+        self.create_team(3)
+
+        self.perform_get(user=BlueBottleUserFactory.create(is_staff=True))
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', 3)
+
+    def test_get_largest_team_size_individual_activity(self):
+        self.create_team(3)
+        ScheduleActivity.objects.filter(pk=self.model.pk).update(team_activity='individuals')
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', None)
+
+    def test_get_largest_team_size_includes_full_teams(self):
+        self.model.team_participant_limit = 2
+        self.model.save()
+        team = self.create_team(2)
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+        self.create_team(1)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertAttribute('largest_team_size', 2)
+
+    def test_get_largest_team_size_without_teams(self):
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertAttribute('largest_team_size', 0)
+
+    def test_get_largest_team_size_ignores_teams_with_own_limit(self):
+        self.create_team(1)
+        self.create_team(3, participant_limit=10)
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertAttribute('largest_team_size', 1)
+
+    def test_get_largest_team_size_ignores_inactive_teams(self):
+        self.create_team(1)
+        self.create_team(3, status='cancelled')
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertAttribute('largest_team_size', 1)
+
+    def test_get_largest_team_size_ignores_inactive_members(self):
+        team = self.create_team(1)
+        TeamMemberFactory.create_batch(2, team=team, status='withdrawn')
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertAttribute('largest_team_size', 1)
+
     def test_get_team_member(self):
         user = BlueBottleUserFactory.create()
         team = TeamFactory.create(activity=self.model)
@@ -181,6 +384,46 @@ class TeamScheduleActivityDetailAPITestCase(TimeBasedActivityDetailAPITestCase, 
             response.json()['data'][0]['id'],
             str(team.pk)
         )
+
+    def get_team_links(self):
+        self.perform_get(user=BlueBottleUserFactory.create())
+        return self.response.json()['data']['relationships']['teams']['links']
+
+    def get_team_ids(self, link):
+        return [team['id'] for team in self.client.get(link['href']).json()['data']]
+
+    def test_get_unscheduled_full_team(self):
+        team = TeamFactory.create(activity=self.model, participant_limit=1)
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+
+        links = self.get_team_links()
+
+        self.assertEqual(links['unscheduled']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['unscheduled']), [str(team.pk)])
+        self.assertEqual(links['scheduled']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['scheduled']), [])
+        self.assertEqual(links['active']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['active']), [])
+
+    def test_get_scheduled_full_team(self):
+        team = TeamFactory.create(activity=self.model, participant_limit=1)
+        slot = team.slots.get()
+        slot.start = now() + timedelta(days=1)
+        slot.duration = timedelta(hours=2)
+        slot.is_online = True
+        slot.save()
+        team.refresh_from_db()
+        self.assertEqual(team.status, 'full')
+
+        links = self.get_team_links()
+
+        self.assertEqual(links['scheduled']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['scheduled']), [str(team.pk)])
+        self.assertEqual(links['active']['meta']['count'], 1)
+        self.assertEqual(self.get_team_ids(links['active']), [str(team.pk)])
+        self.assertEqual(links['unscheduled']['meta']['count'], 0)
+        self.assertEqual(self.get_team_ids(links['unscheduled']), [])
 
 
 class ScheduleActivityTransitionListAPITestCase(TimeBasedActivityTransitionListAPITestCase, APITestCase):

@@ -1,0 +1,12 @@
+{% extends "mails/messages/participant_base.html" %}
+{% load i18n %}
+
+{% block message %}
+    <p>
+        {% blocktrans context 'platform-email' %}A place has opened up in your team for the activity "{{ title }}".{% endblocktrans %}
+    </p>
+
+    <p>
+        {% blocktrans context 'platform-email' %}People can join your team again.{% endblocktrans %}
+    </p>
+{% endblock %}

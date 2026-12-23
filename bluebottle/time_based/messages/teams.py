@@ -6,10 +6,9 @@ from bluebottle.notifications.messages import TransitionMessage
 from bluebottle.time_based.messages import get_slot_info
 
 
-class ManagerTeamNotification(TransitionMessage):
+class TeamNotification(TransitionMessage):
     context = {
         "title": "activity.title",
-        "name": "user.full_name",
     }
 
     @property
@@ -17,6 +16,16 @@ class ManagerTeamNotification(TransitionMessage):
         return self.obj.activity.get_absolute_url() + f"?teamId={self.obj.pk}"
 
     action_title = pgettext("platform-email", "Open your team")
+
+    class Meta:
+        abstract = True
+
+
+class ManagerTeamNotification(TeamNotification):
+    context = {
+        **TeamNotification.context,
+        "name": "user.full_name",
+    }
 
     def get_recipients(self):
         """manager"""
@@ -42,6 +51,33 @@ class ManagerTeamWithdrewNotification(ManagerTeamNotification):
 
     subject = pgettext("platform-email", 'A team has withdrawn from your activity "{title}"')
     template = "messages/teams/manager_team_withdrew"
+
+
+class CaptainTeamNotification(TeamNotification):
+    def get_recipients(self):
+        """team captain"""
+        return [self.obj.user]
+
+    class Meta:
+        abstract = True
+
+
+class CaptainTeamFullNotification(CaptainTeamNotification):
+    """
+    The team reached its participant limit
+    """
+
+    subject = pgettext("platform-email", 'Your team for the activity "{title}" is full')
+    template = "messages/teams/captain_team_full"
+
+
+class CaptainTeamReopenedNotification(CaptainTeamNotification):
+    """
+    A place opened up in the team
+    """
+
+    subject = pgettext("platform-email", 'Your team for the activity "{title}" is open again')
+    template = "messages/teams/captain_team_reopened"
 
 
 class UserTeamNotification(BaseParticipantNotification):
@@ -82,6 +118,12 @@ class UserTeamScheduledNotification(UserTeamNotification):
         "platform-email", 'Your team has been scheduled for the activity "{title}"'
     )
     template = "messages/teams/user_team_scheduled"
+
+    @property
+    def action_link(self):
+        return self.obj.activity.get_absolute_url() + f"?teamId={self.obj.pk}"
+
+    action_title = pgettext("platform-email", "View team")
 
     def get_slot(self):
         return self.obj.slots.first()
@@ -198,6 +240,18 @@ class UserTeamMemberWithdrewNotification(UserTeamMemberNotification):
     template = "messages/teams/user_teammember_withdrew"
 
 
+class UserTeamMemberTeamWithdrewNotification(UserTeamMemberNotification):
+    """
+    The team of the participant withdrew from the activity
+    """
+
+    subject = pgettext(
+        "platform-email", 'Your team has withdrawn from the activity "{title}"'
+    )
+    template = "messages/teams/user_teammember_team_withdrew"
+    link_to_overview = True
+
+
 class UserTeamMemberScheduledNotification(UserTeamScheduledNotification):
     """
     Your team has been scheduled for activity
@@ -236,7 +290,9 @@ class UserTeamDetailsChangedNotification(TransitionMessage):
     }
 
     def attachments(self, recipient=None):
-        return [ActivityIcal(self.obj).to_attachment()]
+        if self.obj.start:
+            return [ActivityIcal(self.obj).to_attachment()]
+        return []
 
     @property
     def action_link(self):
@@ -275,7 +331,9 @@ class CaptainTeamDetailsChangedNotification(TransitionMessage):
     }
 
     def attachments(self, recipient=None):
-        return [ActivityIcal(self.obj).to_attachment()]
+        if self.obj.start:
+            return [ActivityIcal(self.obj).to_attachment()]
+        return []
 
     @property
     def action_link(self):
@@ -288,3 +346,45 @@ class CaptainTeamDetailsChangedNotification(TransitionMessage):
     def get_recipients(self):
         """team captain"""
         return [self.obj.team.user]
+
+
+class CaptainTeamUnscheduledNotification(TransitionMessage):
+    """
+    The date for your team has been removed
+    """
+
+    subject = pgettext(
+        "platform-email", 'Your team has been unscheduled for the activity "{title}"'
+    )
+
+    template = "messages/teams/user_team_unscheduled"
+
+    context = {
+        "title": "activity.title",
+    }
+
+    @property
+    def action_link(self):
+        team = self.obj.team
+        return team.activity.get_absolute_url() + f"?teamId={team.pk}"
+
+    action_title = pgettext("platform-email", "View team")
+
+    def get_recipients(self):
+        """team captain"""
+        return [self.obj.team.user]
+
+
+class UserTeamUnscheduledNotification(CaptainTeamUnscheduledNotification):
+    """
+    The date for your team has been removed
+    """
+
+    def get_recipients(self):
+        """team members"""
+        team = self.obj.team
+        return [
+            team_member.user for team_member in
+            team.team_members.filter(status='active').exclude(user=team.user)
+            if team_member.user
+        ]

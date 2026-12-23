@@ -24,7 +24,7 @@ from bluebottle.time_based.messages import (
     SpotOpenedNotification,
 )
 from bluebottle.time_based.messages.teams import UserTeamDetailsChangedNotification, \
-    CaptainTeamDetailsChangedNotification
+    CaptainTeamDetailsChangedNotification, CaptainTeamUnscheduledNotification, UserTeamUnscheduledNotification
 from bluebottle.time_based.models import PeriodicSlot, ScheduleSlot, TeamScheduleSlot
 from bluebottle.time_based.states import (
     DateStateMachine,
@@ -113,6 +113,16 @@ def slot_was_already_scheduled(effect):
     """
     initial = effect.instance._initial_values
     return bool(initial.get('start'))
+
+
+def slot_was_not_finished(effect):
+    """
+    Slot had an end date/time in the future before this save.
+    """
+    initial = effect.instance._initial_values
+    start = initial.get('start')
+    duration = initial.get('duration')
+    return bool(start and duration and start + duration > now())
 
 
 def slot_has_no_end(effect):
@@ -257,6 +267,7 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
             effects=[
                 RelatedTransitionEffect("participants", TeamScheduleParticipantStateMachine.schedule),
                 RelatedTransitionEffect("team", TeamStateMachine.schedule),
+                RelatedTransitionEffect("team", TeamStateMachine.schedule_full, display=False),
                 RelatedTransitionEffect(
                     "participants", TeamScheduleParticipantStateMachine.schedule
                 ),
@@ -278,12 +289,19 @@ class TeamScheduleSlotTriggers(ScheduleSlotTriggers):
 
                 NotificationEffect(
                     UserTeamDetailsChangedNotification,
-                    conditions=[slot_is_not_finished, slot_was_already_scheduled],
+                    conditions=[slot_is_complete, slot_is_not_finished, slot_was_already_scheduled],
                 ),
                 NotificationEffect(
                     CaptainTeamDetailsChangedNotification,
-                    conditions=[slot_was_already_scheduled],
+                    conditions=[slot_is_complete, slot_was_already_scheduled],
                 ),
+            ],
+        ),
+        TransitionTrigger(
+            TeamScheduleSlotStateMachine.unschedule,
+            effects=[
+                NotificationEffect(CaptainTeamUnscheduledNotification, conditions=[slot_was_not_finished]),
+                NotificationEffect(UserTeamUnscheduledNotification, conditions=[slot_was_not_finished]),
             ],
         ),
 

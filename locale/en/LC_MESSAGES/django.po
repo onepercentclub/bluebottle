@@ -15515,3 +15515,225 @@ msgstr ""
 #: bluebottle/voting/views.py:54
 msgid "You have already voted in this poll"
 msgstr ""
+
+#: bluebottle/activities/states.py:243
+msgid "Automatically publish activity when initiative is approved"
+msgstr ""
+
+#: bluebottle/activities/states.py:245
+msgid "Auto-publish"
+msgstr ""
+
+#: bluebottle/activities/states.py:256
+msgid ""
+"The activity will be visible in the frontend and people can apply to the "
+"activity."
+msgstr ""
+
+#: bluebottle/bb_accounts/models.py:143
+msgid "In person"
+msgstr ""
+
+#: bluebottle/bb_accounts/models.py:144
+msgid "Both"
+msgstr ""
+
+#: bluebottle/bb_accounts/models.py:193
+msgid "Show online activities"
+msgstr ""
+
+#: bluebottle/initiatives/templates/mails/messages/initiator/initiative_approved.html:5
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"        Good news, your initiative \"%(title)s\" has been approved!\n"
+"        People can now join your activities. No activities yet? This is the "
+"perfect\n"
+"        moment to create one (or two), so people can help you reach your "
+"initiative’s goal.\n"
+"    "
+msgstr ""
+
+#: bluebottle/time_based/messages/registrations.py:187
+msgctxt "platform-email"
+msgid "months"
+msgstr ""
+
+#: bluebottle/time_based/messages/registrations.py:212
+#, python-brace-format
+msgctxt "platform-email"
+msgid "Your team's application for \"{title}\" is being reviewed"
+msgstr ""
+
+#: bluebottle/time_based/messages/teams.py:213
+#, python-brace-format
+msgctxt "platform-email"
+msgid "Your team has withdrawn from the activity \"{title}\""
+msgstr ""
+
+#: bluebottle/time_based/models.py:741
+msgid "participant limit per team"
+msgstr ""
+
+#: bluebottle/time_based/models.py:742
+msgid ""
+"Number of participants that can join each team. Leave empty for no limit."
+msgstr ""
+
+#: bluebottle/time_based/models.py:1656
+msgid "participant limit for this team"
+msgstr ""
+
+#: bluebottle/time_based/models.py:1658
+msgid ""
+"Number of participants that can join this team. Leave empty to use the "
+"participant limit per team of the activity."
+msgstr ""
+
+#: bluebottle/time_based/models.py:2093
+#, python-brace-format
+msgid "Slot {start}"
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:162
+msgid "Withdrawn with team"
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:164
+msgid "This team member is withdrawn, because the team has withdrawn."
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:245
+msgid "Auto withdraw"
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:248
+msgid "Withdraw this team member, because the team has withdrawn."
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:254
+msgid "Auto re-apply"
+msgstr ""
+
+#: bluebottle/time_based/states/teams.py:257
+msgid "Re-apply this team member, because the team has rejoined."
+msgstr ""
+
+#: bluebottle/time_based/templates/admin/create_date_registration.html:2
+msgid "Create or assign a registration"
+msgstr ""
+
+#: bluebottle/time_based/templates/admin/create_date_registration.html:5
+#, python-format
+msgid ""
+"\n"
+"    Create or assign a registration for %(instance.user)s for "
+"\"%(instance.activity)s\"\n"
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:8
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                        Expect to spend around %(duration)s hour during the "
+"set period, although the actual time may vary.  If no period is defined, "
+"then you can contribute at anytime that suits you.\n"
+"                    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_deadline.html:12
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                        Expect to spend around %(duration)s hours during the "
+"set period, although the actual time may vary.  If no period is defined, "
+"then you can contribute at anytime that suits you.\n"
+"                    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/partial/whats_next_periodic.html:7
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                    Expect to spend around %(duration)s hour(s) every "
+"%(period)s, although the actual time may vary.\n"
+"                "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:25
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                        Once accepted, you are expected to spend around "
+"%(duration)s hour during the set period, although the actual time may vary. "
+"If no period is defined, then you can contribute at anytime that suits you.\n"
+"                    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/deadline/user_applied.html:29
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                        Once accepted, you are expected to spend around "
+"%(duration)s hours during the set period, although the actual time may vary. "
+"If no period is defined, then you can contribute at anytime that suits you.\n"
+"                    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/periodic/user_applied.html:24
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"                    Once accepted, you are expected to spend around "
+"%(duration)s hour(s) every %(period)s, although the actual time may vary.\n"
+"                "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/registrations/user_restarted.html:5
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"      <p>You have restarted your contribution to \"%(title)s\".</p>\n"
+"      <p>Good to have you on board again! You are expected to contribute "
+"approximately <b>%(duration)s hours every %(period)s</b>.</p>\n"
+"    "
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/teams/user_team_readded.html:4
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"<p>Your team has been re-added to the activity \"%(title)s\".</p>\n"
+"\n"
+"<p>You can view your team on the activity detail page.</p>\n"
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/teams/user_team_scheduled.html:23
+msgctxt "platform-email"
+msgid "You can invite people to your team and let them join your team."
+msgstr ""
+
+#: bluebottle/time_based/templates/mails/messages/teams/user_teammember_team_withdrew.html:4
+#, python-format
+msgctxt "platform-email"
+msgid ""
+"\n"
+"<p>%(name)s has withdrawn your team from the activity \"%(title)s\".</p>\n"
+"\n"
+"<p>Don’t worry, there are more activities out there that need your help. "
+"Head over to the activity overview page to see if there is something for you."
+"</p>\n"
+msgstr ""
+
+#: tenants/goodup-nl/settings.py:27
+msgid "Nederlands"
+msgstr ""

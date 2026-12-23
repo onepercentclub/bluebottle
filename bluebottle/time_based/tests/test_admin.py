@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.contrib.admin.sites import AdminSite
 from django.contrib.gis.geos import Point
+from django.core import mail
 from django.test import RequestFactory
 from django.urls import reverse
 from django.utils.timezone import now
@@ -171,6 +172,32 @@ class ScheduleActivityAdminRegistrationFieldsTest(BluebottleTestCase):
         self.assertEqual(fields[0], 'team_registration_warning')
         self.assertIn('team_activity', fields)
 
+    def test_registration_fields_include_team_participant_limit(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams')
+
+        fields = self.schedule_admin.get_registration_fields(self.request, activity)
+
+        self.assertIn('team_participant_limit', fields)
+
+    def test_registration_fields_team_participant_limit_follows_capacity(self):
+        activity = ScheduleActivityFactory.create(team_activity='teams')
+
+        fields = list(self.schedule_admin.get_registration_fields(self.request, activity))
+
+        self.assertEqual(fields.index('team_participant_limit'), fields.index('capacity') + 1)
+
+    def test_registration_fields_exclude_team_participant_limit_for_individuals(self):
+        activity = ScheduleActivityFactory.create(team_activity='individuals')
+
+        fields = self.schedule_admin.get_registration_fields(self.request, activity)
+
+        self.assertNotIn('team_participant_limit', fields)
+
+    def test_registration_fields_include_team_participant_limit_when_adding(self):
+        fields = self.schedule_admin.get_registration_fields(self.request, None)
+
+        self.assertIn('team_participant_limit', fields)
+
     def test_get_fieldsets_includes_warning_when_registrations_exist(self):
         activity = ScheduleActivityFactory.create()
         ScheduleRegistrationFactory.create(activity=activity)
@@ -207,6 +234,188 @@ class ScheduleActivityAdminRegistrationWarningTest(BluebottleAdminTestCase):
         self.assertIn(
             "change between teams/individuals anymore because there are already registrations",
             page.text,
+        )
+
+
+class ScheduleActivityAdminTeamParticipantLimitTest(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.url = reverse('admin:time_based_scheduleactivity_change', args=(self.activity.pk,))
+
+    def test_save_team_participant_limit(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = 4
+        form.submit()
+
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 4)
+
+    def test_save_team_participant_limit_of_one(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = 1
+        form.submit()
+
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 1)
+
+    def test_zero_team_participant_limit_is_rejected(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = 0
+        page = form.submit()
+
+        self.assertIn('Ensure this value is greater than or equal to 1.', page.text)
+        self.activity.refresh_from_db()
+        self.assertIsNone(self.activity.team_participant_limit)
+
+    def test_negative_team_participant_limit_is_rejected(self):
+        form = self.app.get(self.url).forms['scheduleactivity_form']
+        form['team_participant_limit'] = -1
+        page = form.submit()
+
+        self.assertIn('Ensure this value is greater than or equal to 0.', page.text)
+        self.activity.refresh_from_db()
+        self.assertIsNone(self.activity.team_participant_limit)
+
+
+class TeamAdminParticipantLimitTest(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.staff_member)
+        self.activity = ScheduleActivityFactory.create(team_activity='teams')
+        self.team = TeamFactory.create(activity=self.activity)
+        self.other_team = TeamFactory.create(activity=self.activity)
+        self.url = reverse('admin:time_based_team_change', args=(self.team.pk,))
+
+    def test_save_participant_limit(self):
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = 4
+        form.submit()
+
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.participant_limit, 4)
+        self.other_team.refresh_from_db()
+        self.assertIsNone(self.other_team.participant_limit)
+
+    def test_save_participant_limit_with_activity_default(self):
+        self.activity.team_participant_limit = 10
+        self.activity.save()
+
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = 4
+        form.submit()
+
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.participant_limit, 4)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.team_participant_limit, 10)
+
+    def test_clear_participant_limit(self):
+        self.team.participant_limit = 4
+        self.team.save()
+
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = ''
+        form.submit()
+
+        self.team.refresh_from_db()
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_save_participant_limit_of_one(self):
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = 1
+        page = form.submit()
+        page.forms['confirm'].submit('confirm')
+
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.participant_limit, 1)
+
+    def test_zero_participant_limit_is_rejected(self):
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = 0
+        page = form.submit()
+
+        self.assertIn('Ensure this value is greater than or equal to 1.', page.text)
+        self.team.refresh_from_db()
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_negative_participant_limit_is_rejected(self):
+        form = self.app.get(self.url).forms['team_form']
+        form['participant_limit'] = -1
+        page = form.submit()
+
+        self.assertIn('Ensure this value is greater than or equal to 0.', page.text)
+        self.team.refresh_from_db()
+        self.assertIsNone(self.team.participant_limit)
+
+    def test_staff_adds_team_member_to_full_team(self):
+        self.team.participant_limit = 1
+        self.team.save()
+        user = BlueBottleUserFactory.create()
+
+        form = self.app.get(self.url).forms['team_form']
+        index = int(form['team_members-TOTAL_FORMS'].value)
+        fields = [
+            (name, str(index + 1) if name == 'team_members-TOTAL_FORMS' else value)
+            for name, value in form.submit_fields('_save')
+        ]
+        fields += [
+            (f'team_members-{index}-team', str(self.team.pk)),
+            (f'team_members-{index}-user', str(user.pk)),
+        ]
+        confirmation = self.app.post(self.url, fields)
+        self.assertFalse(self.team.team_members.filter(user=user).exists())
+        confirmation.forms['confirm'].submit('confirm')
+
+        self.assertTrue(self.team.team_members.filter(user=user, status='active').exists())
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+
+    def schedule_full_team_slot(self):
+        self.team.participant_limit = 1
+        self.team.save()
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, 'full')
+        slot = self.team.slots.get()
+
+        form = self.app.get(
+            reverse('admin:time_based_teamscheduleslot_change', args=(slot.pk,))
+        ).forms['teamscheduleslot_form']
+        start = now() + timedelta(days=7)
+        form['start_0'] = start.strftime('%Y-%m-%d')
+        form['start_1'] = '10:00'
+        form['duration_0'] = 2
+        form['duration_1'] = 0
+        form['is_online'] = True
+        return form.submit()
+
+    def test_staff_schedules_full_team_sees_scheduled_mails(self):
+        confirmation = self.schedule_full_team_slot()
+
+        self.assertIn(
+            f'Your team has been scheduled for the activity &quot;{self.activity.title}&quot;',
+            confirmation.text
+        )
+        self.assertNotIn('To &quot;&quot;', confirmation.text)
+
+    def test_staff_schedules_full_team_sends_scheduled_mails(self):
+        confirmation = self.schedule_full_team_slot()
+        mail.outbox = []
+
+        confirmation.forms['confirm'].submit('confirm')
+
+        self.assertIn(
+            (self.team.user.email, f'Your team has been scheduled for the activity "{self.activity.title}"'),
+            [(message.to[0], message.subject) for message in mail.outbox]
         )
 
 
@@ -380,7 +589,13 @@ class DateActivityAdminScenarioTestCase(BluebottleAdminTestCase):
         form['slots-1-duration_0'] = 2
         form['slots-1-duration_1'] = 0
 
-        page = form.submit().follow()
+        page = form.submit()
+        self.assertEqual(page.status, '200 OK')
+        self.assertIn('confirm', page.forms, 'Effects of the new slots need confirmation')
+
+        page = page.forms['confirm'].submit()
+        self.assertEqual(page.status_code, 302)
+        page = page.follow()
 
         self.assertEqual(page.status, '200 OK', 'Slots added to the activity')
         activity = DateActivity.objects.get(title='Activity with multiple slots')
@@ -741,3 +956,57 @@ class DuplicateSlotAdminTestCase(BluebottleAdminTestCase):
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.slots.count(), 6)
         self.assertEqual(self.activity.status, 'open')
+
+
+class TeamAdminTestCase(BluebottleAdminTestCase):
+    extra_environ = {}
+    csrf_checks = False
+    setup_auth = True
+
+    def setUp(self):
+        super().setUp()
+        self.app.set_user(self.superuser)
+        self.captain = BlueBottleUserFactory.create()
+        initiative = InitiativeFactory.create()
+        activity = ScheduleActivityFactory.create(
+            team_activity='teams', initiative=initiative
+        )
+        initiative.states.submit()
+        initiative.states.approve(save=True)
+        activity.states.publish(save=True)
+        self.team = TeamFactory.create(activity=activity, user=self.captain)
+        self.url = reverse('admin:time_based_team_change', args=(self.team.pk,))
+
+    def _add_team_member(self, send_messages=True):
+        self.user = BlueBottleUserFactory.create()
+        mail.outbox = []
+        page = self.app.get(self.url)
+        form = page.forms['team_form']
+        self.admin_add_inline_form_entry(form, 'team_members')
+        form['team_members-1-user'] = self.user.pk
+        page = form.submit()
+        self.assertIn('confirm', page.forms)
+        form = page.forms['confirm']
+        if not send_messages:
+            form['send_messages'] = False
+        form.submit()
+
+    def test_add_team_member_sends_messages(self):
+        self._add_team_member()
+
+        self.assertTrue(self.team.team_members.filter(user=self.user).exists())
+        subjects = [(m.to[0], m.subject) for m in mail.outbox]
+        self.assertTrue(
+            any(to == self.user.email and 'part of' in subject for to, subject in subjects),
+            subjects
+        )
+        self.assertTrue(
+            any(to == self.captain.email and 'joined your team' in subject for to, subject in subjects),
+            subjects
+        )
+
+    def test_add_team_member_without_messages(self):
+        self._add_team_member(send_messages=False)
+
+        self.assertTrue(self.team.team_members.filter(user=self.user).exists())
+        self.assertEqual(len(mail.outbox), 0)

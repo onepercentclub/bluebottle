@@ -1,4 +1,5 @@
 from django.core.validators import validate_email
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from rest_framework import serializers
@@ -17,6 +18,7 @@ from bluebottle.fsm.serializers import (
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.time_based.models import Team, TeamMember, ScheduleActivity
+from bluebottle.time_based.permissions import is_activity_manager
 from bluebottle.scim.models import SCIMPlatformSettings
 from bluebottle.utils.permissions import IsOwner
 from bluebottle.utils.serializers import ResourcePermissionField
@@ -88,6 +90,23 @@ class TeamSerializer(ModelSerializer):
         read_only=True,
     )
 
+    can_set_participant_limit = serializers.SerializerMethodField()
+    participant_count = serializers.IntegerField(read_only=True)
+    effective_participant_limit = serializers.IntegerField(read_only=True)
+
+    def _can_set_participant_limit(self, activity):
+        return is_activity_manager(self.context['request'].user, activity)
+
+    def get_can_set_participant_limit(self, obj):
+        return self._can_set_participant_limit(obj.activity)
+
+    def validate(self, data):
+        if 'participant_limit' in data:
+            activity = data.get('activity') or self.instance.activity
+            if not self._can_set_participant_limit(activity):
+                data.pop('participant_limit')
+        return super().validate(data)
+
     def create(self, validated_data):
         validated_data['user'] = self.context['request'].user
         return super().create(validated_data)
@@ -120,12 +139,16 @@ class TeamSerializer(ModelSerializer):
             "invite_code",
             "name",
             "description",
-            "captain_email"
+            "captain_email",
+            "participant_limit",
+            "participant_count",
+            "effective_participant_limit",
         )
         meta_fields = (
             "permissions",
             "transitions",
             "current_status",
+            "can_set_participant_limit",
         )
 
     class JSONAPIMeta:
@@ -187,40 +210,47 @@ class TeamMemberSerializer(ModelSerializer):
         request = self.context.get("request")
         request_user = request.user if request else None
 
-        if email:
-            validated_data['user'] = Member.objects.filter(email__iexact=email).first()
-            if not validated_data['user']:
-                try:
-                    validate_email(email)
-                except Exception:
-                    raise ValidationError(_('Not a valid email address'), code="invalid")
+        validated_data['send_messages'] = send_messages
 
-                member_settings = MemberPlatformSettings.load()
-                scim_settings = SCIMPlatformSettings.load()
+        with transaction.atomic():
+            team = Team.objects.select_for_update().get(pk=validated_data['team'].pk)
+            if team.status == 'full':
+                raise ValidationError(_('Team is full'), code="full")
 
-                if (
-                    (member_settings.closed or member_settings.confirm_signup) and
-                    not scim_settings.enabled
-                ):
+            if email:
+                validated_data['user'] = Member.objects.filter(email__iexact=email).first()
+                if not validated_data['user']:
                     try:
-                        validated_data['user'] = Member.create_by_email(email.strip())
+                        validate_email(email)
                     except Exception:
                         raise ValidationError(_('Not a valid email address'), code="invalid")
-                else:
-                    raise ValidationError(_('User with email address not found'), code="not_found")
-        else:
-            if invite_code:
-                validated_data["invite_code"] = invite_code
-            if request_user and request_user.is_authenticated:
-                validated_data["user"] = request_user
 
-        if 'user' in validated_data and self.Meta.model.objects.filter(
-            user=validated_data['user'], team=validated_data['team']
-        ).exists():
-            raise ValidationError('Already participating')
+                    member_settings = MemberPlatformSettings.load()
+                    scim_settings = SCIMPlatformSettings.load()
 
-        validated_data['send_messages'] = send_messages
-        return super().create(validated_data)
+                    if (
+                        (member_settings.closed or member_settings.confirm_signup) and
+                        not scim_settings.enabled
+                    ):
+                        try:
+                            validated_data['user'] = Member.create_by_email(email.strip())
+                        except Exception:
+                            raise ValidationError(_('Not a valid email address'), code="invalid")
+                    else:
+                        raise ValidationError(_('User with email address not found'), code="not_found")
+            else:
+                if invite_code:
+                    validated_data["invite_code"] = invite_code
+                if request_user and request_user.is_authenticated:
+                    validated_data["user"] = request_user
+
+            if 'user' in validated_data and self.Meta.model.objects.filter(
+                user=validated_data['user'], team=team
+            ).exists():
+                raise ValidationError('Already participating')
+
+            validated_data['team'] = team
+            return super().create(validated_data)
 
 
 class TeamTransitionSerializer(TransitionSerializer):

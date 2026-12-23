@@ -138,6 +138,11 @@ class BlueBottleBaseUser(AbstractBaseUser, PermissionsMixin):
         other = ChoiceItem('other', label=_('Non-binary'))
         none = ChoiceItem('none', label=_('I would rather not say'))
 
+    class ShowOnlineActivitiesChoices(DjangoChoices):
+        online = ChoiceItem('online', label=_('Online'))
+        in_person = ChoiceItem('in-person', label=_('In person'))
+        both = ChoiceItem('both', label=_('Both'))
+
     class UserType(DjangoChoices):
         person = ChoiceItem('person', label=_('Person'))
         company = ChoiceItem('company', label=_('Company'))
@@ -184,7 +189,11 @@ class BlueBottleBaseUser(AbstractBaseUser, PermissionsMixin):
 
     search_distance = models.CharField(_('Distance'), max_length=10, default='50km', blank=True, null=True)
     any_search_distance = models.BooleanField(_('Any distance'), default=True)
-    exclude_online = models.BooleanField(_('Don’t show online/remote activities'), default=False)
+    show_online_activities = models.CharField(
+        _('Show online activities'),
+        choices=ShowOnlineActivitiesChoices.choices,
+        default=ShowOnlineActivitiesChoices.both
+    )
 
     phone_number = models.CharField(_('phone number'), blank=True, max_length=50)
     gender = models.CharField(_('gender'), blank=True, choices=Gender.choices, max_length=8)

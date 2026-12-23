@@ -3,27 +3,19 @@ from collections import OrderedDict
 from django.db.models import Model
 from rest_framework_json_api.relations import HyperlinkedRelatedField
 
+from bluebottle.time_based.permissions import is_activity_manager
 
-def _get_owners(instance):
-    owners = getattr(instance, 'owners', None)
-    if owners is None and hasattr(instance, 'activity'):
-        owners = getattr(instance.activity, 'owners', None)
-    return owners
+
+def _get_activity(instance):
+    if hasattr(instance, 'owners'):
+        return instance
+    return getattr(instance, 'activity', None)
 
 
 def can_view_interests(request, instance):
-    if not request or not getattr(request.user, 'is_authenticated', False):
+    if not request:
         return False
-
-    user = request.user
-    if user.is_staff or user.is_superuser:
-        return True
-
-    owners = _get_owners(instance)
-    if owners is None:
-        return False
-
-    return user in owners
+    return is_activity_manager(request.user, _get_activity(instance))
 
 
 def request_from_fields(fields):

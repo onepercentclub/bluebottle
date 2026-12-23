@@ -74,6 +74,20 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.get_with_invite_code(self.team.invite_code)
         self.assertAttribute('captain-email', self.captain.email)
 
+    def test_full_team_captain_email_hidden_without_invite_code(self):
+        self.fill_team()
+        self.perform_get(self.user)
+        self.assertAttribute('captain-email', None)
+
+    def test_full_team_captain_email_hidden_with_other_invite_code(self):
+        self.fill_team()
+        self.get_with_invite_code(TeamFactory.create(activity=self.activity).invite_code)
+        self.assertAttribute('captain-email', None)
+
+    def test_invitee_of_open_team_captain_email_hidden(self):
+        self.get_with_invite_code(self.team.invite_code)
+        self.assertAttribute('captain-email', None)
+
     def patch_team(self, user, attributes):
         self.response = self.client.patch(
             self.url,

@@ -1,16 +1,13 @@
 from urllib.parse import urlparse
 
 import inflection
-
+from bluebottle.activity_pub.utils import is_local
+from bluebottle.files.models import Image as BluebottleImage
 from django.contrib.contenttypes.models import ContentType
 from django.db import models, connection
 from django.urls import reverse, resolve
 from django.utils.translation import gettext_lazy as _
-
 from polymorphic.models import PolymorphicManager, PolymorphicModel
-
-from bluebottle.activity_pub.utils import is_local
-from bluebottle.files.models import Image as BluebottleImage
 
 
 class ActivityPubManager(PolymorphicManager):
@@ -62,10 +59,10 @@ class ActivityPubModel(PolymorphicModel):
 
     def delete(self, using=None, keep_parents=False):
         """
-        Instead of removing the object, replace it with a TombuStone that keeps the same pk.
+        Instead of removing the object, replace it with a TombStone that keeps the same pk.
 
         All subclass rows (e.g. DoGoodEvent -> Event) are deleted using keep_parents=True,
-        so only the ActivityPubModel row remains. That row is then turned into a TombuStone.
+        so only the ActivityPubModel row remains. That row is then turned into a TombStone.
         """
         if not keep_parents and self.is_local and not isinstance(self, Tombstone):
             parents = [
@@ -105,7 +102,7 @@ class Tombstone(ActivityPubModel):
         self.save()
 
     class Meta:
-        verbose_name = _("Tombustone")
+        verbose_name = _("Tombstone")
         verbose_name_plural = _("Tombstones")
 
 

@@ -80,7 +80,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AlterModelOptions(
             name='tombstone',
-            options={'verbose_name': 'Tombustone', 'verbose_name_plural': 'Tombstones'},
+            options={'verbose_name': 'Tombstone', 'verbose_name_plural': 'Tombstones'},
         ),
         migrations.AlterField(
             model_name='dogoodevent',

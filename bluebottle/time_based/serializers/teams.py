@@ -215,7 +215,7 @@ class TeamMemberSerializer(ModelSerializer):
         with transaction.atomic():
             team = Team.objects.select_for_update().get(pk=validated_data['team'].pk)
             if team.status == 'full':
-                raise ValidationError(_('This team is full'), code="full")
+                raise ValidationError(_('Team is full'), code="full")
 
             if email:
                 validated_data['user'] = Member.objects.filter(email__iexact=email).first()

@@ -1,6 +1,7 @@
 import binascii
 
 from defusedxml import DTDForbidden
+from django.utils.functional import cached_property
 from future import standard_library
 from lxml.etree import XMLSyntaxError
 
@@ -10,45 +11,70 @@ standard_library.install_aliases()
 import logging
 import urllib.parse
 
+from django.utils.text import slugify
+
 from onelogin.saml2.auth import OneLogin_Saml2_Auth
 from onelogin.saml2.errors import OneLogin_Saml2_Error
 from onelogin.saml2.settings import OneLogin_Saml2_Settings
 
+from bluebottle.geo.models import Location
+from bluebottle.members.models import MemberPlatformSettings
+from bluebottle.segments.models import Segment
 from bluebottle.token_auth.exceptions import TokenAuthenticationError
 from bluebottle.token_auth.auth.base import BaseTokenAuthentication
 from bluebottle.utils.utils import get_client_ip
 
 logger = logging.getLogger(__name__)
 
-
-def get_saml_request(request):
-    http_host = request.headers.get('host', None)
-    if 'x-forwarded-for' in request.headers:
-        server_port = None
-        https = request.headers.get('x-forwarded-proto') == 'https'
-    else:
-        server_port = request.META.get('SERVER_PORT')
-        https = request.is_secure()
-
-    saml_request = {
-        'https': 'on' if https else 'off',
-        'http_host': http_host,
-        'script_name': request.META['PATH_INFO'],
-        'get_data': request.GET.copy() or request.POST.copy(),
-        'post_data': request.POST.copy()
-    }
-
-    if server_port:
-        saml_request['server_port'] = server_port
-
-    return saml_request
+GROUPS_URI = 'http://schemas.microsoft.com/ws/2008/06/identity/claims/groups'
 
 
 class SAMLAuthentication(BaseTokenAuthentication):
 
-    def __init__(self, request, settings, saml_request=None, **kwargs):
-        super(SAMLAuthentication, self).__init__(request, settings, **kwargs)
-        self.auth = OneLogin_Saml2_Auth(saml_request or get_saml_request(request), self.settings)
+    def __init__(self, request, method):
+        self.method = method
+        super().__init__(request)
+
+    @property
+    def saml_request(self):
+        http_host = self.request.headers.get('host', None)
+        if 'x-forwarded-for' in self.request.headers:
+            server_port = None
+            https = self.request.headers.get('x-forwarded-proto') == 'https'
+        else:
+            server_port = self.request.META.get('SERVER_PORT')
+            https = self.request.is_secure()
+
+        saml_request = {
+            'https': 'on' if https else 'off',
+            'http_host': http_host,
+            'script_name': self.request.META['PATH_INFO'],
+            'get_data': self.request.GET.copy() or self.request.POST.copy(),
+            'post_data': self.request.POST.copy()
+        }
+
+        if server_port:
+            saml_request['server_port'] = server_port
+
+        if self.method.entity_id == 'sso-hub':
+            saml_request['https'] = 'on'
+            saml_request['http_host'] = 'sso.goodup.com'
+            saml_request['script_name'] = ''
+            saml_request.pop('server_port', None)
+
+        return saml_request
+
+    @property
+    def settings(self):
+        result = self.method.settings
+        if self.method.entity_id == 'sso-hub':
+            result['sp']['assertionConsumerService']['url'] = 'https://sso.goodup.com'
+
+        return result
+
+    @cached_property
+    def auth(self):
+        return OneLogin_Saml2_Auth(self.saml_request, self.settings)
 
     def sso_url(self, target_url=None):
         result = self.auth.login(
@@ -93,22 +119,80 @@ class SAMLAuthentication(BaseTokenAuthentication):
 
     def parse_user(self, user_data):
         data = {}
-        for target, source in list(self.settings['assertion_mapping'].items()):
-            if isinstance(source, (list, tuple)):
-                target_data = [user_data[field][0] for field in source if field in user_data]
-                if target_data:
-                    data[target] = target_data
-                else:
-                    logger.error('Missing claim {}({})'.format(source, target))
+        for field in [
+            'remote_id_attribute', 'email_attribute', 'first_name_attribute',
+            'last_name_attribute', 'work_location_attribute'
+        ]:
+            source = getattr(self.method, field)
+            target = field.replace('_attribute', '')
+            if source in user_data and user_data[source]:
+                data[target] = user_data[source][0]
             else:
-                try:
-                    if user_data[source] and len(user_data[source]):
-                        data[target] = user_data[source][0]
-                    else:
-                        data[target] = ''
-                except KeyError:
-                    logger.error('Missing claim {}({})'.format(source, target))
+                logger.error('Missing claim {}({})'.format(source, target))
+
         return data
+
+    def get_location(self):
+        source = self.method.work_location_attribute
+
+        if source:
+            if source in self.attributes and self.attributes[source]:
+                name = self.attributes[source][0]
+                location = Location.objects.extra(
+                    where=["%s ILIKE ANY (alternate_names)"],
+                    params=[
+                        name.lower(),
+                    ],
+                ).first()
+                if location:
+                    return location
+                else:
+                    if MemberPlatformSettings.load().create_locations:
+                        return Location.objects.create(name=name)
+
+    def get_segments(self):
+        segments = {}
+        for segment_mapping in self.method.segment_mappings.all():
+            segment_type = segment_mapping.segment_type
+            try:
+                value = self.attributes.get(segment_mapping.source_attribute, [])
+                for val in value:
+                    segment = Segment.objects.filter(
+                        segment_type=segment_type
+                    ).extra(
+                        where=['%s ILIKE ANY (alternate_names)'],
+                        params=[val, ]
+                    ).first()
+                    if not segment:
+                        segment = Segment.objects.filter(
+                            segment_type=segment_type
+                        ).filter(slug=slugify(val)).first()
+                    if not segment and MemberPlatformSettings.load().create_segments:
+                        segment = Segment.objects.create(
+                            segment_type=segment_type,
+                            name=val,
+                            alternate_names=[val]
+                        )
+
+                    if segment:
+                        segments[segment_type.id] = segment
+                        break
+            except KeyError:
+                logger.error(f'Missing attribute for segment {segment_type.name}')
+
+        return segments
+
+    def get_groups(self):
+        result = []
+        groups = self.attributes.get(GROUPS_URI) or []
+
+        for group_mapping in self.method.group_mappings.all():
+            if any(group_name in groups for group_name in group_mapping.group_names):
+                result.append(
+                    (group_mapping.group, group_mapping.staff, group_mapping.superuser)
+                )
+
+        return result
 
     def authenticate_request(self):
         saml_request_id = self.request.session.get(
@@ -135,7 +219,6 @@ class SAMLAuthentication(BaseTokenAuthentication):
             # del self.request.session['saml_request_id']
             self.attributes = self.auth.get_attributes()
             self.attributes['nameId'] = [self.auth.get_nameid()]
-
             return self.parse_user(self.attributes)
         else:
             error = "Saml login error: {}, reason: {}, assertions: {}".format(

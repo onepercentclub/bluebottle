@@ -1,8 +1,38 @@
 import functools
 from builtins import object
 
+import secrets
+import string
+
 from adminfilters.multiselect import UnionFieldListFilter
 from adminsortable.admin import NonSortableParentAdmin
+from django import forms
+from django.contrib import admin
+from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.models import Group
+from django.db import connection, models
+from django.db.models import Count, Q
+from django.forms import BaseInlineFormSet
+from django.forms.widgets import Select
+from django.http import HttpResponse
+from django.http.response import HttpResponseForbidden, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
+from django.template import loader
+from django.template.response import TemplateResponse
+from django.urls import NoReverseMatch, reverse
+from django.urls import path
+from django.utils.html import format_html
+from django.utils.translation import gettext_lazy as _
+from django_admin_inline_paginator.admin import TabularInlinePaginated
+from django_better_admin_arrayfield.admin.mixins import DynamicArrayMixin
+from parler.admin import TranslatableAdmin
+from rest_framework.authtoken.models import Token
+
+from polymorphic.admin import (
+    PolymorphicChildModelAdmin,
+    PolymorphicParentModelAdmin,
+)
+
 from bluebottle.auth.permissions import can_hijack, can_login_as
 from bluebottle.bb_accounts.utils import send_welcome_mail
 from bluebottle.bb_follow.models import Follow
@@ -40,31 +70,15 @@ from bluebottle.utils.admin import (
     export_as_csv_action,
 )
 from bluebottle.utils.widgets import SecureAdminURLFieldWidget
-from django import forms
-from django.contrib import admin
-from django.contrib.auth.admin import GroupAdmin, UserAdmin
-from django.contrib.auth.models import Group
-from django.db import connection, models
-from django.db.models import Count, Q
-from django.forms import BaseInlineFormSet
-from django.forms.widgets import Select
-from django.http import HttpResponse
-from django.http.response import HttpResponseForbidden, HttpResponseRedirect
-from django.shortcuts import get_object_or_404
-from django.template import loader
-from django.template.response import TemplateResponse
-from django.urls import NoReverseMatch, reverse
-from django.urls import path
-from django.utils.html import format_html, format_html_join
-from django.utils.translation import gettext_lazy as _
-from django_admin_inline_paginator.admin import TabularInlinePaginated
-from django_better_admin_arrayfield.admin.mixins import DynamicArrayMixin
+from .models import (
+    AuthenticationLog, AuthenticationMethod, FacebookAuthentication, GoogleAuthentication, Member,
+    PasswordAuthentication,
+    SAMLAuthentication, SAMLSegmentMapping, SAMLGroupMapping, UserSegment
+)
+from django.utils.html import format_html_join
 from django_tools.middlewares.ThreadLocal import get_current_request
 from hijack.contrib.admin import HijackUserAdminMixin
-from parler.admin import TranslatableAdmin
-from rest_framework.authtoken.models import Token
 
-from .models import Member, SocialLoginSettings, UserSegment
 from ..grant_management.models import GrantApplication
 from ..offices.admin import RegionManagerAdminMixin
 from ..offices.models import OfficeSubRegion
@@ -125,18 +139,233 @@ class MemberCreationForm(MemberForm):
         return user
 
 
-class SocialLoginSettingsInline(admin.TabularInline):
-    extra = 1
-    model = SocialLoginSettings
+@admin.register(AuthenticationMethod)
+class AuthenticationMethodAdmin(PolymorphicParentModelAdmin):
+    base_model = AuthenticationMethod
+    child_models = (
+        PasswordAuthentication,
+        FacebookAuthentication,
+        GoogleAuthentication,
+        SAMLAuthentication
+    )
+    list_display = ['authentication_method', 'enabled', 'secondary']
+
+    def authentication_method(self, obj):
+
+        return str(obj.get_real_instance())
+
+
+class AuthenticationMethodChildAdmin(PolymorphicChildModelAdmin):
+    base_model = AuthenticationMethod
+    list_display = ['__str__', 'enabled']
+
+
+class LimitModelFormset(BaseInlineFormSet):
+    """ Base Inline formset to limit inline Model query results. """
+    LIMIT = 20
+
+    def __init__(self, *args, **kwargs):
+        super(LimitModelFormset, self).__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            # Unsaved instances (add view) cannot be used in related filters
+            self.queryset = kwargs['queryset'].none()
+        else:
+            _kwargs = {self.fk.name: self.instance}
+            self.queryset = kwargs['queryset'].filter(**_kwargs).order_by('-id')[:self.LIMIT]
+
+
+class BaseAuthenticationLogInline(admin.TabularInline):
+    model = AuthenticationLog
+    formset = LimitModelFormset
+
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+class AuthenticationLogInline(BaseAuthenticationLogInline):
+    """ Logins with an authentication method, shown on that method """
+    fields = readonly_fields = ['user', 'admin', 'created']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user')
+
+
+class MemberAuthenticationLogInline(BaseAuthenticationLogInline):
+    """ Logins of a member, shown on that member """
+    fields = readonly_fields = ['authentication_method', 'admin', 'created']
+
+    def authentication_method(self, obj):
+        # The foreign key points to the polymorphic base class, which has no name
+        return str(obj.method.get_real_instance())
+
+    authentication_method.short_description = _('Method')
+
+
+class SingletonAuthenticationMethodAdminMixin:
+    inlines = [AuthenticationLogInline]
+
+    def has_add_permission(self, request, obj=None):
+        if self.model.objects.exists():
+            return False
+        return super().has_add_permission(request)
+
+
+@admin.register(PasswordAuthentication)
+class PasswordAuthenticationAdmin(
+    DynamicArrayMixin,
+    SingletonAuthenticationMethodAdminMixin,
+    TranslatableLabelAdminMixin,
+    TranslatableAdmin,
+    AuthenticationMethodChildAdmin
+):
+    model = PasswordAuthentication
+
+    readonly_fields = (
+        'request_access_code_display', 'request_access_info',
+    )
+
+    fieldsets = (
+        (_('Basic'), {'fields': ['translatable_info', 'enabled', 'secondary', 'confirm_signup']}),
+        (_('Request Access'), {
+            'fields': [
+                'account_creation_rules', 'email_domains',
+                'request_access_info', 'request_access_instructions', 'request_access_email',
+                'request_access_code_display',
+            ]
+        }),
+    )
+
+    radio_fields = {
+        'account_creation_rules': admin.HORIZONTAL,
+    }
+
+    default_change_form_template = 'admin/polymorphic/change_form.html'
+
+    def request_access_info(self, obj):
+        return admin_info_box(
+            _(
+                'If you allow people to request access, use the fields below to explain how they can do this.'
+            )
+        )
+
+    def request_access_code_display(self, obj):
+        template = loader.get_template('admin/members/request_access_code_display.html')
+        if not obj or not obj.pk:
+            return '-'
+
+        renew_url = reverse('admin:members_passwordauthentication_renew_code', args=(obj.pk, ))
+
+        context = {
+            'code': obj.request_access_code,
+            'renew_url': renew_url,
+        }
+
+        if obj.request_access_code:
+            context['signup_url'] = tenant_url(f'/auth/signup-with-code?code={obj.request_access_code}')
+
+        return template.render(context)
+
+    request_access_code_display.short_description = _('Access link')
+
+    def get_urls(self):
+        urls = super().get_urls()
+
+        extra_urls = [
+            path(
+                'renew-access-code/<uuid:pk>/',
+                self.admin_site.admin_view(self.renew_access_code),
+                name='members_passwordauthentication_renew_code'
+            ),
+        ]
+        return extra_urls + urls
+
+    def renew_access_code(self, request, pk):
+        obj = get_object_or_404(self.model, pk=pk)
+
+        alphabet = string.ascii_letters + string.digits
+        new_code = ''.join(secrets.choice(alphabet) for _ in range(12))
+
+        obj.request_access_code = new_code
+        obj.save()
+
+        self.message_user(request, _('Access code has been renewed successfully.'))
+        return HttpResponseRedirect(reverse('admin:members_passwordauthentication_change', args=(obj.pk,)))
+
+
+@admin.register(FacebookAuthentication)
+class FacebookAuthenticationAdmin(SingletonAuthenticationMethodAdminMixin, AuthenticationMethodChildAdmin):
+    model = FacebookAuthentication
+    fields = ['enabled', 'secret', 'client_id']
+
+
+@admin.register(GoogleAuthentication)
+class GoogleAuthenticationAdmin(SingletonAuthenticationMethodAdminMixin, AuthenticationMethodChildAdmin):
+    model = GoogleAuthentication
+    fields = ['enabled', 'secret', 'client_id']
+
+
+class SAMLSegmentMappingInline(admin.TabularInline):
+    model = SAMLSegmentMapping
+    extra = 0
+
+
+class SAMLGroupMappingInline(admin.TabularInline):
+    model = SAMLGroupMapping
+    extra = 0
+
+
+@admin.register(SAMLAuthentication)
+class SAMLAuthenticationAdmin(AuthenticationMethodChildAdmin):
+    model = SAMLAuthentication
+
+    inlines = [SAMLSegmentMappingInline, SAMLGroupMappingInline, AuthenticationLogInline]
+
+    raw_id_fields = ['organization']
+    readonly_fields = ('idp_certificate_expiration', 'single_signon_url', 'redirect_url', 'metadata_url', )
+
+    fieldsets = (
+        ('General', {'fields': [
+            'enabled', 'secondary', 'organization', 'metadata_file', 'entity_id', 'idp_certificate_expiration',
+            'single_signon_url', 'redirect_url', 'metadata_url'
+        ]}),
+        ('Attribute mapping', {
+            'fields': [
+                'remote_id_attribute', 'email_attribute', 'first_name_attribute', 'last_name_attribute',
+                'work_location_attribute'
+            ]
+        }),
+        ('Settings', {
+            'fields': [
+                'admin_login_enabled', 'provision', 'restricted_ips', 'strict', 'debug'
+            ]
+        }),
+    )
+
+    def redirect_url(self, obj):
+        return format_html(
+            '<a href="{url}">{url}</a>',
+            url=obj.redirect_url,
+        )
+
+    def metadata_url(self, obj):
+        return format_html(
+            '<a href="{url}">{url}</a>',
+            url=obj.metadata_url,
+        )
 
 
 @admin.register(MemberPlatformSettings)
 class MemberPlatformSettingsAdmin(
-    DynamicArrayMixin, TranslatableLabelAdminMixin, TranslatableAdmin, BasePlatformSettingsAdmin,
+    DynamicArrayMixin,
+    BasePlatformSettingsAdmin,
     NonSortableParentAdmin,
 ):
-    inlines = [SocialLoginSettingsInline]
-
     def reminder_info(self, obj):
         return admin_info_box(
             _('Quarterly emails will only be sent at the beginning of each '
@@ -150,30 +379,15 @@ class MemberPlatformSettingsAdmin(
               'users are encouraged to spend making an impact each year.')
         )
 
-    def request_access_info(self, obj):
-        return admin_info_box(
-            _(
-                'If you allow people to request access, use the fields below to explain how they can do this.'
-            )
-        )
     fieldsets = (
         (
             _('Login'),
             {
                 'fields': (
                     'background',
-                    'translatable_info',
                     'closed',
-                    'login_methods',
-                    'confirm_signup',
                     'explicit_terms',
-                    'account_creation_rules',
-                    'email_domains',
                     'support_groups',
-                    'request_access_info',
-                    'request_access_instructions',
-                    'request_access_email',
-                    'request_access_code_display'
                 )
             }
         ),
@@ -247,8 +461,6 @@ class MemberPlatformSettingsAdmin(
     )
 
     radio_fields = {
-        'account_creation_rules': admin.HORIZONTAL,
-        'request_access_method': admin.HORIZONTAL,
         'display_member_names': admin.HORIZONTAL,
     }
 
@@ -290,8 +502,7 @@ class MemberPlatformSettingsAdmin(
         return fieldsets
 
     readonly_fields = (
-        'segment_types', 'reminder_info', 'impact_hours_info', 'request_access_info',
-        'request_access_code', 'request_access_code_display',
+        'segment_types', 'reminder_info', 'impact_hours_info',
     )
 
     def get_readonly_fields(self, request, obj=None):
@@ -304,22 +515,6 @@ class MemberPlatformSettingsAdmin(
 
         return read_only_fields
 
-    def request_access_code_display(self, obj):
-        template = loader.get_template('admin/members/request_access_code_display.html')
-        renew_url = reverse('admin:members_memberplatformsettings_renew_code')
-
-        context = {
-            'code': obj.request_access_code if obj else None,
-            'renew_url': renew_url,
-        }
-
-        if obj and obj.request_access_code:
-            context['signup_url'] = tenant_url(f'/auth/signup-with-code?code={obj.request_access_code}')
-
-        return template.render(context)
-
-    request_access_code_display.short_description = _('Access link')
-
     def segment_types(self, obj):
         template = loader.get_template('segments/admin/required_segment_types.html')
         context = {
@@ -327,33 +522,6 @@ class MemberPlatformSettingsAdmin(
             'link': reverse('admin:segments_segmenttype_changelist')
         }
         return template.render(context)
-
-    def get_urls(self):
-        urls = super(MemberPlatformSettingsAdmin, self).get_urls()
-
-        extra_urls = [
-            path(
-                'renew-access-code/',
-                self.admin_site.admin_view(self.renew_access_code),
-                name='members_memberplatformsettings_renew_code'
-            ),
-        ]
-        return extra_urls + urls
-
-    def renew_access_code(self, request):
-        import secrets
-        import string
-
-        obj = MemberPlatformSettings.load()
-
-        alphabet = string.ascii_letters + string.digits
-        new_code = ''.join(secrets.choice(alphabet) for _ in range(12))
-
-        obj.request_access_code = new_code
-        obj.save()
-
-        self.message_user(request, _('Access code has been renewed successfully.'))
-        return HttpResponseRedirect(reverse('admin:members_memberplatformsettings_change', args=(obj.id,)))
 
     def changeform_view(self, request, object_id=None, form_url='', extra_context=None):
         """
@@ -464,16 +632,6 @@ class MemberChangeForm(MemberForm):
         return member
 
 
-class LimitModelFormset(BaseInlineFormSet):
-    """ Base Inline formset to limit inline Model query results. """
-    LIMIT = 20
-
-    def __init__(self, *args, **kwargs):
-        super(LimitModelFormset, self).__init__(*args, **kwargs)
-        _kwargs = {self.fk.name: kwargs['instance']}
-        self.queryset = kwargs['queryset'].filter(**_kwargs).order_by('-id')[:self.LIMIT]
-
-
 class UserActivityInline(admin.TabularInline):
     readonly_fields = ['created', 'user', 'path']
     extra = 0
@@ -530,8 +688,8 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
 
     def get_list_filter(self, request):
         filters = super().get_list_filter(request)
-        settings = MemberPlatformSettings.load()
-        if settings.account_creation_rules == 'whitelist_and_request':
+        password_authentication = PasswordAuthentication.load()
+        if password_authentication and password_authentication.account_creation_rules == 'whitelist_and_request':
             filters += ('accepted',)
         return filters
 
@@ -557,8 +715,9 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
 
     def get_permission_fields(self, request, obj=None):
         fields = self.permission_fields.copy()
-        settings = MemberPlatformSettings.load()
-        if settings.account_creation_rules == 'whitelist_and_request':
+
+        password_authentication = PasswordAuthentication.load()
+        if password_authentication and password_authentication.account_creation_rules == 'whitelist_and_request':
             fields.insert(2, 'accepted')
         if OfficeSubRegion.objects.count():
             fields.insert(4, 'office_manager_info')
@@ -597,7 +756,6 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
                             'login_as_link',
                             'reset_password',
                             'resend_welcome_link',
-                            'last_login',
                             'date_joined',
                             'deleted',
                             'partner_organization',
@@ -677,7 +835,6 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
     def get_readonly_fields(self, request, obj=None):
         readonly_fields = [
             "date_joined",
-            "last_login",
             "updated",
             "deleted",
             "login_as_link",
@@ -818,7 +975,7 @@ class MemberAdmin(HijackUserAdminMixin, RegionManagerAdminMixin, MemberSegmentAd
                     'date_joined', 'is_active', 'login_as_frontend_link')
     ordering = ('-date_joined', 'email',)
 
-    inlines = (UserActivityInline, MemberMessagesInline)
+    inlines = (MemberAuthenticationLogInline, UserActivityInline, MemberMessagesInline)
 
     def initiatives(self, obj):
         initiatives = []

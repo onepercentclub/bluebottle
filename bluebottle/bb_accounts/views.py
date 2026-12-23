@@ -1,13 +1,10 @@
-import json
 import uuid
 from collections import namedtuple
 from datetime import timedelta
 
-import requests
 from axes.utils import reset
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
-from django.contrib.auth.tokens import default_token_generator
 from django.core.signing import TimestampSigner, SignatureExpired, BadSignature
 from django.http import Http404
 from django.utils import timezone
@@ -15,8 +12,8 @@ from django.utils.http import base36_to_int
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status, response, generics, parsers
-from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.throttling import UserRateThrottle
 from rest_framework_json_api.views import AutoPrefetchMixin
 from rest_framework_jwt.views import ObtainJSONWebTokenView
@@ -26,25 +23,25 @@ from bluebottle.bb_accounts.permissions import (
     SignUpTokenPermission
 )
 from bluebottle.bb_accounts.utils import send_welcome_mail
-from bluebottle.clients import properties
 from bluebottle.files.views import ImageContentView
 from bluebottle.initiatives.serializers import (
     MemberSerializer, CurrentMemberSerializer, AvatarImageSerializer
 )
+from bluebottle.members.models import (
+    AuthenticationLog, AuthenticationMethod, SAMLAuthentication, PasswordAuthentication
+)
 from bluebottle.members.messages import SignUpTokenMessage, PasswordResetMessage
-from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.members.models import UserActivity
+from bluebottle.members.tokens import password_reset_token_generator
 from bluebottle.members.serializers import (
-    UserCreateSerializer, UserProfileSerializer,
-    PasswordResetSerializer, CurrentUserSerializer,
-    UserVerificationSerializer, UserDataExportSerializer, TokenLoginSerializer,
+    PasswordResetSerializer,
+    UserDataExportSerializer,
     EmailSetSerializer, PasswordUpdateSerializer, SignUpTokenSerializer,
     SignUpTokenConfirmationSerializer, UserActivitySerializer,
-    CaptchaSerializer, AxesJSONWebTokenSerializer, MemberSignUpSerializer,
+    CaptchaSerializer, AxesJSONWebTokenSerializer,
     PasswordStrengthSerializer, PasswordResetConfirmSerializer, AuthTokenSerializer,
-    OldUserActivitySerializer, MemberProfileSerializer
+    MemberProfileSerializer, AuthenticationMethodSerializer
 )
-from bluebottle.members.tokens import login_token_generator
 from bluebottle.utils.permissions import IsCurrentUser
 from bluebottle.utils.utils import get_client_ip
 from bluebottle.utils.views import (
@@ -106,30 +103,6 @@ class AvatarImage(ImageContentView):
     allowed_sizes = AvatarImageSerializer.sizes
 
 
-class UserProfileDetail(RetrieveAPIView):
-    """
-    Fetch User Details
-
-    """
-    queryset = USER_MODEL.objects.all()
-    serializer_class = UserProfileSerializer
-
-    permission_classes = [IsAuthenticatedOrOpenPermission]
-
-
-class OldUserActivityDetail(CreateAPIView):
-    """
-
-    """
-    queryset = UserActivity.objects.all()
-    serializer_class = OldUserActivitySerializer
-    permission_classes = [IsAuthenticated]
-
-    def perform_create(self, serializer):
-        if self.request.user.is_authenticated:
-            serializer.save(user=self.request.user)
-
-
 class UserActivityDetail(JsonApiViewMixin, CreateAPIView):
     queryset = UserActivity.objects.all()
     serializer_class = UserActivitySerializer
@@ -138,6 +111,25 @@ class UserActivityDetail(JsonApiViewMixin, CreateAPIView):
     def perform_create(self, serializer):
         if self.request.user.is_authenticated:
             serializer.save(user=self.request.user)
+
+
+class AuthenticationMethodList(JsonApiViewMixin, generics.ListAPIView):
+    """
+    List all authentication methods configured on the platform.
+    Public, because the login / sign-up pages need it before a user is authenticated.
+    """
+    queryset = AuthenticationMethod.objects.filter(enabled=True).order_by('pk')
+    serializer_class = AuthenticationMethodSerializer
+    permission_classes = (AllowAny, )
+    pagination_class = None
+
+    def get_queryset(self):
+        ip = get_client_ip(self.request)
+        restricted = SAMLAuthentication.objects.exclude(restricted_ips=[])
+        if ip:
+            restricted = restricted.exclude(restricted_ips__contains=[ip])
+
+        return super().get_queryset().exclude(pk__in=restricted.values('pk'))
 
 
 class CurrentMemberDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveAPIView):
@@ -174,22 +166,6 @@ class MemberDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveAPIView):
     permission_classes = [IsAuthenticatedOrOpenPermission]
 
 
-class MemberSignUp(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
-    """
-    Retrieve details about the member
-    """
-    open_on_closed_platform = True
-
-    queryset = USER_MODEL.objects.all()
-    serializer_class = MemberSignUpSerializer
-
-    permission_classes = []
-
-    def perform_create(self, serializer):
-        serializer.validated_data['is_active'] = True
-        super().perform_create(serializer)
-
-
 class PasswordStrengthDetail(JsonApiViewMixin, generics.CreateAPIView):
     permission_classes = []
 
@@ -200,22 +176,6 @@ class PasswordStrengthDetail(JsonApiViewMixin, generics.CreateAPIView):
 
         model = namedtuple('Model', 'pk')
         serializer.instance = model(str(uuid.uuid4()))
-
-
-class CurrentUser(RetrieveAPIView):
-    """
-    Fetch Current User
-
-    """
-    queryset = USER_MODEL.objects.all()
-    serializer_class = CurrentUserSerializer
-
-    permission_classes = (CurrentUserPermission, )
-
-    def get_object(self):
-        if isinstance(self.request.user, AnonymousUser):
-            raise Http404()
-        return self.request.user
 
 
 class Logout(generics.CreateAPIView):
@@ -245,10 +205,21 @@ class SignUpToken(JsonApiViewMixin, CreateAPIView):
     queryset = USER_MODEL.objects.all()
     serializer_class = SignUpTokenSerializer
 
+    def create(self, request, *args, **kwargs):
+        password_authentication = PasswordAuthentication.load()
+        if password_authentication and password_authentication.account_creation_rules == 'nobody':
+            raise ValidationError(
+                _('Creating an account with email and password is not allowed.'),
+                code='account_creation_disabled'
+            )
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         instance = serializer.save()
-        token = TimestampSigner().sign(instance.pk)
-        if instance.accepted:
+        password_authentication = PasswordAuthentication.load()
+
+        if password_authentication.confirm_signup and instance.accepted:
+            token = TimestampSigner().sign(instance.pk)
             SignUpTokenMessage(
                 instance,
                 custom_message={
@@ -291,28 +262,18 @@ class SignUpTokenConfirmation(JsonApiViewMixin, CreateAPIView):
         serializer.save(is_active=True)
         send_welcome_mail(serializer.instance)
 
+        AuthenticationLog.log(serializer.instance, PasswordAuthentication.load())
 
-class UserCreate(generics.CreateAPIView):
+
+def can_reset_password(user):
     """
-    Create User
-
+    Users without a password cannot get one through a password reset when
+    nobody is allowed to create an account: that would be a way to sign up.
     """
-    permission_classes = []
-
-    queryset = USER_MODEL.objects.all()
-    serializer_class = UserCreateSerializer
-
-    def get_name(self):
-        return "Users"
-
-    def perform_create(self, serializer):
-        settings = MemberPlatformSettings.load()
-        if settings.closed:
-            raise PermissionDenied()
-        if 'primary_language' not in serializer.validated_data:
-            serializer.save(primary_language=properties.LANGUAGE_CODE, is_active=True)
-        else:
-            serializer.save(is_active=True)
+    password_authentication = PasswordAuthentication.load()
+    if password_authentication and password_authentication.account_creation_rules == 'nobody':
+        return bool(user.password) and user.has_usable_password()
+    return True
 
 
 class PasswordResetConfirm(JsonApiViewMixin, CreateAPIView):
@@ -337,10 +298,17 @@ class PasswordResetConfirm(JsonApiViewMixin, CreateAPIView):
         except (ValueError, OverflowError, USER_MODEL.DoesNotExist):
             raise ValidationError('Token expired')
 
-        if default_token_generator.check_token(user, token):
+        if password_reset_token_generator.check_token(user, token):
+            if not can_reset_password(user):
+                raise ValidationError(
+                    _('Creating an account with email and password is not allowed.'),
+                    code='account_creation_disabled'
+                )
 
             user.set_password(serializer.validated_data['password'])
             user.save()
+
+            AuthenticationLog.log(user, PasswordAuthentication.load())
 
             # return a jwt token so the user can be logged in immediately
             serializer.validated_data['jwt_token'] = user.get_jwt_token()
@@ -359,8 +327,7 @@ class PasswordResetConfirm(JsonApiViewMixin, CreateAPIView):
         user = self._get_user(self.kwargs.get('uidb36'))
         token = self.kwargs.get('token')
 
-        if user is not None and default_token_generator.check_token(user,
-                                                                    token):
+        if user is not None and password_reset_token_generator.check_token(user, token):
             return response.Response(status=status.HTTP_200_OK)
         return response.Response({'message': 'Token expired'},
                                  status=status.HTTP_400_BAD_REQUEST)
@@ -378,14 +345,13 @@ class PasswordReset(JsonApiViewMixin, CreateAPIView):
     throttle_classes = [UserRateThrottle]
 
     def perform_create(self, serializer):
-        users = list(
-            USER_MODEL.objects.filter(
-                email__iexact=serializer.validated_data['email'], is_active=True
-            ).order_by('-pk')
-        )
-        if users:
-            user = next((u for u in users if u.has_usable_password()), users[0])
-            PasswordResetMessage(user).compose_and_send()
+        try:
+            user = USER_MODEL.objects.get(email__iexact=serializer.validated_data['email'], is_active=True)
+            # Respond the same as for unknown emails, so this does not reveal which accounts exist
+            if can_reset_password(user):
+                PasswordResetMessage(user).compose_and_send()
+        except USER_MODEL.DoesNotExist:
+            pass
 
         model = namedtuple('Model', ('pk', 'email'))
         serializer.instance = model(str(uuid.uuid4()), serializer.validated_data['email'])
@@ -412,60 +378,7 @@ class PasswordSetView(PasswordProtectedMemberCreateApiView):
     serializer_class = PasswordUpdateSerializer
 
 
-class TokenLogin(generics.CreateAPIView):
-
-    permission_classes = []
-
-    serializer_class = TokenLoginSerializer
-
-    def post(self, request, *args, **kwargs):
-        serializer = self.serializer_class(data=request.data)
-
-        serializer.is_valid(raise_exception=True)
-        user_id = serializer.validated_data['user_id']
-        token = serializer.validated_data['token']
-
-        try:
-            user = USER_MODEL.objects.get(pk=user_id)
-
-        except USER_MODEL.DoesNotExist:
-            return response.Response(status=status.HTTP_404_NOT_FOUND)
-
-        if login_token_generator.check_token(user, token):
-            user.last_login = now()
-            user.save()
-
-            return response.Response(
-                {'token': user.get_jwt_token()},
-                status=status.HTTP_201_CREATED
-            )
-
-        return response.Response(status=status.HTTP_404_NOT_FOUND)
-
-
-class UserVerification(generics.CreateAPIView):
-    permission_classes = (IsAuthenticated,)
-    queryset = USER_MODEL.objects.all()
-    serializer_class = UserVerificationSerializer
-
-    def perform_create(self, serializer):
-        verification_response = requests.post(
-            'https://www.google.com/recaptcha/api/siteverify',
-            data={
-                'secret': properties.RECAPTCHA_SECRET,
-                'response': serializer.validated_data['token']
-            }
-        )
-        data = json.loads(verification_response.content)
-
-        if data.get('success'):
-            self.request.user.verified = True
-            self.request.user.save()
-        else:
-            raise PermissionDenied('Could not verify token')
-
-
-class UserDataExport(RetrieveAPIView):
+class UserDataExport(generics.RetrieveAPIView):
     queryset = USER_MODEL.objects.all()
     serializer_class = UserDataExportSerializer
 

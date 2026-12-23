@@ -2,15 +2,17 @@ import uuid
 from builtins import object
 
 import passwordmeter
-from axes.handlers.proxy import AxesProxyHandler
 from django import forms
-from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation, authenticate
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
+from django.core.signing import TimestampSigner
 from django.utils.translation import gettext_lazy as _
+
 from rest_framework import serializers, exceptions, validators
-from rest_framework_json_api.serializers import Serializer, ModelSerializer, ResourceRelatedField
+from rest_framework_json_api.serializers import (
+    Serializer, ModelSerializer, ResourceRelatedField, PolymorphicModelSerializer
+)
 from rest_framework_jwt.serializers import JSONWebTokenSerializer
 from rest_framework_jwt.settings import api_settings
 
@@ -20,8 +22,11 @@ from bluebottle.files.serializers import ImageField
 from bluebottle.geo.models import Location, Place
 from bluebottle.geo.serializers import OldPlaceSerializer
 from bluebottle.initiatives.models import Theme
-from bluebottle.members.models import MemberPlatformSettings, UserActivity, UserSegment, Member
-from bluebottle.organizations.serializers import OrganizationSerializer
+from bluebottle.members.models import (
+    MemberPlatformSettings, UserActivity, UserSegment, Member,
+    AuthenticationLog, AuthenticationMethod, PasswordAuthentication, FacebookAuthentication,
+    GoogleAuthentication, SAMLAuthentication
+)
 from bluebottle.segments.models import Segment
 from bluebottle.segments.serializers import SegmentTypeSerializer
 from bluebottle.time_based.models import Skill
@@ -54,6 +59,8 @@ class AxesJSONWebTokenSerializer(JSONWebTokenSerializer):
                 if not user.is_active:
                     msg = _('User account is disabled.')
                     raise serializers.ValidationError(msg)
+
+                AuthenticationLog.log(user, PasswordAuthentication.load())
 
                 payload = jwt_payload_handler(user)
 
@@ -266,43 +273,6 @@ class UserPermissionsSerializer(serializers.Serializer):
         ]
 
 
-class CurrentUserSerializer(BaseUserPreviewSerializer):
-    """
-    Serializer for the current authenticated user. This is the same as the
-    serializer for the member preview with the
-    addition of id_for_ember.
-    """
-    # This is a hack to work around an issue with Ember-Data keeping the id as
-    # 'current'.
-    id_for_ember = serializers.IntegerField(source='id', read_only=True)
-    full_name = serializers.CharField(source='get_full_name', read_only=True)
-    can_pledge = serializers.BooleanField(read_only=True)
-    can_do_bank_transfer = serializers.BooleanField(read_only=True)
-    permissions = UserPermissionsSerializer(read_only=True)
-    organization = OrganizationSerializer(
-        read_only=True, source='partner_organization'
-    )
-    segments = serializers.PrimaryKeyRelatedField(
-        many=True, queryset=Segment.objects
-    )
-    has_initiatives = serializers.SerializerMethodField()
-
-    def get_has_initiatives(self, obj):
-        return obj.is_initiator
-
-    class Meta(object):
-        model = BB_USER_MODEL
-        fields = UserPreviewSerializer.Meta.fields + (
-            'id_for_ember', 'primary_language',
-            'email', 'full_name', 'phone_number',
-            'last_login', 'date_joined', 'location',
-            'verified', 'permissions', 'matching_options_set',
-            'organization', 'segments', 'required', 'has_initiatives',
-            'hours_spent', 'hours_planned',
-            'can_pledge', 'can_do_bank_transfer'
-        )
-
-
 class OldSegmentSerializer(serializers.ModelSerializer):
     type = SegmentTypeSerializer()
 
@@ -318,8 +288,6 @@ class UserProfileSerializer(PrivateProfileMixin, serializers.ModelSerializer):
     Serializer for a member's public profile.
     """
     email = serializers.CharField(read_only=True)
-    url = serializers.HyperlinkedIdentityField(view_name='user-profile-detail',
-                                               lookup_field='pk')
     date_joined = serializers.DateTimeField(read_only=True)
 
     full_name = serializers.CharField(source='get_full_name', read_only=True)
@@ -365,26 +333,12 @@ class UserProfileSerializer(PrivateProfileMixin, serializers.ModelSerializer):
     class Meta(object):
         model = BB_USER_MODEL
         fields = (
-            'id', 'email', 'url', 'full_name', 'short_name', 'initials',
+            'id', 'email', 'full_name', 'short_name', 'initials',
             'primary_language', 'about_me', 'location', 'avatar', 'date_joined',
             'is_active', 'website', 'twitter', 'facebook',
             'skypename', 'skill_ids', 'favourite_theme_ids',
             'subscribed', 'segments', 'can_pledge', 'can_do_bank_transfer',
             'translate_user_content',
-        )
-
-
-class OldUserActivitySerializer(serializers.ModelSerializer):
-    """
-    Serializer for user activity (log paths)
-    """
-    path = TruncatedCharField(length=200, required=False)
-
-    class Meta(object):
-        model = UserActivity
-        fields = (
-            'id',
-            'path',
         )
 
 
@@ -455,7 +409,7 @@ class UserDataExportSerializer(UserProfileSerializer):
         model = BB_USER_MODEL
         fields = (
             'id', 'email', 'location', 'birthdate',
-            'url', 'full_name', 'short_name', 'initials',
+            'full_name', 'short_name', 'initials',
             'gender', 'first_name', 'last_name', 'phone_number',
             'primary_language', 'about_me', 'location', 'avatar',
             'date_joined', 'website', 'twitter', 'facebook',
@@ -474,15 +428,16 @@ class SignUpTokenSerializer(serializers.ModelSerializer):
     segment_id = serializers.CharField(required=False, allow_blank=True)
     accepted = serializers.BooleanField(read_only=True)
     access_code = serializers.CharField(required=False)
+    token = serializers.SerializerMethodField()
 
     def create(self, validated_data):
-        member_settings = MemberPlatformSettings.load()
+        password_authentication = PasswordAuthentication.load()
         email = validated_data.get('email', '')
         email_domain = email.split('@')[-1]
         accepted = True
         if (
-            member_settings.account_creation_rules == 'whitelist'
-            and email_domain not in member_settings.email_domains
+            password_authentication.account_creation_rules == 'whitelist'
+            and email_domain not in (password_authentication.email_domains or [])
         ):
             accepted = False
         (instance, _) = BB_USER_MODEL.objects.get_or_create(
@@ -497,33 +452,54 @@ class SignUpTokenSerializer(serializers.ModelSerializer):
 
     class Meta(object):
         model = BB_USER_MODEL
-        fields = ('id', 'email', 'url', 'segment_id', 'accepted', 'access_code')
+        fields = ('id', 'email', 'url', 'segment_id', 'accepted', 'access_code', 'token', )
+
+    def get_token(self, obj):
+        password_authentication = PasswordAuthentication.load()
+        if not password_authentication.confirm_signup:
+            return TimestampSigner().sign(obj.pk)
 
     def validate_email(self, email):
         member = Member.objects.filter(email__iexact=email).first()
-        if member:
-            if member.is_active:
+        if member and member.is_active:
+            if not member.password or not member.has_usable_password():
                 raise serializers.ValidationError(
-                    'A member with this email address already exists.',
-                    code='email_in_use',
+                    _('A member with this email address already exists, but has no password.'),
+                    code='email_in_use_without_password',
                 )
+            raise serializers.ValidationError(
+                'A member with this email address already exists.',
+                code='email_in_use',
+            )
         return email
 
     def validate(self, attrs):
         email = attrs.get('email', '')
         access_code = attrs.get('access_code', '')
-        settings = MemberPlatformSettings.load()
+        password_authentication = PasswordAuthentication.load()
+        if not password_authentication:
+            raise serializers.ValidationError(
+                _('Signing up with email and password is not enabled.'),
+                code='password_authentication_disabled'
+            )
+
+        if password_authentication.account_creation_rules == 'nobody':
+            raise serializers.ValidationError(
+                _('Creating an account with email and password is not allowed.'),
+                code='account_creation_disabled'
+            )
+
         email_domain = email.split('@')[1]
-        email_domains = settings.email_domains
+        email_domains = password_authentication.email_domains or []
 
         if (
-            settings.account_creation_rules in ['whitelist', 'whitelist_and_request']
+            password_authentication.account_creation_rules in ['whitelist', 'whitelist_and_request']
             and len(email_domains)
             and email_domain not in email_domains
         ):
-            if settings.account_creation_rules == 'whitelist_and_request':
+            if password_authentication.account_creation_rules == 'whitelist_and_request':
                 if access_code:
-                    if settings.request_access_code != access_code:
+                    if password_authentication.request_access_code != access_code:
                         raise serializers.ValidationError(
                             _('The access link you supplied is invalid. '
                               'Please contact us to request a new access link.'),
@@ -606,130 +582,6 @@ class UniqueEmailValidator(validators.UniqueValidator):
                 code = 'email_unique'
 
             raise serializers.ValidationError(self.message, code=code)
-
-
-class MemberSignUpSerializer(serializers.ModelSerializer):
-    """
-    Serializer for creating users. This can only be used for creating
-    users (POST) and should not be used for listing,
-    editing or viewing users.
-    """
-    email = serializers.EmailField(
-        max_length=254,
-        validators=[
-            UniqueEmailValidator(
-                queryset=BB_USER_MODEL.objects.all(), lookup='iexact'
-            )
-        ]
-    )
-    password = PasswordField(required=True, max_length=128)
-    token = serializers.CharField(source='get_jwt_token', read_only=True)
-
-    @property
-    def errors(self):
-        return super(MemberSignUpSerializer, self).errors
-
-    def validate(self, data):
-        settings = MemberPlatformSettings.load()
-        if settings.confirm_signup:
-            raise serializers.ValidationError(
-                {'email': _('Signup requires a confirmation token.')}
-            )
-
-        if settings.closed:
-            raise serializers.ValidationError(
-                {'email': _('The platform is closed.')}
-            )
-
-        passwordmeter.test(data['password'])
-        data['password'] = make_password(data['password'])
-        return data
-
-    class Meta(object):
-        model = BB_USER_MODEL
-        fields = ('id', 'first_name', 'last_name', 'email', 'password', 'token',)
-
-    class JSONAPIMeta:
-        resource_name = 'auth/signup'
-
-
-class UserCreateSerializer(serializers.ModelSerializer):
-    """
-    Serializer for creating users. This can only be used for creating
-    users (POST) and should not be used for listing,
-    editing or viewing users.
-    """
-    email = serializers.EmailField(
-        max_length=254,
-        validators=[
-            validators.UniqueValidator(
-                queryset=BB_USER_MODEL.objects.all(), lookup='iexact'
-            )
-        ]
-    )
-    email_confirmation = serializers.EmailField(
-        label=_('email_confirmation'), max_length=254, required=False)
-    password = PasswordField(required=True, max_length=128)
-    token = serializers.CharField(required=False, max_length=128)
-    jwt_token = serializers.CharField(source='get_jwt_token', read_only=True)
-    primary_language = serializers.CharField(required=False)
-
-    @property
-    def errors(self):
-        errors = super(UserCreateSerializer, self).errors
-
-        if 'email' in errors and 'email' in self.data and errors['email'][0].code == 'unique':
-            users = self.Meta.model.objects.filter(email__iexact=self.data['email']).order_by('pk')
-            user = users.filter(social_auth__isnull=False).first() or users.first()
-            if user is None:
-                return errors
-
-            conflict = {
-                'email': user.email,
-                'id': user.id
-            }
-
-            # We assume if they have a social auth associated then they use it
-            if user.social_auth.count() > 0:
-                social_auth = user.social_auth.all()[0]
-                conflict['provider'] = social_auth.provider
-                conflict['type'] = 'social'
-            else:
-                conflict['type'] = 'email'
-
-            errors[
-                settings.REST_FRAMEWORK.get(
-                    'NON_FIELD_ERRORS_KEY', 'non_field_errors')
-            ] = [conflict]
-
-            request = self.context['request']
-            AxesProxyHandler.user_login_failed(self, {}, request)
-            if getattr(request, 'axes_locked_out', False):
-                raise exceptions.Throttled(
-                    600, 'Too many failed registration attempts.'
-                )
-            del errors['email']
-
-        return errors
-
-    def validate(self, data):
-        if 'email_confirmation' in data:
-            if data['email'] != data['email_confirmation']:
-                raise serializers.ValidationError(_('Email confirmation mismatch'))
-            del data['email_confirmation']
-
-        settings = MemberPlatformSettings.load()
-
-        if settings.confirm_signup:
-            raise serializers.ValidationError(
-                {'token': _('Signup requires a confirmation token')})
-        data['password'] = make_password(data['password'])
-        return data
-
-    class Meta(object):
-        model = BB_USER_MODEL
-        fields = ('id', 'first_name', 'last_name', 'email_confirmation',
-                  'email', 'password', 'token', 'jwt_token', 'primary_language')
 
 
 class PasswordResetSerializer(serializers.Serializer):
@@ -908,18 +760,9 @@ class PasswordSetSerializer(serializers.Serializer):
         fields = ('new_password1', 'new_password2')
 
 
-class UserVerificationSerializer(serializers.Serializer):
-    token = serializers.CharField()
-    id = serializers.SerializerMethodField()
-
-    def get_id(self, obj):
-        return self.context['request'].user.id
-
-
 class MemberPlatformSettingsSerializer(serializers.ModelSerializer):
     background = SorlImageField('1408x1080', crop='center')
     read_only_fields = serializers.SerializerMethodField()
-    social_login_methods = serializers.SerializerMethodField()
     reminder_emails_enabled = serializers.SerializerMethodField()
 
     def get_read_only_fields(self, obj):
@@ -927,12 +770,6 @@ class MemberPlatformSettingsSerializer(serializers.ModelSerializer):
             return properties.TOKEN_AUTH['assertion_mapping'].keys()
         except (AttributeError, IndexError):
             return []
-
-    def get_social_login_methods(self, obj):
-        return [
-            {'key': method.client_id, 'backend': method.backend}
-            for method in obj.social_login_methods.all()
-        ]
 
     def get_reminder_emails_enabled(self, obj):
         return any([obj.reminder_q1, obj.reminder_q2, obj.reminder_q3, obj.reminder_q4])
@@ -945,12 +782,6 @@ class MemberPlatformSettingsSerializer(serializers.ModelSerializer):
             'gtm_code',
             'closed',
             'session_only',
-            'confirm_signup',
-            'account_creation_rules',
-            'request_access_method',
-            'request_access_instructions',
-            'request_access_email',
-            'login_methods',
             'background',
             'enable_gender',
             'enable_address',
@@ -972,14 +803,8 @@ class MemberPlatformSettingsSerializer(serializers.ModelSerializer):
             'retention_delete',
             'read_only_fields',
             'translate_user_content',
-            'social_login_methods',
             'explicit_terms'
         )
-
-
-class TokenLoginSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField(required=True)
-    token = serializers.CharField(required=True)
 
 
 class CaptchaSerializer(serializers.Serializer):
@@ -994,3 +819,91 @@ class CaptchaSerializer(serializers.Serializer):
 
     class JSONAPIMeta:
         resource_name = 'captcha-tokens'
+
+
+class BaseAuthenticationMethodSerializer(ModelSerializer):
+    """
+    Base serializer for authentication methods.
+
+    Only expose fields that are safe for anonymous users (the login page needs them).
+    Secrets (OAuth client secrets, SAML attribute mappings, etc.) are never exposed.
+    """
+    class Meta:
+        model = AuthenticationMethod
+        fields = ('id', 'secondary')
+
+
+class PasswordAuthenticationSerializer(BaseAuthenticationMethodSerializer):
+    request_access_instructions = serializers.CharField(read_only=True)
+
+    class Meta(BaseAuthenticationMethodSerializer.Meta):
+        model = PasswordAuthentication
+        fields = BaseAuthenticationMethodSerializer.Meta.fields + (
+            'confirm_signup',
+            'account_creation_rules',
+            'request_access_email',
+            'request_access_instructions',
+        )
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods/password'
+
+
+class FacebookAuthenticationSerializer(BaseAuthenticationMethodSerializer):
+    class Meta(BaseAuthenticationMethodSerializer.Meta):
+        model = FacebookAuthentication
+        fields = BaseAuthenticationMethodSerializer.Meta.fields + ('client_id', )
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods/facebook'
+
+
+class GoogleAuthenticationSerializer(BaseAuthenticationMethodSerializer):
+    class Meta(BaseAuthenticationMethodSerializer.Meta):
+        model = GoogleAuthentication
+        fields = BaseAuthenticationMethodSerializer.Meta.fields + ('client_id', )
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods/google'
+
+
+class SAMLAuthenticationSerializer(BaseAuthenticationMethodSerializer):
+    class Meta(BaseAuthenticationMethodSerializer.Meta):
+        model = SAMLAuthentication
+        fields = BaseAuthenticationMethodSerializer.Meta.fields + (
+            'admin_login_enabled',
+            'organization',
+        )
+        meta_fields = ('redirect_url', )
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods/saml'
+        included_resources = ['organization']
+
+    included_serializers = {
+        'organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
+    }
+
+
+class AuthenticationMethodSerializer(PolymorphicModelSerializer):
+    polymorphic_serializers = [
+        PasswordAuthenticationSerializer,
+        FacebookAuthenticationSerializer,
+        GoogleAuthenticationSerializer,
+        SAMLAuthenticationSerializer,
+    ]
+
+    class Meta:
+        model = AuthenticationMethod
+        fields = ('id', 'enabled')
+        # The JSON:API renderer reads meta_fields from the (polymorphic) parent
+        # serializer, not from the child. Only fields present on the resource are added.
+        meta_fields = ('redirect_url', )
+
+    class JSONAPIMeta:
+        resource_name = 'authentication-methods'
+        included_resources = ['organization']
+
+    included_serializers = {
+        'organization': 'bluebottle.organizations.serializers.OrganizationSerializer',
+    }

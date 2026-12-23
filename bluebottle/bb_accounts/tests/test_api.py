@@ -3,14 +3,11 @@ from future import standard_library
 standard_library.install_aliases()
 
 from builtins import str
-import json
 import re
-import urllib.parse
 from unittest.mock import patch
 
-import httmock
 
-from django.contrib.auth.tokens import default_token_generator
+from bluebottle.members.tokens import password_reset_token_generator
 from django.core import mail
 from django.core.cache import cache
 from django.urls import reverse
@@ -18,7 +15,8 @@ from django.test.utils import override_settings
 from django.utils.http import base36_to_int, int_to_base36
 from rest_framework import status
 
-from bluebottle.members.models import MemberPlatformSettings, UserSegment
+from bluebottle.members.models import MemberPlatformSettings, PasswordAuthentication, UserSegment
+from bluebottle.members.tests.factories import PasswordAuthenticationFactory
 
 from bluebottle.segments.tests.factories import SegmentFactory
 
@@ -44,8 +42,9 @@ class UserApiIntegrationTest(BluebottleTestCase):
     """
 
     def setUp(self):
-        super(UserApiIntegrationTest, self).setUp()
+        super().setUp()
         self.client = JSONAPITestClient()
+        PasswordAuthenticationFactory.create()
 
         self.user_1 = BlueBottleUserFactory.create()
         self.user_1_token = "JWT {0}".format(self.user_1.get_jwt_token())
@@ -64,12 +63,10 @@ class UserApiIntegrationTest(BluebottleTestCase):
         self.user_with_partner_organization.partner_organization = self.organization
         self.user_with_partner_organization.save()
 
-        self.current_user_api_url = reverse('user-current')
         self.profile_url = reverse('member-profile-detail', args=(self.user_1.pk,))
         self.profile_url_with_partner_organization = reverse(
             'member-profile-detail', args=(self.user_with_partner_organization.pk,)
         )
-        self.user_create_api_url = reverse('member-signup')
         self.user_password_reset_api_url = reverse('password-reset')
 
     def test_user_profile_returned_fields(self):
@@ -103,21 +100,6 @@ class UserApiIntegrationTest(BluebottleTestCase):
 
     def test_user_profile_unauthenticated(self):
         response = self.client.get(self.profile_url)
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_profile_detail_unauthenticated(self):
-        user_profile_url = reverse('user-profile-detail', kwargs={'pk': self.user_1.id})
-
-        response = self.client.get(user_profile_url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-    def test_profile_detail_unauthenticated_closed(self):
-        user_profile_url = reverse('user-profile-detail', kwargs={'pk': self.user_1.id})
-        MemberPlatformSettings.objects.update_or_create(
-            closed=True,
-        )
-
-        response = self.client.get(user_profile_url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_private_user_profile_returned_fields(self):
@@ -381,36 +363,6 @@ class UserApiIntegrationTest(BluebottleTestCase):
         self.assertEqual(self.user_1.location, new_location)
         self.assertTrue(self.user_1.location_verified)
 
-    def test_unauthenticated_user(self):
-        """
-        Test retrieving the currently logged in user while not logged in.
-        """
-        # Test unauthenticated user doesn't return 500 error.
-        response = self.client.get(self.current_user_api_url)
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND,
-                         response.data)
-
-    def test_current_user(self):
-        """
-        Test retrieving the currently logged in user after login.
-        """
-        response = self.client.get(self.current_user_api_url, HTTP_AUTHORIZATION=self.user_1_token)
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.assertEqual(response.data['first_name'], self.user_1.first_name)
-        self.assertEqual(response.data['last_name'], self.user_1.first_name)
-
-        self.assertEqual(response.data['permissions']['project_list'],
-                         {u'GET': True, u'OPTIONS': True, u'POST': True})
-        self.assertEqual(response.data['permissions']['homepage'],
-                         {u'GET': True, u'OPTIONS': True})
-        self.client.logout()
-
-    def test_current_user_url_variations(self):
-        response = self.client.get('/api/users/current', HTTP_AUTHORIZATION=self.user_1_token)
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        response = self.client.get('/api/users/current/', HTTP_AUTHORIZATION=self.user_1_token)
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-
     def test_logout_authenticated(self):
         """
         Test logout of authenticated user
@@ -427,147 +379,10 @@ class UserApiIntegrationTest(BluebottleTestCase):
         response = self.client.post(reverse('user-logout'))
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED, response.data)
 
-    def test_current_user_organization(self):
-        """
-        Test retrieving the currently logged in user with partner organization
-        """
-        organization = OrganizationFactory.create(name='GoodUp')
-        self.user_1.partner_organization = organization
-        self.user_1.save()
-        response = self.client.get(self.current_user_api_url, HTTP_AUTHORIZATION=self.user_1_token)
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.assertEqual(response.data['organization']['name'], 'GoodUp')
-
-    @override_settings(SEND_WELCOME_MAIL=True)
-    def test_user_create(self):
-        """
-        Test creating a user with the api and activating the new user.
-        """
-        mail.outbox = []
-
-        data = {
-            'data': {
-                'type': 'auth/signup',
-                'attributes': {
-                    'email': 'nijntje27@hetkonijntje.nl',
-                    'password': 'test-password'
-                }
-            }
-        }
-        response = self.client.post(
-            self.user_create_api_url,
-            data
-        )
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-
-        welcome_email = mail.outbox[0]
-        self.assertEqual(welcome_email.to, ['nijntje27@hetkonijntje.nl'])
-        self.assertTrue("[Get started](https://test.localhost?" in welcome_email.body, welcome_email.body)
-
-    @override_settings(SEND_WELCOME_MAIL=True)
-    def test_user_create_closed_site(self):
-        """
-        Test creating a user with the api and activating the new user.
-        """
-        MemberPlatformSettings.objects.update_or_create(closed=True)
-
-        data = {
-            'data': {
-                'type': 'auth/signup',
-                'attributes': {
-                    'email': 'nijntje27@hetkonijntje.nl',
-                    'password': 'test-password'
-                }
-            }
-        }
-
-        response = self.client.post(
-            self.user_create_api_url,
-            data
-        )
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
-
-    def test_user_create_required_email(self):
-        data = {
-            'data': {
-                'type': 'auth/signup',
-                'attributes': {
-                    'password': 'test-password'
-                }
-            }
-        }
-        response = self.client.post(self.user_create_api_url, data)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
-        self.assertEqual(
-            response.json()['errors'][0]['detail'], 'This field is required.'
-        )
-
-    def test_user_create_invalid_password(self):
-        """
-        Test creating a user with the api and activating the new user.
-        """
-        # Create a user.
-        data = {
-            'data': {
-                'type': 'auth/signup',
-                'attributes': {
-                    'email': 'nijntje27@hetkonijntje.nl',
-                    'password': 'short'
-                }
-            }
-        }
-        response = self.client.post(
-            self.user_create_api_url,
-            data
-        )
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.json()['errors'][0]['code'], 'password_too_short')
-
-    def test_duplicate_user_create(self):
-        """
-        Test creating a user when a user already exists with the same email.
-        """
-        new_user_email = 'nijntje27@hetkonijntje.nl'
-
-        user_1 = BlueBottleUserFactory.create(email=new_user_email)
-        user_1.save()
-
-        data = {
-            'data': {
-                'type': 'auth/signup',
-                'attributes': {
-                    'email': 'nijntje27@hetkonijntje.nl',
-                    'password': 'short'
-                }
-            }
-        }
-        # Create a user.
-        response = self.client.post(
-            self.user_create_api_url,
-            data
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
-        self.assertEqual(
-            response.json()['errors'][0]['detail'],
-            'A user with this email address already exists'
-        )
-
     @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
     def test_password_reset(self):
         # Setup: create a user.
-        data = {
-            'data': {
-                'type': 'auth/signup',
-                'attributes': {
-                    'email': 'nijntje27@hetkonijntje.nl',
-                    'password': 'some-password'
-                }
-            }
-        }
-        response = self.client.post(
-            self.user_create_api_url, data
-        )
+        BlueBottleUserFactory.create(email='nijntje27@hetkonijntje.nl')
 
         # Test: resetting the password should be allowed.
         response = self.client.post(
@@ -652,19 +467,7 @@ class UserApiIntegrationTest(BluebottleTestCase):
     def test_password_reset_rate_limit(self):
         with self.settings(REST_FRAMEWORK={'DEFAULT_THROTTLE_RATES': {'user': '10/hour'}}):
             # Setup: create a user.
-            data = {
-                'data': {
-                    'type': 'auth/signup',
-                    'attributes': {
-                        'email': 'nijntje27@hetkonijntje.nl',
-                        'password': 'some-password'
-                    }
-                }
-            }
-            response = self.client.post(
-                self.user_create_api_url, data,
-                REMOTE_ADDR='127.0.0.1'
-            )
+            BlueBottleUserFactory.create(email='nijntje27@hetkonijntje.nl')
 
             statuses = []
             for _ in range(12):
@@ -742,9 +545,80 @@ class UserApiIntegrationTest(BluebottleTestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(len(mail.outbox), 0)
 
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_empty_password_account_creation_nobody(self):
+        """Users created without a password, e.g. through SSO, have an empty password"""
+        PasswordAuthentication.objects.update(account_creation_rules='nobody')
+        user = BlueBottleUserFactory.create()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': user.email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_no_password_account_creation_nobody(self):
+        PasswordAuthentication.objects.update(account_creation_rules='nobody')
+        user = BlueBottleUserFactory.create()
+        user.set_unusable_password()
+        user.save()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': user.email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_with_password_account_creation_nobody(self):
+        PasswordAuthentication.objects.update(account_creation_rules='nobody')
+        user = BlueBottleUserFactory.create(password='some-password')
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': user.email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+    @patch('bluebottle.bb_accounts.views.PasswordReset.throttle_classes', [])
+    def test_password_reset_no_password(self):
+        user = BlueBottleUserFactory.create()
+        user.set_unusable_password()
+        user.save()
+
+        response = self.client.post(
+            self.user_password_reset_api_url,
+            {'data': {'attributes': {'email': user.email}, 'type': 'reset-tokens'}}
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_password_reset_confirm_no_password_account_creation_nobody(self):
+        PasswordAuthentication.objects.update(account_creation_rules='nobody')
+        user = BlueBottleUserFactory.create()
+        user.set_unusable_password()
+        user.save()
+
+        token = password_reset_token_generator.make_token(user)
+        attributes = {'password': 'test-password', 'token': f'{int_to_base36(user.pk)}-{token}'}
+
+        response = self.client.post(
+            reverse('password-reset-confirm'),
+            {'data': {'attributes': attributes, 'type': 'reset-token-confirmations'}},
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()['errors'][0]['code'], 'account_creation_disabled')
+
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+
     def test_password_reset_validation(self):
         client = JSONAPITestClient()
-        token = default_token_generator.make_token(self.user_1)  # Setup: create a user.
+        token = password_reset_token_generator.make_token(self.user_1)  # Setup: create a user.
         uidb36 = int_to_base36(self.user_1.pk)
         reset_confirm_url = reverse('password-reset-confirm')
 
@@ -760,7 +634,7 @@ class UserApiIntegrationTest(BluebottleTestCase):
 
     def test_password_reset_confirm_invalid_uid(self):
         client = JSONAPITestClient()
-        token = default_token_generator.make_token(self.user_1)
+        token = password_reset_token_generator.make_token(self.user_1)
         reset_confirm_url = reverse('password-reset-confirm')
 
         for uidb36 in [int_to_base36(self.user_1.pk + 1000), 'x!y', 'z' * 20]:
@@ -817,7 +691,7 @@ class AuthLocaleMiddlewareTest(BluebottleTestCase):
     """
 
     def setUp(self):
-        super(AuthLocaleMiddlewareTest, self).setUp()
+        super().setUp()
 
         self.user_en = BlueBottleUserFactory.create()
         self.user_en.primary_language = 'en'
@@ -848,69 +722,6 @@ class AuthLocaleMiddlewareTest(BluebottleTestCase):
         self.assertTrue(response.status_code, 200)
 
 
-@httmock.urlmatch(netloc='www.google.com', path='/recaptcha/api/siteverify')
-def captcha_mock(url, request):
-    data = urllib.parse.parse_qs(request.body)
-    if data.get('response')[0] == 'test-token':
-        return json.dumps({'success': True})
-    else:
-        return {'content': json.dumps({'success': False}), 'status_code': 401}
-
-
-@override_settings(RECAPTCHA_SECRET='test-secret')
-class UserVerificationTest(BluebottleTestCase):
-    """
-    Test user verification view
-    """
-
-    def setUp(self):
-        super(UserVerificationTest, self).setUp()
-        self.user = BlueBottleUserFactory.create()
-
-        self.user_token = "JWT {0}".format(self.user.get_jwt_token())
-        self.verify_user_url = reverse('user-verification')
-
-    def test_verify(self):
-        with httmock.HTTMock(captcha_mock):
-            response = self.client.post(
-                self.verify_user_url,
-                {'token': 'test-token'},
-                HTTP_AUTHORIZATION=self.user_token
-            )
-            self.assertEqual(response.status_code, 201)
-            self.user.refresh_from_db()
-            self.assertTrue(self.user.verified)
-            self.assertEqual(response.data, {'token': u'test-token', 'id': self.user.id})
-
-    def test_verify_unauthenticated(self):
-        with httmock.HTTMock(captcha_mock):
-            response = self.client.post(
-                self.verify_user_url,
-                {'token': 'test-token'},
-            )
-
-            self.assertEqual(response.status_code, 401)
-
-    def test_verify_no_token(self):
-        with httmock.HTTMock(captcha_mock):
-            response = self.client.post(
-                self.verify_user_url,
-                HTTP_AUTHORIZATION=self.user_token
-            )
-
-            self.assertEqual(response.status_code, 400)
-
-    def test_verify_incorrect_token(self):
-        with httmock.HTTMock(captcha_mock):
-            response = self.client.post(
-                self.verify_user_url,
-                {'token': 'incorrect-token'},
-                HTTP_AUTHORIZATION=self.user_token
-            )
-
-            self.assertEqual(response.status_code, 403)
-
-
 class MemberDetailViewAPITestCase(APITestCase):
     def setUp(self):
         super().setUp()
@@ -931,7 +742,6 @@ class MemberDetailViewAPITestCase(APITestCase):
 
 
 class LoginJsonApiTestCase(BluebottleTestCase):
-
     def setUp(self):
         self.client = JSONAPITestClient()
         self.user = BlueBottleUserFactory(password='psssssst')
@@ -1032,9 +842,10 @@ class LoginJsonApiTestCase(BluebottleTestCase):
 
 
 class UserSignupTokenApiTestCase(BluebottleTestCase):
-
     def setUp(self):
+        super().setUp()
         self.client = JSONAPITestClient()
+        PasswordAuthenticationFactory.create()
         self.url = reverse('user-signup-token')
         self.data = {
             'data': {
@@ -1052,7 +863,7 @@ class UserSignupTokenApiTestCase(BluebottleTestCase):
         self.assertIsNotNone(data['data']['id'])
 
     def test_existing__user(self):
-        user = BlueBottleUserFactory.create()
+        user = BlueBottleUserFactory.create(password='some-password')
         self.data['data']['attributes']['email'] = user.email
         expected = {
             'errors': [{

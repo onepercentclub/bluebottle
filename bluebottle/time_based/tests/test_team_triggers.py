@@ -707,7 +707,7 @@ class TeamFullNotificationTriggerTestCase(BluebottleTestCase):
 
         self.team = TeamFactory.create(activity=self.activity, participant_limit=2)
         self.full_subject = f'Your team for the activity "{self.activity.title}" is full'
-        self.reopened_subject = f'Your team for the activity "{self.activity.title}" is open again'
+        self.reopened_subject = f'Your team for the activity "{self.activity.title}" has re-opened'
         mail.outbox = []
 
     def recipients(self, subject):

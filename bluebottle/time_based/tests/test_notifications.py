@@ -967,12 +967,57 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         self.message_class = CaptainTeamReopenedNotification
         self.create()
         self.assertRecipients([self.captain])
-        self.assertSubject('Your team for the activity "Save the world!" is open again')
-        self.assertBodyContains(
-            'A place has opened up in your team for the activity "Save the world!".'
+        self.assertSubject('Your team for the activity "Save the world!" has re-opened')
+        self.assertHtmlBodyContains(
+            'Your team for the activity "Save the world!" has re-opened. '
+            'New people can join your team, and you can invite or add more people.'
         )
         self.assertActionLink(self.team_link)
-        self.assertActionTitle('Open your team')
+        self.assertActionTitle('View team')
+
+    def test_captain_team_reopened_scheduled(self):
+        self.team.slots.update(
+            start=datetime(2050, 5, 2, 8, 0, tzinfo=timezone.utc),
+            duration=timedelta(hours=2),
+            is_online=True,
+            status='scheduled',
+        )
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertTeamDetails(
+            ['Team Frans Beckenbauer', 'May 2, 2050, 10 a.m. - noon (CEST)']
+        )
+
+    def test_captain_team_reopened_running(self):
+        self.team.slots.update(
+            start=datetime(2050, 5, 2, 8, 0, tzinfo=timezone.utc),
+            duration=timedelta(hours=2),
+            is_online=True,
+            status='running',
+        )
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertTeamDetails(
+            ['Team Frans Beckenbauer', 'May 2, 2050, 10 a.m. - noon (CEST)']
+        )
+
+    def test_captain_team_reopened_not_scheduled(self):
+        self.team.slots.update(start=None, duration=None)
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
+
+    def test_captain_team_reopened_cancelled_slot(self):
+        self.team.slots.update(status='cancelled')
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
+
+    def test_captain_team_reopened_without_slot(self):
+        self.team.slots.all().delete()
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
 
     def test_team_thank_you(self):
         self.message_class = TeamThankYouNotification

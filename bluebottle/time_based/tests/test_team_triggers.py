@@ -707,7 +707,7 @@ class TeamFullNotificationTriggerTestCase(BluebottleTestCase):
 
         self.team = TeamFactory.create(activity=self.activity, participant_limit=2)
         self.full_subject = f'Your team for the activity "{self.activity.title}" is full'
-        self.reopened_subject = f'Your team for the activity "{self.activity.title}" is open again'
+        self.reopened_subject = f'Your team for the activity "{self.activity.title}" has re-opened'
         mail.outbox = []
 
     def recipients(self, subject):
@@ -841,6 +841,12 @@ class TeamFullNotificationTriggerTestCase(BluebottleTestCase):
 
         self.assertEqual(self.team.slots.get().status, 'scheduled')
         self.assertReopenedSent()
+        slot = get_slot_info(self.team.slots.get())
+        body = next(
+            message.body for message in mail.outbox if message.subject == self.reopened_subject
+        )
+        self.assertIn(self.team.name, body)
+        self.assertIn(f"{slot['start_date']}, {slot['start_time']} - {slot['end_time']}", body)
 
     def test_reapply_fills_team_again(self):
         member = self.fill()

@@ -6,11 +6,5 @@
         {% blocktrans context 'platform-email' %}Your team for the activity "{{ title }}" is full. New people can no longer join your team. If a place opens up, we'll let you know.{% endblocktrans %}
     </p>
 
-    <p>
-        {{ team_name }}
-        {% if slot %}
-            <br/>
-            {{ slot.start_date }}, {{ slot.start_time }} - {{ slot.end_time }} ({{ slot.timezone }})
-        {% endif %}
-    </p>
+    {% include 'mails/messages/partial/captain_team_details.html' %}
 {% endblock %}

@@ -3,10 +3,8 @@
 
 {% block message %}
     <p>
-        {% blocktrans context 'platform-email' %}A place has opened up in your team for the activity "{{ title }}".{% endblocktrans %}
+        {% blocktrans context 'platform-email' %}Your team for the activity "{{ title }}" has re-opened. New people can join your team, and you can invite or add more people.{% endblocktrans %}
     </p>
 
-    <p>
-        {% blocktrans context 'platform-email' %}People can join your team again.{% endblocktrans %}
-    </p>
+    {% include 'mails/messages/partial/captain_team_details.html' %}
 {% endblock %}

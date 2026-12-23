@@ -14,7 +14,9 @@ from bluebottle.test.utils import BluebottleTestCase, TriggerTestCase
 from bluebottle.time_based.models import DateParticipant
 from bluebottle.time_based.messages.teams import (
     CaptainTeamDetailsChangedNotification,
+    CaptainTeamUnscheduledNotification,
     UserTeamDetailsChangedNotification,
+    UserTeamUnscheduledNotification,
 )
 from bluebottle.time_based.tests.factories import (
     TeamFactory,
@@ -287,6 +289,51 @@ class TeamScheduleSlotTriggerTestCase(BluebottleTestCase):
                 f'The date or location for your team has been changed for the activity "{self.activity.title}"',
             )
 
+    def test_unschedule_after_schedule(self):
+        self.slot.start = now() + timedelta(days=2)
+        self.slot.save()
+        mail.outbox = []
+
+        self.slot.start = None
+        self.slot.save()
+
+        self.assertStatus("new")
+        self.assertStatus("accepted", self.team)
+
+        self.assertEqual(
+            set(message.to[0] for message in mail.outbox),
+            set(member.user.email for member in self.team.team_members.all()),
+        )
+        self.assertEqual(len(mail.outbox), 4)
+        for message in mail.outbox:
+            self.assertEqual(
+                message.subject,
+                f'Your team has been unscheduled for the activity "{self.activity.title}"',
+            )
+            self.assertEqual(message.attachments, [])
+
+    def test_unschedule_full_team_after_schedule(self):
+        self.slot.start = now() + timedelta(days=2)
+        self.slot.save()
+        self.team.states.lock(save=True)
+        mail.outbox = []
+
+        self.slot.start = None
+        self.slot.save()
+
+        self.assertStatus("new")
+        self.assertStatus("full", self.team)
+        self.assertEqual(
+            set(message.to[0] for message in mail.outbox),
+            set(member.user.email for member in self.team.team_members.all()),
+        )
+        self.assertEqual(len(mail.outbox), 4)
+        for message in mail.outbox:
+            self.assertEqual(
+                message.subject,
+                f'Your team has been unscheduled for the activity "{self.activity.title}"',
+            )
+
     def test_change_start_reopen(self):
         self.test_change_start_finish()
 
@@ -334,6 +381,49 @@ class TeamScheduleSlotNotificationTriggerTestCase(TriggerTestCase):
         with self.execute():
             self.assertNotificationEffect(UserTeamDetailsChangedNotification)
             self.assertNotificationEffect(CaptainTeamDetailsChangedNotification)
+
+    def test_unschedule_after_schedule(self):
+        self.model.start = now() + timedelta(days=2)
+        self.model.save()
+
+        self.model.start = None
+
+        with self.execute():
+            self.assertNotificationEffect(UserTeamUnscheduledNotification)
+            self.assertNotificationEffect(CaptainTeamUnscheduledNotification)
+            self.assertNoNotificationEffect(UserTeamDetailsChangedNotification)
+            self.assertNoNotificationEffect(CaptainTeamDetailsChangedNotification)
+
+    def test_untick_online_without_location_after_schedule(self):
+        self.model.is_online = True
+        self.model.location = None
+        self.model.start = now() + timedelta(days=2)
+        self.model.save()
+
+        self.model.is_online = False
+
+        with self.execute():
+            self.assertNotificationEffect(UserTeamUnscheduledNotification)
+            self.assertNotificationEffect(CaptainTeamUnscheduledNotification)
+            self.assertNoNotificationEffect(UserTeamDetailsChangedNotification)
+            self.assertNoNotificationEffect(CaptainTeamDetailsChangedNotification)
+
+    def test_unschedule_finished_slot_no_unscheduled_notification(self):
+        self.model.start = now() - timedelta(days=2)
+        self.model.save()
+
+        self.model.start = None
+
+        with self.execute():
+            self.assertNoNotificationEffect(UserTeamUnscheduledNotification)
+            self.assertNoNotificationEffect(CaptainTeamUnscheduledNotification)
+
+    def test_first_schedule_no_unscheduled_notification(self):
+        self.model.start = now() + timedelta(days=2)
+
+        with self.execute():
+            self.assertNoNotificationEffect(UserTeamUnscheduledNotification)
+            self.assertNoNotificationEffect(CaptainTeamUnscheduledNotification)
 
 
 class DateActivitySlotTriggerTestCase(BluebottleTestCase):

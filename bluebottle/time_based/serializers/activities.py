@@ -481,6 +481,15 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
         ).values('team').annotate(size=Count('pk')).order_by('-size').values_list('size', flat=True).first()
         return largest or 0
 
+    teams_with_own_participant_limit = serializers.SerializerMethodField()
+
+    def get_teams_with_own_participant_limit(self, obj):
+        return obj.teams.filter(
+            participant_limit__isnull=False
+        ).exclude(
+            status__in=['rejected', 'withdrawn', 'cancelled', 'removed']
+        ).count()
+
     def validate_team_participant_limit(self, value):
         if value is not None:
             MinValueValidator(0)(value)
@@ -505,6 +514,7 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
             "team_activity",
             "team_participant_limit",
             "largest_team_size",
+            "teams_with_own_participant_limit",
             "teams",
             "my_interest",
             "interests",

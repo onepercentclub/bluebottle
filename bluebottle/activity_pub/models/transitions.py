@@ -1,6 +1,7 @@
 from django.db import models
 
 from bluebottle.activity_pub.models.activities import Activity
+from bluebottle.activity_pub.models.organization_links import OrganizationLink
 from bluebottle.fsm.state import TransitionNotPossible
 
 
@@ -39,7 +40,20 @@ class Transition(Activity):
 
 
 class Delete(Transition):
+    @property
+    def has_target(self):
+        if isinstance(self.object, OrganizationLink):
+            return True
+        return super().has_target
+
     def transition(self):
+        if isinstance(self.object, OrganizationLink):
+            # Only the platform that requested the link may remove it
+            requester = self.object.requester
+            if requester and requester.pk == self.actor_id:
+                self.object.revoke()
+            return
+
         if self.object.adopted:
             self.object.adopted.states.cancel(save=True)
 

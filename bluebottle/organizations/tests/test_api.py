@@ -10,6 +10,8 @@ from django.utils.timezone import now
 from moneyed import Money
 from rest_framework import status
 
+from bluebottle.activity_pub.tests.test_handprints import SDG_IMPACT, HandprintMixin
+from bluebottle.activity_pub.tests.test_organization_links import SHP
 from bluebottle.collect.tests.factories import CollectActivityFactory, CollectContributorFactory
 from bluebottle.deeds.tests.factories import DeedFactory, DeedParticipantFactory
 from bluebottle.funding.tests.factories import DonorFactory, FundingFactory
@@ -465,3 +467,64 @@ class ManageOrganizationDetailTestCase(OrganizationsEndpointTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('stats', response.json()['data']['meta'])
+
+
+class OrganizationHandprintsTestCase(HandprintMixin, BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client = JSONAPITestClient()
+        self.link = self.receive_link()
+        self.url = reverse('organization_detail', kwargs={'pk': self.organization.pk})
+        self.organization_without_link = OrganizationFactory.create()
+
+        self.receive_handprint(
+            id=f'{SHP}/ap/handprints/2024', name='Social Handprint 2024', year=2024,
+            verifiedAt='2025-10-02T09:00:00Z', totalImpact=1000,
+            sdgImpact=[{'sdg': 1, 'value': 1000, 'indicators': [{'name': 'a', 'choices': ['b'], 'value': 1000}]}],
+        )
+        self.receive_handprint()
+        self.receive_handprint(
+            id=f'{SHP}/ap/handprints/2025-early', verifiedAt='2026-01-02T09:00:00Z',
+        )
+
+    def get_handprints(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.json()['data']['meta']['handprints']
+
+    def test_pending_link(self):
+        self.assertEqual(self.get_handprints(), [])
+
+    def test_accepted_link(self):
+        self.link.accept()
+
+        handprints = self.get_handprints()
+
+        self.assertEqual(
+            [(handprint['year'], handprint['verifiedAt']) for handprint in handprints],
+            [(2025, '2026-10-02T09:00:00Z'), (2025, '2026-01-02T09:00:00Z'), (2024, '2025-10-02T09:00:00Z')]
+        )
+        self.assertEqual(handprints[0], {
+            'year': 2025,
+            'name': 'Social Handprint 2025',
+            'verifiedAt': '2026-10-02T09:00:00Z',
+            'currency': 'EUR',
+            'totalImpact': 184500,
+            'sdgImpact': SDG_IMPACT,
+        })
+        self.assertEqual(
+            handprints[2]['sdgImpact'],
+            [{'sdg': 1, 'value': 1000, 'indicators': [{'name': 'a', 'choices': ['b'], 'value': 1000}]}]
+        )
+
+    def test_other_organization(self):
+        self.link.accept()
+        self.url = reverse('organization_detail', kwargs={'pk': self.organization_without_link.pk})
+
+        self.assertEqual(self.get_handprints(), [])
+
+    def test_revoked_link(self):
+        self.link.accept()
+        self.link.revoke()
+
+        self.assertEqual(self.get_handprints(), [])

@@ -4,6 +4,7 @@ from django.db import connection
 from rest_framework import generics, status, response
 
 from bluebottle.activity_pub.authentication import HTTPSignatureAuthentication
+from bluebottle.activity_pub.exceptions import ActivityNotStored
 from bluebottle.activity_pub.models import (
     ActivityPubModel, Inbox
 )
@@ -44,6 +45,8 @@ def create_task(request, tenant):
 
         try:
             serializer.save()
+        except ActivityNotStored as e:
+            logger.info(f'Inbox activity not stored: {e}')
         except TypeError as e:
             print(f'Exception while saving to inbox: {e}')
 

@@ -9,7 +9,7 @@ from bluebottle.initiatives.tests.factories import (
 from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import BluebottleTestCase, TriggerTestCase
-from bluebottle.time_based.messages import TeamParticipantRemovedNotification
+from bluebottle.time_based.messages import TeamParticipantRemovedNotification, get_slot_info
 from bluebottle.time_based.messages.teams import (
     ManagerTeamRemovedNotification,
     UserTeamMemberScheduledNotification,
@@ -860,6 +860,10 @@ class TeamFullNotificationTriggerTestCase(BluebottleTestCase):
         self.team.refresh_from_db()
         self.assertEqual(self.team.status, 'full')
         self.assertFullSent()
+        slot = get_slot_info(self.team.slots.get())
+        body = next(message.body for message in mail.outbox if message.subject == self.full_subject)
+        self.assertIn(self.team.name, body)
+        self.assertIn(f"{slot['start_date']}, {slot['start_time']} - {slot['end_time']}", body)
 
     def test_accept_full_team(self):
         activity = ScheduleActivityFactory.create(

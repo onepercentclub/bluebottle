@@ -942,6 +942,21 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         self.create()
         self.assertTeamDetails(['Team Frans Beckenbauer'])
 
+    def test_captain_team_full_running(self):
+        self.schedule_slot()
+        self.slot.states.start(save=True)
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertTeamDetails(
+            ['Team Frans Beckenbauer', 'May 2, 2050, 10 a.m. - noon (CEST)']
+        )
+
+    def test_captain_team_full_without_slot(self):
+        self.team.slots.all().delete()
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
+
     def test_captain_team_reopened(self):
         self.message_class = CaptainTeamReopenedNotification
         self.create()

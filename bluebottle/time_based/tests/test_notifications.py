@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from bluebottle.activities.messages.activity_manager import (
     ActivityRejectedNotification, ActivityCancelledNotification,
@@ -862,6 +862,12 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         super().setUp()
         self.obj = self.team
 
+    def assertTeamDetails(self, lines):
+        paragraphs = [
+            list(paragraph.stripped_strings) for paragraph in self._html.find_all('p')
+        ]
+        self.assertIn(lines, paragraphs)
+
     def test_manager_team_removed(self):
         self.message_class = ManagerTeamRemovedNotification
         self.create()
@@ -902,16 +908,60 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         self.assertActionLink(self.team_link)
         self.assertActionTitle('View team')
 
+    def schedule_slot(self):
+        self.slot.start = datetime(2050, 5, 2, 8, 0, tzinfo=timezone.utc)
+        self.slot.duration = timedelta(hours=2)
+        self.slot.is_online = True
+        self.slot.save()
+
     def test_captain_team_full(self):
         self.message_class = CaptainTeamFullNotification
         self.create()
         self.assertRecipients([self.captain])
         self.assertSubject('Your team for the activity "Save the world!" is full')
-        self.assertBodyContains(
-            'Your team for the activity "Save the world!" has reached its participant limit.'
+        self.assertHtmlBodyContains(
+            'Your team for the activity "Save the world!" is full. '
+            'New people can no longer join your team. '
+            'If a place opens up, we\'ll let you know.'
         )
+        self.assertBodyNotContains('participant limit')
         self.assertActionLink(self.team_link)
-        self.assertActionTitle('Open your team')
+        self.assertActionTitle('View team')
+
+    def test_captain_team_full_scheduled(self):
+        self.schedule_slot()
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertTeamDetails(
+            ['Team Frans Beckenbauer', 'May 2, 2050, 10 a.m. - noon (CEST)']
+        )
+
+    def test_captain_team_full_not_scheduled(self):
+        self.team.slots.update(start=None, duration=None)
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
+
+    def test_captain_team_full_incomplete_slot(self):
+        self.assertEqual(self.slot.status, 'new')
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
+
+    def test_captain_team_full_running(self):
+        self.schedule_slot()
+        self.slot.states.start(save=True)
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertTeamDetails(
+            ['Team Frans Beckenbauer', 'May 2, 2050, 10 a.m. - noon (CEST)']
+        )
+
+    def test_captain_team_full_without_slot(self):
+        self.team.slots.all().delete()
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
 
     def test_captain_team_reopened(self):
         self.message_class = CaptainTeamReopenedNotification

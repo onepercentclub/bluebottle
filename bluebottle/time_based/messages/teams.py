@@ -54,9 +54,23 @@ class ManagerTeamWithdrewNotification(ManagerTeamNotification):
 
 
 class CaptainTeamNotification(TeamNotification):
+    context = {
+        **TeamNotification.context,
+        "team_name": "name",
+    }
+
+    action_title = pgettext("platform-email", "View team")
+
     def get_recipients(self):
         """team captain"""
         return [self.obj.user]
+
+    def get_context(self, recipient):
+        context = super().get_context(recipient)
+        slot = self.obj.slots.filter(status__in=["scheduled", "running"]).first()
+        if slot:
+            context["slot"] = get_slot_info(slot)
+        return context
 
     class Meta:
         abstract = True
@@ -69,19 +83,6 @@ class CaptainTeamFullNotification(CaptainTeamNotification):
 
     subject = pgettext("platform-email", 'Your team for the activity "{title}" is full')
     template = "messages/teams/captain_team_full"
-    context = {
-        **CaptainTeamNotification.context,
-        "team_name": "name",
-    }
-
-    action_title = pgettext("platform-email", "View team")
-
-    def get_context(self, recipient):
-        context = super().get_context(recipient)
-        slot = self.obj.slots.filter(status__in=["scheduled", "running"]).first()
-        if slot:
-            context["slot"] = get_slot_info(slot)
-        return context
 
 
 class CaptainTeamReopenedNotification(CaptainTeamNotification):
@@ -91,19 +92,6 @@ class CaptainTeamReopenedNotification(CaptainTeamNotification):
 
     subject = pgettext("platform-email", 'Your team for the activity "{title}" has re-opened')
     template = "messages/teams/captain_team_reopened"
-    context = {
-        **CaptainTeamNotification.context,
-        "team_name": "name",
-    }
-
-    action_title = pgettext("platform-email", "View team")
-
-    def get_context(self, recipient):
-        context = super().get_context(recipient)
-        slot = self.obj.slots.filter(status__in=["scheduled", "running"]).first()
-        if slot:
-            context["slot"] = get_slot_info(slot)
-        return context
 
 
 class UserTeamNotification(BaseParticipantNotification):

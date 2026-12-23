@@ -942,6 +942,12 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         self.create()
         self.assertTeamDetails(['Team Frans Beckenbauer'])
 
+    def test_captain_team_full_incomplete_slot(self):
+        self.assertEqual(self.slot.status, 'new')
+        self.message_class = CaptainTeamFullNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
+
     def test_captain_team_full_running(self):
         self.schedule_slot()
         self.slot.states.start(save=True)

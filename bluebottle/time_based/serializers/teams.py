@@ -18,6 +18,7 @@ from bluebottle.fsm.serializers import (
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import Member, MemberPlatformSettings
 from bluebottle.time_based.models import Team, TeamMember, ScheduleActivity
+from bluebottle.time_based.permissions import is_activity_manager
 from bluebottle.scim.models import SCIMPlatformSettings
 from bluebottle.utils.permissions import IsOwner
 from bluebottle.utils.serializers import ResourcePermissionField
@@ -94,8 +95,7 @@ class TeamSerializer(ModelSerializer):
     effective_participant_limit = serializers.IntegerField(read_only=True)
 
     def _can_set_participant_limit(self, activity):
-        user = self.context['request'].user
-        return user.is_staff or user.is_superuser or user in activity.owners
+        return is_activity_manager(self.context['request'].user, activity)
 
     def get_can_set_participant_limit(self, obj):
         return self._can_set_participant_limit(obj.activity)

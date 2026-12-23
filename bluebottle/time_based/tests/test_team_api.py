@@ -253,6 +253,16 @@ class RelatedTeamListAPIViewTestCase(APITestCase):
         for team in self.teams[1:]:
             self.assertEqual(attributes[str(team.pk)]['participant-count'], 1)
 
+    def test_included_activity_has_no_largest_team_size(self):
+        self.perform_get(self.activity.owner)
+        self.assertStatus(200)
+
+        activity = next(
+            resource for resource in self.response.json()['included']
+            if resource['type'] == 'activities/time-based/schedules'
+        )
+        self.assertIsNone(activity['attributes']['largest-team-size'])
+
     def test_counts_participants_in_one_query(self):
         with CaptureQueriesContext(connection) as queries:
             self.perform_get(self.user)

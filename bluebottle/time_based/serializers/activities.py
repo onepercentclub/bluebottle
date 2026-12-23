@@ -30,8 +30,13 @@ from bluebottle.time_based.models import (
     DateActivity,
     RegisteredDateActivity,
     Interest,
+    TeamMember,
 )
-from bluebottle.time_based.permissions import CanExportParticipantsPermission
+from bluebottle.time_based.states.teams import TeamStateMachine
+from bluebottle.time_based.permissions import (
+    CanExportParticipantsPermission,
+    is_activity_manager,
+)
 from bluebottle.time_based.serializers.interest_link_field import (
     InterestLinkField,
     remove_interests_field_for_non_managers,
@@ -447,6 +452,35 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
         related_link_url_kwarg='activity_id',
     )
 
+    largest_team_size = serializers.SerializerMethodField()
+
+    def _is_detail_of(self, obj):
+        view = self.context.get('view')
+        return (
+            getattr(view, 'serializer_class', None) is type(self)
+            and str(getattr(view, 'kwargs', {}).get('pk')) == str(obj.pk)
+        )
+
+    def get_largest_team_size(self, obj):
+        if (
+            obj.team_activity != 'teams'
+            or not self._is_detail_of(obj)
+            or not is_activity_manager(self.context['request'].user, obj)
+        ):
+            return None
+        lockable_statuses = [
+            TeamStateMachine.accepted.value,
+            TeamStateMachine.scheduled.value,
+            TeamStateMachine.full.value,
+        ]
+        largest = TeamMember.objects.filter(
+            status='active',
+            team__activity=obj,
+            team__participant_limit__isnull=True,
+            team__status__in=lockable_statuses,
+        ).values('team').annotate(size=Count('pk')).order_by('-size').values_list('size', flat=True).first()
+        return largest or 0
+
     teams_with_own_participant_limit = serializers.SerializerMethodField()
 
     def get_teams_with_own_participant_limit(self, obj):
@@ -479,6 +513,7 @@ class ScheduleActivitySerializer(TimeBasedBaseSerializer):
             "location_hint",
             "team_activity",
             "team_participant_limit",
+            "largest_team_size",
             "teams_with_own_participant_limit",
             "teams",
             "my_interest",

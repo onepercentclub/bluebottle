@@ -61,6 +61,19 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.perform_get(self.user)
         self.assertAttribute('captain-email', None)
 
+    def fill_team(self):
+        self.team.participant_limit = 1
+        self.team.save()
+
+    def get_with_invite_code(self, invite_code):
+        self.url = f'{self.url}?invite_code={invite_code}'
+        self.perform_get(self.user)
+
+    def test_invitee_of_full_team_captain_email(self):
+        self.fill_team()
+        self.get_with_invite_code(self.team.invite_code)
+        self.assertAttribute('captain-email', self.captain.email)
+
     def patch_team(self, user, attributes):
         self.response = self.client.patch(
             self.url,

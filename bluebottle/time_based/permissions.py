@@ -12,6 +12,14 @@ from bluebottle.utils.permissions import (
 )
 
 
+def is_activity_manager(user, activity):
+    if not user.is_authenticated:
+        return False
+    if user.is_staff or user.is_superuser:
+        return True
+    return activity is not None and user in activity.owners
+
+
 class TeamMemberPermission(ResourceOwnerPermission):
     def has_object_action_permission(self, action, user, obj):
         try:

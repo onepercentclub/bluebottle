@@ -163,7 +163,7 @@ class BaseRelatedTransitionEffect(Effect):
 
     def pre_save(self, effects):
         for instance in self.instances:
-            if instance:
+            if instance and hasattr(instance, self.transition_effect_class.field):
                 effect = self.transition_effect_class(
                     instance, parent=self.instance, **self.options
                 )

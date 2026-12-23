@@ -994,6 +994,12 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
         self.create()
         self.assertTeamDetails(['Team Frans Beckenbauer'])
 
+    def test_captain_team_reopened_cancelled_slot(self):
+        self.team.slots.update(status='cancelled')
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertTeamDetails(['Team Frans Beckenbauer'])
+
     def test_captain_team_reopened_without_slot(self):
         self.team.slots.all().delete()
         self.message_class = CaptainTeamReopenedNotification

@@ -9,6 +9,8 @@ from bluebottle.time_based.messages import get_slot_info
 class TeamNotification(TransitionMessage):
     context = {
         "title": "activity.title",
+        "name": "user.full_name",
+        "team_name": "name",
     }
 
     @property
@@ -22,11 +24,6 @@ class TeamNotification(TransitionMessage):
 
 
 class ManagerTeamNotification(TeamNotification):
-    context = {
-        **TeamNotification.context,
-        "name": "user.full_name",
-    }
-
     def get_recipients(self):
         """manager"""
         return [self.obj.activity.owner]
@@ -54,11 +51,6 @@ class ManagerTeamWithdrewNotification(ManagerTeamNotification):
 
 
 class CaptainTeamNotification(TeamNotification):
-    context = {
-        **TeamNotification.context,
-        "team_name": "name",
-    }
-
     action_title = pgettext("platform-email", "View team")
 
     def get_recipients(self):

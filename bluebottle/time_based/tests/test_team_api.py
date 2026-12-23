@@ -19,7 +19,13 @@ from bluebottle.time_based.tests.factories import (
 
 class FullTeamErrorMixin:
     def assertFullError(self):
-        self.assertIn('full', [error.get('code') for error in self.response.json()['errors']])
+        self.assertIn(
+            {'code': 'full', 'detail': 'Team is full'},
+            [
+                {'code': error.get('code'), 'detail': error.get('detail')}
+                for error in self.response.json()['errors']
+            ]
+        )
 
 
 class TeamDetailAPIViewTestCase(APITestCase):

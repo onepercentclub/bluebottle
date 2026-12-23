@@ -65,14 +65,26 @@ class TeamDetailAPIViewTestCase(APITestCase):
         self.team.participant_limit = 1
         self.team.save()
 
-    def get_with_invite_code(self, invite_code):
-        self.url = f'{self.url}?invite_code={invite_code}'
-        self.perform_get(self.user)
+    def get_with_invite_code(self, user, invite_code):
+        self.perform_get(user, query={'invite_code': str(invite_code)})
 
     def test_invitee_of_full_team_captain_email(self):
         self.fill_team()
-        self.get_with_invite_code(self.team.invite_code)
+        self.get_with_invite_code(self.user, self.team.invite_code)
         self.assertAttribute('captain-email', self.captain.email)
+
+    def test_anonymous_invitee_of_full_team_captain_email(self):
+        self.fill_team()
+        self.get_with_invite_code(None, self.team.invite_code)
+        self.assertStatus(200)
+        self.assertAttribute('captain-email', self.captain.email)
+
+    def test_anonymous_invitee_of_full_team_on_closed_platform(self):
+        self.fill_team()
+        with self.closed_site():
+            self.get_with_invite_code(None, self.team.invite_code)
+        self.assertStatus(401)
+        self.assertNotContains(self.response, self.captain.email, status_code=401)
 
     def test_full_team_captain_email_hidden_without_invite_code(self):
         self.fill_team()
@@ -81,11 +93,12 @@ class TeamDetailAPIViewTestCase(APITestCase):
 
     def test_full_team_captain_email_hidden_with_other_invite_code(self):
         self.fill_team()
-        self.get_with_invite_code(TeamFactory.create(activity=self.activity).invite_code)
+        other_team = TeamFactory.create(activity=self.activity)
+        self.get_with_invite_code(self.user, other_team.invite_code)
         self.assertAttribute('captain-email', None)
 
     def test_invitee_of_open_team_captain_email_hidden(self):
-        self.get_with_invite_code(self.team.invite_code)
+        self.get_with_invite_code(self.user, self.team.invite_code)
         self.assertAttribute('captain-email', None)
 
     def patch_team(self, user, attributes):

@@ -841,6 +841,12 @@ class TeamFullNotificationTriggerTestCase(BluebottleTestCase):
 
         self.assertEqual(self.team.slots.get().status, 'scheduled')
         self.assertReopenedSent()
+        slot = get_slot_info(self.team.slots.get())
+        body = next(
+            message.body for message in mail.outbox if message.subject == self.reopened_subject
+        )
+        self.assertIn(self.team.name, body)
+        self.assertIn(f"{slot['start_date']}, {slot['start_time']} - {slot['end_time']}", body)
 
     def test_reapply_fills_team_again(self):
         member = self.fill()

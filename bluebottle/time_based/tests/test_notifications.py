@@ -988,6 +988,19 @@ class TeamMessagesNotificationTestCase(TeamNotificationTestCase):
             ['Team Frans Beckenbauer', 'May 2, 2050, 10 a.m. - noon (CEST)']
         )
 
+    def test_captain_team_reopened_running(self):
+        self.team.slots.update(
+            start=datetime(2050, 5, 2, 8, 0, tzinfo=timezone.utc),
+            duration=timedelta(hours=2),
+            is_online=True,
+            status='running',
+        )
+        self.message_class = CaptainTeamReopenedNotification
+        self.create()
+        self.assertTeamDetails(
+            ['Team Frans Beckenbauer', 'May 2, 2050, 10 a.m. - noon (CEST)']
+        )
+
     def test_captain_team_reopened_not_scheduled(self):
         self.team.slots.update(start=None, duration=None)
         self.message_class = CaptainTeamReopenedNotification

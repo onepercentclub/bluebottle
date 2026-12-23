@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django.core import mail
+from django.utils.timezone import now
 
 from bluebottle.initiatives.tests.factories import (
     InitiativeFactory,
@@ -137,6 +140,47 @@ class TeamTriggerTestCase(BluebottleTestCase):
             self.team.team_members.get().participants.get().contributions.get().status,
             "failed",
         )
+
+    def test_restore_team_with_finished_slot(self):
+        slot = self.team.slots.get()
+        slot.start = now() - timedelta(days=2)
+        slot.save()
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, "succeeded")
+
+        self.team.states.cancel(save=True)
+        self.assertEqual(self.team.status, "cancelled")
+
+        self.team.states.restore(save=True)
+        self.team.refresh_from_db()
+
+        self.assertEqual(self.team.slots.get().status, "finished")
+        self.assertEqual(self.team.status, "succeeded")
+
+    def test_restore_team_with_scheduled_slot(self):
+        slot = self.team.slots.get()
+        slot.start = now() + timedelta(days=2)
+        slot.save()
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.status, "scheduled")
+
+        self.team.states.cancel(save=True)
+        self.assertEqual(self.team.status, "cancelled")
+        self.assertEqual(self.team.slots.get().status, "cancelled")
+
+        self.team.states.restore(save=True)
+        self.team.refresh_from_db()
+
+        self.assertEqual(self.team.slots.get().status, "scheduled")
+        self.assertEqual(self.team.status, "scheduled")
+
+    def test_restore_team_without_scheduled_slot(self):
+        self.team.states.cancel(save=True)
+        self.team.states.restore(save=True)
+        self.team.refresh_from_db()
+
+        self.assertEqual(self.team.slots.get().status, "new")
+        self.assertEqual(self.team.status, "new")
 
     def test_withdraw(self):
         self.team.states.withdraw(save=True)

@@ -1,25 +1,41 @@
-from rest_framework import filters
-
-from bluebottle.utils.permissions import (
-    IsAuthenticated, IsOwnerOrReadOnly, IsOwner, TenantConditionalOpenClose
-)
-
-from rest_framework_json_api.pagination import JsonApiPageNumberPagination
-from rest_framework_json_api.parsers import JSONParser
-from rest_framework_json_api.views import AutoPrefetchMixin
-
-from rest_framework_jwt.authentication import JSONWebTokenAuthentication
-
-
 from bluebottle.bluebottle_drf2.renderers import BluebottleJSONAPIRenderer
-from bluebottle.utils.views import CreateAPIView, ListCreateAPIView, RetrieveUpdateAPIView
-
-from bluebottle.organizations.serializers import (
-    OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer
-)
+from bluebottle.bluebottle_drf2.renderers import ElasticSearchJSONAPIRenderer
+from bluebottle.files.views import ImageContentView
+from bluebottle.organizations.filters import OrganizationSearchFilter
 from bluebottle.organizations.models import (
     Organization, OrganizationContact
 )
+from bluebottle.organizations.models import (
+    OrganizationMember
+)
+from bluebottle.organizations.permissions import (
+    IsOrganizationManagerOrStaff, IsOrganizationMemberOrStaff
+)
+from bluebottle.organizations.serializers import (
+    OrganizationImageSerializer, OrganizationLogoSerializer, OrganizationMemberCreateSerializer,
+    OrganizationMemberSerializer,
+    OrganizationPreviewSerializer
+)
+from bluebottle.organizations.serializers import (
+    OrganizationSerializer, OrganizationDetailSerializer, OrganizationContactSerializer
+)
+from bluebottle.organizations.utils import get_dashboard
+from bluebottle.updates.permissions import IsStaffMember
+from bluebottle.utils.permissions import (
+    OneOf, IsAuthenticated, IsOwnerOrReadOnly, IsOwner, TenantConditionalOpenClose
+)
+from bluebottle.utils.views import CreateAPIView, RetrieveUpdateAPIView
+from bluebottle.utils.views import (
+    ListAPIView, JsonApiViewMixin, JsonApiElasticSearchPagination, )
+from rest_framework import filters
+from rest_framework import generics
+from rest_framework import response
+from rest_framework.exceptions import ValidationError
+from rest_framework.renderers import JSONRenderer
+from rest_framework_json_api.pagination import JsonApiPageNumberPagination
+from rest_framework_json_api.parsers import JSONParser
+from rest_framework_json_api.views import AutoPrefetchMixin
+from rest_framework_jwt.authentication import JSONWebTokenAuthentication
 
 
 class OrganizationPagination(JsonApiPageNumberPagination):
@@ -51,43 +67,93 @@ class OrganizationContactDetail(AutoPrefetchMixin, RetrieveUpdateAPIView):
     )
 
 
-class OrganizationSearchFilter(filters.SearchFilter):
-    search_param = "filter[search]"
-
-
-class OrganizationList(AutoPrefetchMixin, ListCreateAPIView):
+class OrganizationPreviewList(JsonApiViewMixin, ListAPIView):
+    serializer_class = OrganizationPreviewSerializer
     model = Organization
-    queryset = Organization.objects.all()
-    serializer_class = OrganizationSerializer
-    pagination_class = OrganizationPagination
+    pagination_class = JsonApiElasticSearchPagination
+    renderer_classes = (ElasticSearchJSONAPIRenderer,)
 
-    filter_backends = (OrganizationSearchFilter, )
+    def list(self, request, *args, **kwargs):
+        result = self.filter_queryset(None)
 
-    search_fields = ['name']
+        page = self.paginate_queryset(result)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
 
-    permission_classes = (IsAuthenticated,)
-    renderer_classes = (BluebottleJSONAPIRenderer, )
-    parser_classes = (JSONParser, )
+        serializer = self.get_serializer(result, many=True)
+        return response.Response(serializer.data)
 
-    authentication_classes = (
-        JSONWebTokenAuthentication,
+    filter_backends = (
+        OrganizationSearchFilter,
     )
 
-    prefetch_for_includes = {
-        'owner': ['owner'],
-    }
+    permission_classes = (
+        TenantConditionalOpenClose,
+        OneOf(IsOwnerOrReadOnly, IsStaffMember),
+    )
 
 
-class OrganizationDetail(AutoPrefetchMixin, RetrieveUpdateAPIView):
+class OrganizationList(JsonApiViewMixin, CreateAPIView):
+    model = Organization
+    queryset = Organization.objects.filter(archived=False)
+    serializer_class = OrganizationSerializer
+    permission_classes = (IsAuthenticated,)
+
+
+class OrganizationDetail(JsonApiViewMixin, RetrieveUpdateAPIView):
     model = Organization
     queryset = Organization.objects.all()
     serializer_class = OrganizationDetailSerializer
     permission_classes = (
         TenantConditionalOpenClose,
-        IsOwnerOrReadOnly,
+        OneOf(IsOwnerOrReadOnly, IsOrganizationMemberOrStaff),
     )
-    renderer_classes = (BluebottleJSONAPIRenderer, )
-    parser_classes = (JSONParser, )
-    authentication_classes = (
-        JSONWebTokenAuthentication,
-    )
+
+
+class OrganizationDashboard(generics.RetrieveAPIView):
+    model = Organization
+    queryset = Organization.objects.all()
+    renderer_classes = (JSONRenderer,)
+    authentication_classes = (JSONWebTokenAuthentication,)
+    permission_classes = (IsAuthenticated, IsOrganizationMemberOrStaff)
+
+    def retrieve(self, request, *args, **kwargs):
+        return response.Response(get_dashboard(self.get_object()))
+
+
+class OrganizationImage(ImageContentView):
+    queryset = Organization.objects
+    field = 'image'
+    allowed_sizes = OrganizationImageSerializer.sizes
+
+
+class OrganizationLogo(ImageContentView):
+    queryset = Organization.objects
+    field = 'logo'
+    allowed_sizes = OrganizationLogoSerializer.sizes
+
+
+class OrganizationMemberList(JsonApiViewMixin, generics.CreateAPIView):
+    model = OrganizationMember
+    queryset = OrganizationMember.objects.all()
+    serializer_class = OrganizationMemberCreateSerializer
+    permission_classes = (IsAuthenticated,)
+
+
+class OrganizationMemberDetail(JsonApiViewMixin, generics.DestroyAPIView):
+    model = OrganizationMember
+    queryset = OrganizationMember.objects.all()
+    serializer_class = OrganizationMemberSerializer
+    permission_classes = (IsAuthenticated, IsOrganizationManagerOrStaff)
+
+    def perform_destroy(self, instance):
+        is_last_manager = (
+            instance.role == OrganizationMember.Roles.manager and
+            not instance.organization.members.filter(
+                role=OrganizationMember.Roles.manager
+            ).exclude(pk=instance.pk).exists()
+        )
+        if is_last_manager:
+            raise ValidationError('The last manager of an organisation cannot be removed.')
+        instance.delete()

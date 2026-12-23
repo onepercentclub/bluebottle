@@ -253,6 +253,12 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
             yield self.initiative.owner
             for manager in self.initiative.activity_managers.all():
                 yield manager
+        organization = self.organization
+        if organization is None and self.initiative:
+            organization = self.initiative.organization
+        if organization:
+            for membership in organization.members.select_related('member'):
+                yield membership.member
 
     @property
     def succeeded_contributor_count(self):
@@ -335,6 +341,11 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
 
         if not self.owner_id and self.initiative:
             self.owner = self.initiative.owner
+
+        # Only on creation. An activity adopted from another platform is owned by the adopter's default
+        # owner, so it must not get that owner's organisation.
+        if not self.pk and not self.organization_id and not self.host_organization_id and self.owner_id:
+            self.organization = self.owner.organization
 
         super(Activity, self).save(**kwargs)
 

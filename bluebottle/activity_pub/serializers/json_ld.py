@@ -1,4 +1,7 @@
+from django.db import connection
+
 from rest_framework import serializers
+from rest_framework.reverse import reverse
 from rest_framework.relations import RelatedField
 
 from bluebottle.activity_pub.clients import client
@@ -14,8 +17,10 @@ from bluebottle.activity_pub.models import (
     Person,
     PublicKey,
     Create,
+    Tombstone,
     Reject,
     Update,
+    Move,
     Delete,
     Start,
     Cancel,
@@ -34,6 +39,7 @@ from bluebottle.activity_pub.models import (
 )
 from bluebottle.activity_pub.serializers.base import BaseActivityPubSerializer
 from bluebottle.activity_pub.serializers.relations import RelatedResourceField
+from bluebottle.activity_pub.serializers.fields import ActivityPubIdField
 from bluebottle.activity_pub.utils import is_local
 from bluebottle.activity_pub.serializers.fields import TypeField, IdentifierField
 
@@ -480,6 +486,16 @@ class UpdateSerializer(BaseActivitySerializer):
         return super().to_internal_value(data)
 
 
+class MoveSerializer(BaseActivitySerializer):
+    type = TypeField('Move')
+    object = RelatedResourceField(type=('Organization', 'Person', ))
+    target = RelatedResourceField(type=('Organization', 'Person', ))
+
+    class Meta(BaseActivitySerializer.Meta):
+        model = Move
+        fields = BaseActivitySerializer.Meta.fields + ('target', )
+
+
 class DeleteSerializer(BaseActivitySerializer):
     type = TypeField('Delete')
     object = RelatedResourceField(
@@ -545,7 +561,26 @@ class LockSerializer(BaseActivitySerializer):
         model = Lock
 
 
-class JoinSerializer(BaseActivitySerializer):
+class TombStoneIdField(ActivityPubIdField):
+    def __init__(self, *args, **kwargs):
+        serializers.CharField.__init__(self, source='*', read_only=True)
+
+    def to_representation(self, instance):
+        return connection.tenant.build_absolute_url(
+            reverse('json-ld:resource', args=(instance.former_type.lower(), instance.pk, ))
+        )
+
+
+class TombstoneSerializer(BaseActivityPubSerializer):
+    id = TombStoneIdField()
+    type = TypeField('Tombstone')
+
+    class Meta(BaseActivityPubSerializer.Meta):
+        model = Tombstone
+        fields = BaseActivityPubSerializer.Meta.fields + ('former_type', )
+
+
+class JoinSerializer(BaseActivityPubSerializer):
     type = TypeField('Join')
     object = RelatedResourceField(
         type=(

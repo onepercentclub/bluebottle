@@ -3,15 +3,9 @@ import datetime
 import json
 from datetime import timedelta
 
-from django.contrib.admin.sites import AdminSite
-from django.contrib.gis.geos import Point
-from django.test import RequestFactory
-from django.urls import reverse
-from django.utils.timezone import now
-
 from bluebottle.activity_pub.tests.factories import DoGoodEventFactory
-from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.bluebottle_dashboard.utils import get_menu_items
+from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.files.tests.factories import PrivateDocumentFactory
 from bluebottle.fsm.effects import TransitionEffect
 from bluebottle.geo.models import Geolocation
@@ -41,6 +35,11 @@ from bluebottle.time_based.tests.factories import (
     TimeContributionFactory,
 )
 from bluebottle.time_based.triggers.contributions import should_succeed_instantly
+from django.contrib.admin.sites import AdminSite
+from django.contrib.gis.geos import Point
+from django.test import RequestFactory
+from django.urls import reverse
+from django.utils.timezone import now
 
 
 class InterestAdminInlineTestCase(BluebottleAdminTestCase):

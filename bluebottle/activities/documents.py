@@ -657,14 +657,15 @@ class ActivityDocument(Document):
             return None
 
         org = instance.host_organization
+        logo = org.logo.file if org.logo else None
         logo_url = None
         if (
-            org.logo
-            and org.logo.name
-            and org.logo.storage.exists(org.logo.name)
+            logo
+            and logo.name
+            and logo.storage.exists(logo.name)
         ):
             try:
-                logo_url = tenant_url(org.logo.url)
+                logo_url = tenant_url(logo.url)
             except (ValueError, AttributeError, FileNotFoundError):
                 logo_url = None
 

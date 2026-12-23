@@ -1,11 +1,12 @@
 import logging
 
 from django.db import connection
+from parler.admin import HttpResponseRedirect
 from rest_framework import generics, status, response
 
 from bluebottle.activity_pub.authentication import HTTPSignatureAuthentication
 from bluebottle.activity_pub.models import (
-    ActivityPubModel, Inbox
+    ActivityPubModel, Inbox, Tombstone
 )
 from bluebottle.activity_pub.parsers import JSONLDParser
 from bluebottle.activity_pub.permissions import InboxPermission, ActivityPubPermission
@@ -23,12 +24,22 @@ class JSONLDView(generics.RetrieveAPIView):
     authentication_classes = [HTTPSignatureAuthentication]
     permission_classes = [ActivityPubPermission]
     serializer_class = ActivityPubSerializer
+
     queryset = ActivityPubModel.objects.filter(iri__isnull=True)
 
-    def get_queryset(self):
-        return self.queryset.filter(
-            polymorphic_ctype__model=self.kwargs['type'].replace('-', '')
-        )
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+
+        status_code = status.HTTP_200_OK
+
+        if isinstance(instance, Tombstone):
+            if instance.also_known_as:
+                return HttpResponseRedirect(instance.also_known_as, status=status.HTTP_301_MOVED_PERMANENTLY)
+
+            status_code = status.HTTP_410_GONE
+
+        return response.Response(serializer.data, status=status_code)
 
 
 @app.task(
@@ -39,6 +50,8 @@ def create_task(request, tenant):
         serializer = ActivityPubSerializer(
             data=request.data, context={'request': request}
         )
+
+        print(request.data['id'], request.auth)
 
         serializer.is_valid(raise_exception=True)
 

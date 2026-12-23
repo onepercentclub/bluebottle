@@ -155,6 +155,12 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
         ),
     )
 
+    send_thank_you_message = models.BooleanField(
+        _("Send thank you email"),
+        default=True,
+        help_text=_("Send participants a thank you email when their contribution succeeds."),
+    )
+
     next_step_link = models.URLField(
         _("Redirect step link"),
         max_length=2048,
@@ -205,8 +211,6 @@ class Activity(TriggerMixin, ValidatedModelMixin, PolymorphicModel):
     follows = GenericRelation(Follow, object_id_field="instance_id")
 
     activity_type = _("Activity")
-
-    auto_approve = True
 
     tos_accepted = models.BooleanField(
         _("Terms of Service accepted"),

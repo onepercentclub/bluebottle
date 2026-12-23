@@ -1,30 +1,5 @@
 from urllib.parse import urlencode
 
-from django import forms
-from django.contrib import admin, messages
-from django.contrib.admin import SimpleListFilter, StackedInline, widgets
-from django.contrib.admin.widgets import ForeignKeyRawIdWidget
-from django.core.exceptions import ObjectDoesNotExist
-from django.db import models
-from django.forms import BaseInlineFormSet, BooleanField, ModelForm, Textarea, TextInput
-from django.http import HttpResponseRedirect
-from django.template import defaultfilters, loader
-from django.template.response import TemplateResponse
-from django.urls import path
-from django.urls import reverse
-from django.utils.html import format_html
-from django.utils.timezone import get_current_timezone, now
-from django.utils.translation import gettext_lazy as _
-from django_admin_inline_paginator.admin import TabularInlinePaginated
-from inflection import ordinalize
-from parler.admin import SortedRelatedFieldListFilter, TranslatableAdmin
-from polymorphic.admin import (
-    PolymorphicChildModelAdmin,
-    PolymorphicChildModelFilter,
-    PolymorphicInlineSupportMixin,
-    PolymorphicParentModelAdmin,
-)
-
 from bluebottle.activities.admin import (
     ActivityBulkAddForm,
     ActivityChildAdmin,
@@ -38,13 +13,14 @@ from bluebottle.activities.admin import (
 from bluebottle.files.fields import PrivateDocumentField
 from bluebottle.files.widgets import PrivateDocumentWidget
 from bluebottle.fsm.admin import (
+    SendMessagesOnAddInlineMixin,
     StateMachineAdmin,
     StateMachineAdminMixin,
     StateMachineFilter,
 )
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import MemberPlatformSettings
-from bluebottle.notifications.admin import MessageAdminInline
+from bluebottle.notifications.admin import MessageAdminInline, ActivityMessageTemplateAdminInline
 from bluebottle.offices.admin import RegionManagerAdminMixin
 from bluebottle.time_based.models import (
     ActivitySlot,
@@ -74,7 +50,7 @@ from bluebottle.time_based.models import (
     TimeContribution, RegisteredDateActivity, RegisteredDateParticipant,
     Interest,
 )
-from bluebottle.time_based.states import DateParticipantStateMachine
+from bluebottle.time_based.states import DateParticipantStateMachine, TeamMemberStateMachine
 from bluebottle.time_based.utils import duplicate_slot, nth_weekday
 from bluebottle.translations.admin import TranslatableLabelAdminMixin
 from bluebottle.utils.admin import (
@@ -84,6 +60,32 @@ from bluebottle.utils.admin import (
 )
 from bluebottle.utils.utils import get_current_timezone_for_location
 from bluebottle.utils.widgets import TimeDurationWidget, get_human_readable_duration
+from django import forms
+from django.contrib import admin, messages
+from django.contrib.admin import SimpleListFilter, StackedInline, widgets
+from django.contrib.admin.widgets import ForeignKeyRawIdWidget
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import models
+from django.db.models import Count, Q
+from django.forms import BaseInlineFormSet, BooleanField, ModelForm, Textarea, TextInput
+from django.http import HttpResponseRedirect
+from django.template import defaultfilters, loader
+from django.template.response import TemplateResponse
+from django.urls import path
+from django.urls import reverse
+from django.utils.html import format_html
+from django.utils.text import Truncator
+from django.utils.timezone import get_current_timezone, now
+from django.utils.translation import gettext_lazy as _
+from django_admin_inline_paginator.admin import TabularInlinePaginated
+from inflection import ordinalize
+from parler.admin import SortedRelatedFieldListFilter, TranslatableAdmin
+from polymorphic.admin import (
+    PolymorphicChildModelAdmin,
+    PolymorphicChildModelFilter,
+    PolymorphicInlineSupportMixin,
+    PolymorphicParentModelAdmin,
+)
 
 
 class RegistrationInfoMixin:
@@ -518,11 +520,12 @@ class TeamAdmin(
     PolymorphicInlineSupportMixin,
     RegionManagerAdminMixin,
     BulkAddMixin,
+    SendMessagesOnAddInlineMixin,
     StateMachineAdmin,
 ):
     model = Team
     registration_info_template = 'admin/time_based/team_registration_info.html'
-    list_display = ('user', 'created', 'activity')
+    list_display = ('user', 'created', 'member_count', 'state_name', 'activity_link')
     readonly_fields = ('activity', 'created', 'invite_code', 'registration_info')
     fields = (
         'activity',
@@ -537,6 +540,46 @@ class TeamAdmin(
     office_subregion_path = 'activity__office_location__subregion'
 
     bulk_add_form = TeamBulkAddForm
+
+    export_as_csv_fields = (
+        ('id', 'ID'),
+        ('name', 'Name'),
+        ('user__full_name', 'Captain'),
+        ('user__email', 'Captain email'),
+        ('status', 'Status'),
+        ('created', 'Created'),
+        ('members_count', 'Members'),
+        ('activity__id', 'Activity ID'),
+        ('activity__title', 'Activity'),
+    )
+    actions = [export_as_csv_action(fields=export_as_csv_fields)]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user').annotate(
+            members_count=Count('team_members', filter=Q(team_members__status='active'))
+        )
+
+    def member_count(self, obj):
+        return obj.members_count
+
+    member_count.short_description = _('Members')
+    member_count.admin_order_field = 'members_count'
+
+    def activity_link(self, obj):
+        if not obj.activity:
+            return '-'
+        url = reverse(
+            'admin:{}_{}_change'.format(
+                obj.activity._meta.app_label, obj.activity._meta.model_name
+            ),
+            args=(obj.activity.id,)
+        )
+        return format_html(
+            '<a href="{}">{}</a>', url, Truncator(obj.activity.title or '-').chars(30)
+        )
+
+    activity_link.short_description = _('Activity')
+    activity_link.admin_order_field = 'activity__title'
 
     def get_inlines(self, request, obj):
         inlines = super().get_inlines(request, obj)
@@ -579,7 +622,7 @@ class TeamAdminInline(BaseParticipantUserInline):
     def team_members_count(self, obj):
         if not obj.pk:
             return '-'
-        return obj.team_members.filter(status='active').count()
+        return obj.team_members.filter(status=TeamMemberStateMachine.active.value).count()
     team_members_count.short_description = _('Members')
 
 
@@ -715,6 +758,7 @@ class DateActivityAdmin(TimeBasedAdmin):
         DateActivitySlotInline,
         DateRegistrationAdminInline,
         DateActivityInterestAdminInline,
+        ActivityMessageTemplateAdminInline,
     ) + TimeBasedAdmin.inlines
     readonly_fields = TimeBasedAdmin.readonly_fields + ['team_activity']
     save_as = True
@@ -751,6 +795,7 @@ class DeadlineActivityAdmin(TimeBasedAdmin):
     inlines = (
         DeadlineParticipantAdminInline,
         ActivityInterestAdminInline,
+        ActivityMessageTemplateAdminInline,
     ) + TimeBasedAdmin.inlines
     raw_id_fields = TimeBasedAdmin.raw_id_fields + ['location']
     readonly_fields = TimeBasedAdmin.readonly_fields
@@ -844,7 +889,7 @@ class ScheduleActivityAdmin(TimeBasedAdmin):
 
     def get_inlines(self, request, obj):
         inlines = super().get_inlines(request, obj)
-        interest_inline = (ActivityInterestAdminInline,)
+        interest_inline = (ActivityInterestAdminInline, ActivityMessageTemplateAdminInline)
         if obj and obj.id:
             # get the stored object, so you can switch between teams/individuals
             # without getting a form error, because of switching inlines
@@ -1116,6 +1161,7 @@ class PeriodicActivityAdmin(TimeBasedAdmin):
         PeriodicRegistrationAdminInline,
         PeriodicSlotAdminInline,
         ActivityInterestAdminInline,
+        ActivityMessageTemplateAdminInline,
     ) + TimeBasedAdmin.inlines
     raw_id_fields = TimeBasedAdmin.raw_id_fields + ['location']
     readonly_fields = TimeBasedAdmin.readonly_fields
@@ -1166,7 +1212,7 @@ class PeriodicActivityAdmin(TimeBasedAdmin):
     duration_string.short_description = _('Duration')
 
 
-class DateParticipantInline(BaseParticipantUserInline):
+class DateParticipantInline(SendMessagesOnAddInlineMixin, BaseParticipantUserInline):
     model = DateParticipant
     readonly_fields = ['edit', 'participant', 'smart_status', 'registration_status']
     fields = ['edit', 'participant', 'user', 'smart_status', 'registration_status']

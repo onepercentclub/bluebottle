@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.utils.timezone import now
 
 from bluebottle.activities.messages.participant import InactiveParticipantAddedNotification
@@ -38,6 +40,10 @@ from bluebottle.time_based.messages import (
     ManagerSlotParticipantWithdrewNotification,
     ManagerSlotParticipantRemovedNotification,
     ParticipantSlotParticipantRemovedNotification
+)
+from bluebottle.time_based.messages.thank_you import (
+    DateParticipantThankYouNotification,
+    ScheduleParticipantThankYouNotification,
 )
 from bluebottle.time_based.messages.participants import (
     ManagerParticipantRemovedNotification,
@@ -259,13 +265,10 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
             effect.instance.activity.accepted_participants, effect.instance
         )
 
-    def activity_has_completed(effect):
+    def activity_has_started(effect):
         """ Activity has started """
-        if effect.instance.activity.start and not effect.instance.activity.deadline:
-            return effect.instance.activity.start < now().date()
-        if effect.instance.activity.deadline:
-            return effect.instance.activity.deadline < now().date()
-
+        if effect.instance.activity.start:
+            return effect.instance.activity.start <= date.today()
         return True
 
     def is_not_self(self):
@@ -302,8 +305,13 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
-                        activity_has_completed
+                        activity_has_started
                     ]
+                ),
+                RelatedTransitionEffect(
+                    "contributions",
+                    ContributionStateMachine.succeed,
+                    conditions=[activity_has_started],
                 ),
                 RelatedTransitionEffect(
                     'activity',
@@ -329,7 +337,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
-                        activity_has_completed
+                        activity_has_started
                     ]
                 ),
                 RelatedTransitionEffect(
@@ -355,7 +363,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
-                        activity_has_completed
+                        activity_has_started
                     ]
                 ),
                 RelatedTransitionEffect(
@@ -410,7 +418,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                 TransitionEffect(
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
-                        registration_is_accepted, activity_has_completed
+                        registration_is_accepted, activity_has_started
                     ],
                 ),
                 RelatedTransitionEffect(
@@ -435,7 +443,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
                         registration_is_accepted,
-                        activity_has_completed
+                        activity_has_started
                     ]
                 ),
                 RelatedTransitionEffect(
@@ -455,7 +463,7 @@ class DeadlineParticipantTriggers(RegistrationParticipantTriggers):
                     DeadlineParticipantStateMachine.succeed,
                     conditions=[
                         registration_is_accepted,
-                        activity_has_completed
+                        activity_has_started
                     ],
                 ),
                 RelatedTransitionEffect(
@@ -746,6 +754,7 @@ class ScheduleParticipantTriggers(RegistrationParticipantTriggers):
         TransitionTrigger(
             ScheduleParticipantStateMachine.succeed,
             effects=[
+                NotificationEffect(ScheduleParticipantThankYouNotification),
                 RelatedTransitionEffect(
                     "activity",
                     ScheduleActivityStateMachine.lock,
@@ -1309,6 +1318,16 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         """Review not needed"""
         return not effect.instance.activity.review
 
+    def joins_without_review(effect):
+        """Review not needed or registration already accepted"""
+        return (
+            not effect.instance.activity.review
+            or (
+                effect.instance.registration is not None
+                and effect.instance.registration.status == "accepted"
+            )
+        )
+
     def slot_is_in_future(effect):
         """Check if the slot is in the future."""
         return effect.instance.slot.start > now()
@@ -1379,7 +1398,7 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
                 NotificationEffect(
                     ParticipantSlotParticipantRegisteredNotification,
                     conditions=[
-                        review_disabled,
+                        joins_without_review,
                         is_participant
                     ]
                 ),
@@ -1413,6 +1432,10 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         TransitionTrigger(
             DateParticipantStateMachine.accept,
             effects=[
+                RelatedTransitionEffect(
+                    'slot_contributions',
+                    TimeContributionStateMachine.reset,
+                ),
                 TransitionEffect(
                     RegistrationParticipantStateMachine.succeed,
                     conditions=[participant_slot_is_finished]
@@ -1459,6 +1482,7 @@ class DateParticipantTriggers(RegistrationParticipantTriggers):
         TransitionTrigger(
             DateParticipantStateMachine.succeed,
             effects=[
+                NotificationEffect(DateParticipantThankYouNotification),
                 RelatedTransitionEffect(
                     'activity',
                     DateStateMachine.succeed,

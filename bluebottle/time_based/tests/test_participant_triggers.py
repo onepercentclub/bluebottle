@@ -327,15 +327,15 @@ class DeadlineParticipantTriggerCase(ParticipantTriggerTestCase, BluebottleTestC
         self.assertEqual(self.participant.status, status)
 
     def test_initial_deadline_in_future(self):
-        self.assert_initial('accepted', start=None, deadline=self.future)
+        self.assert_initial('succeeded', start=None, deadline=self.future)
 
     def test_reapply_deadline_in_future(self):
-        self.assert_initial('accepted', start=None, deadline=self.future)
-        self.assert_reapply('accepted')
+        self.assert_initial('succeeded', start=None, deadline=self.future)
+        self.assert_reapply('succeeded')
 
     def test_readd_deadline_in_future(self):
-        self.assert_initial('accepted', start=None, deadline=self.future)
-        self.assert_readd('accepted')
+        self.assert_initial('succeeded', start=None, deadline=self.future)
+        self.assert_readd('succeeded')
 
     def test_initial_deadline_in_past(self):
         self.assert_initial('succeeded', start=None, deadline=self.passed)
@@ -367,15 +367,15 @@ class DeadlineParticipantTriggerCase(ParticipantTriggerTestCase, BluebottleTestC
         self.assert_readd('succeeded')
 
     def test_initial_start_in_past_deadline_in_future(self):
-        self.assert_initial('accepted', start=self.passed, deadline=self.future)
+        self.assert_initial('succeeded', start=self.passed, deadline=self.future)
 
     def test_reapply_start_in_past_deadline_in_future(self):
-        self.assert_initial('accepted', start=self.passed, deadline=self.future)
-        self.assert_reapply('accepted')
+        self.assert_initial('succeeded', start=self.passed, deadline=self.future)
+        self.assert_reapply('succeeded')
 
     def test_readd_start_in_past_deadline_in_future(self):
-        self.assert_initial('accepted', start=self.passed, deadline=self.future)
-        self.assert_readd('accepted')
+        self.assert_initial('succeeded', start=self.passed, deadline=self.future)
+        self.assert_readd('succeeded')
 
     def test_initial_added_through_admin(self):
         mail.outbox = []
@@ -390,6 +390,59 @@ class DeadlineParticipantTriggerCase(ParticipantTriggerTestCase, BluebottleTestC
             mail.outbox[0].subject,
             'You have been added to the activity "{}" 🎉'.format(self.activity.title),
         )
+
+    def test_register_before_start(self):
+        self.activity.start = date.today() + timedelta(days=3)
+        self.activity.save()
+
+        self.register()
+
+        self.assertEqual(self.participant.status, "accepted")
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(contribution.status, "new")
+
+    def test_register_on_start(self):
+        self.activity.start = date.today()
+        self.activity.save()
+
+        self.register()
+
+        self.assertEqual(self.participant.status, "succeeded")
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(contribution.status, "succeeded")
+
+    def test_added_through_admin_before_start(self):
+        self.activity.start = date.today() + timedelta(days=3)
+        self.activity.save()
+
+        self.create(as_user=self.admin_user)
+
+        self.assertEqual(self.participant.status, "accepted")
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(contribution.status, "new")
+
+    def test_accept_before_start(self):
+        self.activity.start = date.today() + timedelta(days=3)
+        self.activity.review = True
+        self.activity.save()
+
+        self.register()
+        self.assertEqual(self.participant.status, "new")
+
+        self.participant.registration.states.accept(save=True)
+        self.participant.refresh_from_db()
+
+        self.assertEqual(self.participant.status, "accepted")
+        contribution = self.participant.contributions.get(
+            timecontribution__contribution_type="period"
+        )
+        self.assertEqual(contribution.status, "new")
 
     def test_initial_removed_through_admin(self):
         self.create(as_user=self.admin_user)

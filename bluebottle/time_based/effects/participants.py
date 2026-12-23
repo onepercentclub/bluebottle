@@ -131,9 +131,11 @@ class CreateRegistrationEffect(Effect):
         raise ValueError(f'No registration defined for participant model {self.instance.__class__.__name__}')
 
     def post_save(self, **kwargs):
+        # The participant triggers already send the welcome messages
         registration = self.get_registration_model().objects.create(
             activity=self.instance.activity,
             user=self.instance.user,
+            send_messages=False,
         )
 
         activity_is_remote = hasattr(self.instance.activity, 'origin')

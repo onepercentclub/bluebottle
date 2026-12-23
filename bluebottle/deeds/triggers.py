@@ -23,6 +23,7 @@ from bluebottle.activity_pub.effects import (
 from bluebottle.deeds.effects import CreateEffortContribution, RescheduleEffortsEffect, SetEndDateEffect
 from bluebottle.deeds.messages import (
     DeedDateChangedNotification,
+    DeedThankYouNotification,
     ParticipantJoinedNotification
 )
 from bluebottle.deeds.models import Deed, DeedParticipant
@@ -158,15 +159,6 @@ class DeedTriggers(ActivityTriggers):
         ),
 
         TransitionTrigger(
-            DeedStateMachine.auto_approve,
-            effects=[
-                TransitionEffect(DeedStateMachine.reopen, conditions=[is_not_finished]),
-                TransitionEffect(DeedStateMachine.succeed, conditions=[is_finished, has_participants]),
-                TransitionEffect(DeedStateMachine.expire, conditions=[is_finished, has_no_participants]),
-                StartEffect
-            ]
-        ),
-        TransitionTrigger(
             ActivityStateMachine.approve,
             effects=[
                 PublishAdoptionEffect,
@@ -220,8 +212,16 @@ class DeedTriggers(ActivityTriggers):
                     conditions=[is_not_started]
                 ),
                 NotificationEffect(ActivitySucceededNotification),
+                NotificationEffect(DeedThankYouNotification),
                 SetEndDateEffect,
                 FinishEffect
+            ]
+        ),
+
+        TransitionTrigger(
+            DeedStateMachine.succeed_manually,
+            effects=[
+                NotificationEffect(DeedThankYouNotification),
             ]
         ),
 
@@ -375,10 +375,7 @@ class DeedParticipantTriggers(ContributorTriggers):
                     ParticipantRemovedOwnerNotification,
                     conditions=[is_not_owner]
                 ),
-                NotificationEffect(
-                    ParticipantRemovedNotification,
-                    conditions=[is_not_owner]
-                ),
+                NotificationEffect(ParticipantRemovedNotification),
                 UnFollowActivityEffect,
                 # Notify source platform of leave for synced deeds
                 SendRemoveEffect,

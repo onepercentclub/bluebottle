@@ -287,5 +287,5 @@ class DateParticipantExportView(TimeBasedExportView):
         return self.get_object().interests.alias(
             status_order=self.slot_status_order
         ).select_related(
-            'user', 'slot', 'remote_user'
+            'user', 'slot'
         ).order_by('status_order', 'created', 'pk')

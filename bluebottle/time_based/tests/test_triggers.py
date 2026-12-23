@@ -87,7 +87,7 @@ class TimeBasedActivityTriggerTestCase():
         self.initiative.states.submit(save=True)
         self.activity.refresh_from_db()
 
-        self.assertEqual(self.activity.status, 'submitted')
+        self.assertEqual(self.activity.status, 'draft')
 
     def test_publish_initiative_already_approved(self):
         self.initiative.states.submit(save=True)
@@ -121,6 +121,7 @@ class TimeBasedActivityTriggerTestCase():
     def test_change_registration_deadline(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
 
         self.activity.refresh_from_db()
 
@@ -138,6 +139,7 @@ class TimeBasedActivityTriggerTestCase():
     def test_change_preparation_time(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
 
         self.activity.refresh_from_db()
 
@@ -174,6 +176,7 @@ class DateActivityTriggerTestCase(TimeBasedActivityTriggerTestCase, BluebottleTe
     def test_unset_registration_deadline(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
 
         self.activity.refresh_from_db()
 
@@ -189,9 +192,114 @@ class DateActivityTriggerTestCase(TimeBasedActivityTriggerTestCase, BluebottleTe
 
         self.assertEqual(self.activity.status, "open")
 
+    def test_cancel_cancels_upcoming_slots(self):
+        self.initiative.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+        self.activity.refresh_from_db()
+
+        upcoming_slot = self.activity.slots.get()
+        past_slot = DateActivitySlotFactory.create(
+            activity=self.activity,
+            start=now() - timedelta(days=2)
+        )
+        registration = DateRegistrationFactory.create(activity=self.activity, status='accepted')
+        participant = DateParticipantFactory.create(registration=registration, slot=upcoming_slot)
+
+        self.activity.states.cancel(save=True)
+
+        upcoming_slot.refresh_from_db()
+        past_slot.refresh_from_db()
+        participant.refresh_from_db()
+        self.assertEqual(upcoming_slot.status, 'cancelled')
+        self.assertEqual(past_slot.status, 'finished')
+        self.assertEqual(participant.status, 'cancelled')
+        self.assertEqual(participant.contributions.get().status, 'failed')
+
+    def test_cancel_cancels_pending_participants_on_upcoming_slots(self):
+        self.activity.review = True
+        self.activity.save()
+        self.initiative.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+        self.activity.refresh_from_db()
+
+        slot = self.activity.slots.get()
+        user = BlueBottleUserFactory.create()
+        registration = DateRegistrationFactory.create(
+            activity=self.activity, user=user, as_user=user
+        )
+        participant = DateParticipantFactory.create(registration=registration, slot=slot)
+        self.assertEqual(participant.status, 'new')
+
+        self.activity.states.cancel(save=True)
+
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, 'cancelled')
+        self.assertEqual(participant.contributions.get().status, 'failed')
+
+    def test_cancel_cancels_accepted_and_pending_participants_on_one_slot(self):
+        self.activity.review = True
+        self.activity.save()
+        self.initiative.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+        self.activity.refresh_from_db()
+
+        slot = self.activity.slots.get()
+        accepted_user = BlueBottleUserFactory.create()
+        accepted_registration = DateRegistrationFactory.create(
+            activity=self.activity, user=accepted_user, as_user=accepted_user
+        )
+        accepted = DateParticipantFactory.create(registration=accepted_registration, slot=slot)
+        accepted_registration.states.accept(save=True)
+        accepted.refresh_from_db()
+        user = BlueBottleUserFactory.create()
+        pending_registration = DateRegistrationFactory.create(
+            activity=self.activity, user=user, as_user=user
+        )
+        pending = DateParticipantFactory.create(registration=pending_registration, slot=slot)
+        self.assertEqual(accepted.status, 'accepted')
+        self.assertEqual(pending.status, 'new')
+
+        self.activity.states.cancel(save=True)
+
+        for participant in [accepted, pending]:
+            participant.refresh_from_db()
+            self.assertEqual(participant.status, 'cancelled')
+            self.assertEqual(participant.contributions.get().status, 'failed')
+
+    def test_cancel_cancels_pending_participants_on_running_slot(self):
+        self.activity.review = True
+        self.activity.save()
+        self.initiative.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+        self.activity.refresh_from_db()
+
+        slot = self.activity.slots.get()
+        user = BlueBottleUserFactory.create()
+        registration = DateRegistrationFactory.create(
+            activity=self.activity, user=user, as_user=user
+        )
+        participant = DateParticipantFactory.create(registration=registration, slot=slot)
+        slot.start = now() - timedelta(minutes=30)
+        slot.save()
+        slot.refresh_from_db()
+        self.assertEqual(slot.status, 'running')
+
+        self.activity.states.cancel(save=True)
+
+        slot.refresh_from_db()
+        participant.refresh_from_db()
+        self.assertEqual(slot.status, 'running')
+        self.assertEqual(participant.status, 'cancelled')
+        self.assertEqual(participant.contributions.get().status, 'failed')
+
     def test_registration_deadline_closes_slots(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
         self.activity.refresh_from_db()
 
         slot = self.activity.slots.first()
@@ -216,6 +324,7 @@ class DateActivityTriggerTestCase(TimeBasedActivityTriggerTestCase, BluebottleTe
     def test_registration_deadline_reopen_notifies_interested(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
         self.activity.refresh_from_db()
 
         slot = self.activity.slots.first()
@@ -255,6 +364,7 @@ class DateActivityTriggerTestCase(TimeBasedActivityTriggerTestCase, BluebottleTe
     def test_registration_closed_reopens_to_full_when_slot_at_capacity(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
         self.activity.refresh_from_db()
 
         slot = self.activity.slots.first()
@@ -291,6 +401,7 @@ class DateActivityTriggerTestCase(TimeBasedActivityTriggerTestCase, BluebottleTe
     def test_withdraw_while_registration_closed_does_not_reopen(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
         self.activity.refresh_from_db()
 
         slot = self.activity.slots.first()
@@ -319,6 +430,7 @@ class DateActivityTriggerTestCase(TimeBasedActivityTriggerTestCase, BluebottleTe
     def test_remove_while_registration_closed_does_not_reopen(self):
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
         self.activity.refresh_from_db()
 
         slot = self.activity.slots.first()
@@ -381,6 +493,7 @@ class DateActivitySlotTriggerTestCase(BluebottleTestCase):
 
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
         self.activity.refresh_from_db()
 
     def assertStatus(self, obj, status):
@@ -1206,6 +1319,8 @@ class DateActivitySlotTriggerTestCase(BluebottleTestCase):
         )
 
         self.assertTrue("Session 1" in mail.outbox[1].body)
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.title, "Session 1")
 
     def test_cancel_multiple_slots(self):
         self.slot2 = DateActivitySlotFactory.create(activity=self.activity)
@@ -1355,6 +1470,8 @@ class ParticipantTriggerTestCase(object):
 
         self.initiative.states.submit(save=True)
         self.initiative.states.approve(save=True)
+        self.activity.states.publish(save=True)
+        self.review_activity.states.publish(save=True)
 
         self.activity.refresh_from_db()
         self.review_activity.refresh_from_db()
@@ -2032,6 +2149,91 @@ class RegisteredDateActivityTriggerTestCase(TriggerTestCase):
         self.assertStatus(self.model, 'cancelled')
         organizer = self.model.contributors.instance_of(Organizer).get()
         self.assertStatus(organizer, 'failed')
+
+    def test_approve_initiative_keeps_submitted_past_activity_submitted(self):
+        initiative = InitiativeFactory.create(status='submitted')
+        activity = self.factory.create(
+            initiative=initiative, owner=self.manager, start=now() - timedelta(days=10)
+        )
+        self.participant_factory.create(activity=activity)
+        activity.states.submit(save=True)
+
+        initiative.states.approve(save=True)
+
+        activity.refresh_from_db()
+        self.assertStatus(activity, 'submitted')
+
+    def test_register_after_initiative_approved_past_activity_succeeds(self):
+        initiative = InitiativeFactory.create(status='submitted')
+        activity = self.factory.create(
+            initiative=initiative, owner=self.manager, start=now() - timedelta(days=10)
+        )
+        participant = self.participant_factory.create(activity=activity)
+        activity.states.submit(save=True)
+        initiative.states.approve(save=True)
+        activity.refresh_from_db()
+        self.assertStatus(activity, 'submitted')
+
+        activity.states.register(save=True)
+
+        participant.refresh_from_db()
+        self.assertStatus(activity, 'succeeded')
+        self.assertStatus(participant, 'succeeded')
+        organizer = activity.contributors.instance_of(Organizer).get()
+        self.assertStatus(organizer, 'succeeded')
+
+    def test_approve_initiative_keeps_submitted_future_activity_submitted(self):
+        initiative = InitiativeFactory.create(status='submitted')
+        activity = self.factory.create(
+            initiative=initiative, owner=self.manager, start=now() + timedelta(days=10)
+        )
+        participant = self.participant_factory.create(activity=activity)
+        activity.states.submit(save=True)
+
+        initiative.states.approve(save=True)
+
+        activity.refresh_from_db()
+        participant.refresh_from_db()
+        self.assertStatus(activity, 'submitted')
+        self.assertStatus(participant, 'new')
+
+    def test_submit_not_possible_with_approved_initiative(self):
+        initiative = InitiativeFactory.create(status='approved')
+        activity = self.factory.create(
+            initiative=initiative, owner=self.manager, start=now() - timedelta(days=10)
+        )
+        self.participant_factory.create(activity=activity)
+
+        transitions = activity.states.possible_transitions()
+        self.assertNotIn(activity.states.transitions['submit'], transitions)
+        self.assertIn(activity.states.transitions['register'], transitions)
+
+    def test_approve_initiative_keeps_draft_past_activity_draft(self):
+        initiative = InitiativeFactory.create(status='submitted')
+        activity = self.factory.create(
+            initiative=initiative, owner=self.manager, start=now() - timedelta(days=10)
+        )
+        self.participant_factory.create(activity=activity)
+
+        initiative.states.approve(save=True)
+
+        activity.refresh_from_db()
+        self.assertStatus(activity, 'draft')
+
+    def test_register_with_approved_initiative_past_activity_succeeds(self):
+        initiative = InitiativeFactory.create(status='approved')
+        activity = self.factory.create(
+            initiative=initiative, owner=self.manager, start=now() - timedelta(days=10)
+        )
+        participant = self.participant_factory.create(activity=activity)
+
+        activity.states.register(save=True)
+
+        participant.refresh_from_db()
+        self.assertStatus(activity, 'succeeded')
+        self.assertStatus(participant, 'succeeded')
+        organizer = activity.contributors.instance_of(Organizer).get()
+        self.assertStatus(organizer, 'succeeded')
 
 
 class SpotsTakenAfterReleaseTestCase(BluebottleTestCase):

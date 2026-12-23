@@ -89,8 +89,21 @@ class CaptainTeamReopenedNotification(CaptainTeamNotification):
     A place opened up in the team
     """
 
-    subject = pgettext("platform-email", 'Your team for the activity "{title}" is open again')
+    subject = pgettext("platform-email", 'Your team for the activity "{title}" has re-opened')
     template = "messages/teams/captain_team_reopened"
+    context = {
+        **CaptainTeamNotification.context,
+        "team_name": "name",
+    }
+
+    action_title = pgettext("platform-email", "View team")
+
+    def get_context(self, recipient):
+        context = super().get_context(recipient)
+        slot = self.obj.slots.filter(status__in=["scheduled", "running"]).first()
+        if slot:
+            context["slot"] = get_slot_info(slot)
+        return context
 
 
 class UserTeamNotification(BaseParticipantNotification):

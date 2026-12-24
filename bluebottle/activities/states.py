@@ -217,6 +217,18 @@ class ActivityStateMachine(ModelStateMachine):
         conditions=[is_complete, is_valid, can_publish],
     )
 
+    auto_approve = Transition(
+        cancelled,
+        open,
+        name=_("Approve"),
+        automatic=True,
+        conditions=[is_complete, is_valid],
+        description=_(
+            "The activity will be visible in the frontend and people can apply to "
+            "the activity."
+        ),
+    )
+
     approve = Transition(
         [
             submitted,

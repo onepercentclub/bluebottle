@@ -9,7 +9,7 @@ from bluebottle.time_based.messages import get_slot_info
 class ManagerTeamNotification(TransitionMessage):
     context = {
         "title": "activity.title",
-        "name": "user.full_name",
+        "name": "actual_user.full_name",
     }
 
     @property
@@ -20,7 +20,10 @@ class ManagerTeamNotification(TransitionMessage):
 
     def get_recipients(self):
         """manager"""
-        return [self.obj.activity.owner]
+        if not self.obj.activity.is_adopted:
+            return [self.obj.activity.owner]
+        else:
+            return []
 
     class Meta:
         abstract = True

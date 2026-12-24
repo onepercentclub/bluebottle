@@ -1809,23 +1809,26 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             DeadlineActivityFactory.create(
                 initiative=None,
                 location=None,
+                initiative__place=None,
                 office_location=LocationFactory.create(country=matching_country),
                 status='open',
             ),
             DeadlineActivityFactory.create(
                 initiative=None,
                 location=GeolocationFactory.create(country=matching_country),
+                initiative__place=None,
                 status='open',
             ),
             FundingFactory.create(
                 initiative=None,
                 impact_location=GeolocationFactory.create(country=matching_country),
+                initiative__place=None,
                 status='open'
-
             ),
             DeedFactory.create(
                 initiative=None,
                 office_location=LocationFactory.create(country=matching_country),
+                initiative__place=None,
                 status='open'
             )
         ]
@@ -1834,6 +1837,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             initiative=None,
             slots=[],
             status='open',
+            initiative__place=None,
         )
         DateActivitySlotFactory.create(
             activity=date_activity,
@@ -1847,6 +1851,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             3,
             initiative=None,
             location=None,
+            initiative__place=None,
             office_location=LocationFactory.create(country=other_country),
             status='open',
         )
@@ -1854,6 +1859,7 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
             3,
             initiative=None,
             location=GeolocationFactory.create(country=None),
+            initiative__place=None,
             status='open',
         )
 
@@ -2335,6 +2341,7 @@ class ContributionListAPITestCase(BluebottleTestCase):
 
         deadline = DeadlineActivityFactory.create(
             start=(now() - timedelta(days=4, hours=1)).date(),
+            deadline=(now() - timedelta(days=1)).date(),
         )
 
         DeadlineParticipantFactory.create(

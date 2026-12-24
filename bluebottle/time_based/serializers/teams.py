@@ -64,12 +64,17 @@ class TeamSerializer(ModelSerializer):
 
     captain_email = serializers.SerializerMethodField()
 
+    def _is_invited_to_full_team(self, obj):
+        invite_code = self.context['request'].GET.get('invite_code')
+        return obj.status == 'full' and invite_code == str(obj.invite_code)
+
     def get_captain_email(self, obj):
         user = self.context['request'].user
         if (
             user in obj.activity.owners or
             user.is_staff or
-            user.is_superuser
+            user.is_superuser or
+            self._is_invited_to_full_team(obj)
         ):
             return obj.user.email
         return

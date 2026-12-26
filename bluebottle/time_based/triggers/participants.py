@@ -1007,6 +1007,21 @@ class TeamScheduleParticipantTriggers(ContributorTriggers):
             ],
         ),
         TransitionTrigger(
+            TeamScheduleParticipantStateMachine.restore,
+            effects=[
+                RelatedTransitionEffect(
+                    "contributions",
+                    ContributionStateMachine.reset,
+                ),
+                TransitionEffect(
+                    TeamScheduleParticipantStateMachine.schedule, conditions=[has_slot]
+                ),
+                TransitionEffect(
+                    TeamScheduleParticipantStateMachine.succeed, conditions=[slot_is_finished]
+                ),
+            ],
+        ),
+        TransitionTrigger(
             TeamScheduleParticipantStateMachine.succeed,
             effects=[
                 RelatedTransitionEffect(
@@ -1119,6 +1134,15 @@ class TeamScheduleParticipantTriggers(ContributorTriggers):
                     "activity",
                     ScheduleActivityStateMachine.expire,
                     conditions=[activity_will_be_expired],
+                ),
+            ],
+        ),
+        TransitionTrigger(
+            TeamScheduleParticipantStateMachine.cancel,
+            effects=[
+                RelatedTransitionEffect(
+                    "contributions",
+                    ContributionStateMachine.fail,
                 ),
             ],
         ),

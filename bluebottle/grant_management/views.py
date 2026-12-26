@@ -28,11 +28,6 @@ class GrantApplicationList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
         OneOf(ResourcePermission, ActivityOwnerPermission),
     )
 
-    prefetch_for_includes = {
-        'initiative': ['initiative'],
-        'owner': ['owner'],
-    }
-
     def perform_create(self, serializer):
         serializer.validated_data['owner'] = self.request.user
         super().perform_create(serializer)
@@ -57,7 +52,3 @@ class GrantPayoutDetails(PayoutDetails):
 class GrantApplicationTransitionList(TransitionList):
     serializer_class = GrantApplicationTransitionSerializer
     queryset = GrantApplication.objects.all()
-
-    prefetch_for_includes = {
-        'resource': ['grant_application'],
-    }

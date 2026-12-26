@@ -263,11 +263,6 @@ class ConnectAccountList(JsonApiViewMixin, AutoPrefetchMixin, ListCreateAPIView)
     queryset = StripePayoutAccount.objects.all()
     serializer_class = ConnectAccountSerializer
 
-    prefetch_for_includes = {
-        'owner': ['owner'],
-        'external_accounts': ['external_accounts'],
-    }
-
     permission_classes = (IsAuthenticated, IsOwner,)
 
     def get_queryset(self, *args, **kwargs):
@@ -283,11 +278,6 @@ class ConnectAccountDetails(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateA
     serializer_class = ConnectAccountSerializer
 
     permission_classes = (IsAuthenticated, IsOwner,)
-
-    prefetch_for_includes = {
-        "owner": ["owner"],
-        "external_accounts": ["external_accounts"],
-    }
 
     def perform_update(self, serializer):
         if (
@@ -379,10 +369,6 @@ class ExternalAccountList(JsonApiViewMixin, AutoPrefetchMixin, ListCreateAPIView
     queryset = ExternalAccount.objects.all()
     serializer_class = ExternalAccountSerializer
 
-    prefetch_for_includes = {
-        'connect_account': ['connect_account'],
-    }
-
     related_permission_classes = {"connect_account": [IsOwner]}
 
     def get_queryset(self):
@@ -416,10 +402,6 @@ class ExternalAccountDetails(
 ):
     queryset = ExternalAccount.objects.all()
     serializer_class = BankAccountSerializer
-
-    prefetch_for_includes = {
-        'connect_account': ['connect_account'],
-    }
 
     related_permission_classes = {
         'connect_account': [IsOwner]

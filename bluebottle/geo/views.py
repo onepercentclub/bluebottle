@@ -38,10 +38,6 @@ class GeolocationList(JsonApiViewMixin, AutoPrefetchMixin, CreateAPIView):
         TenantConditionalOpenClose
     ]
 
-    prefetch_for_includes = {
-        'country': ['country'],
-    }
-
 
 class PlaceList(JsonApiViewMixin, CreateAPIView):
     queryset = Place.objects.all()

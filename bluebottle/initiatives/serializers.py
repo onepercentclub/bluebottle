@@ -27,7 +27,6 @@ from bluebottle.fsm.serializers import (
 from bluebottle.funding.states import FundingStateMachine
 from bluebottle.funding_stripe.models import StripePayoutAccount
 from bluebottle.geo.models import Location
-from bluebottle.geo.serializers import TinyPointSerializer
 from bluebottle.initiatives.models import Initiative, InitiativePlatformSettings, Theme, ActivitySearchFilter, \
     InitiativeSearchFilter
 from bluebottle.initiatives.states import ReviewStateMachine
@@ -213,18 +212,6 @@ class RelatedInitiativeImageContentSerializer(ImageSerializer):
     }
     content_view_name = 'related-initiative-image-content'
     relationship = 'relatedimage_set'
-
-
-class InitiativeMapSerializer(serializers.ModelSerializer):
-    # Use a standard serializer and tinypoint serializer to keep this request tiny
-    # No need to repeat `type` and `latitude`, `longitude` for every record.
-    position = TinyPointSerializer()
-
-    class Meta(object):
-        model = Initiative
-        fields = (
-            'id', 'title', 'slug', 'position',
-        )
 
 
 IMAGE_SIZES = {

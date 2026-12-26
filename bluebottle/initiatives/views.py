@@ -2,15 +2,11 @@ import uuid
 from builtins import str
 
 from django.contrib.contenttypes.models import ContentType
-from django.contrib.gis.geos import Point
-from django.core.cache import cache
-from django.db import connection
 from django.db.models import Q
 
-from rest_framework import generics, response
+from rest_framework import response
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.response import Response
 from rest_framework_json_api.views import AutoPrefetchMixin
 
 
@@ -26,7 +22,7 @@ from bluebottle.initiatives.permissions import (
 )
 from bluebottle.initiatives.serializers import (
     InitiativeSerializer, InitiativeReviewTransitionSerializer,
-    InitiativeMapSerializer, InitiativePreviewSerializer, InitiativeRedirectSerializer,
+    InitiativePreviewSerializer, InitiativeRedirectSerializer,
     RelatedInitiativeImageSerializer, ThemeSerializer,
     RelatedInitiativeImageContentSerializer,
     InitiativeImageSerializer
@@ -110,30 +106,6 @@ class InitiativePreviewList(JsonApiViewMixin, ListAPIView):
 
 class TinyProjectPagination(PageNumberPagination):
     page_size = 10000
-
-
-class InitiativeMapList(generics.ListAPIView):
-    queryset = Initiative.objects
-    serializer_class = InitiativeMapSerializer
-
-    owner_filter_field = 'owner'
-
-    def get_queryset(self):
-        queryset = super(InitiativeMapList, self).get_queryset()
-        queryset = queryset.filter(status='approved').all()
-        queryset = queryset.exclude(place__position=Point(0, 0))
-        return queryset
-
-    def list(self, request, *args, **kwargs):
-        cache_key = '{}.initiative_preview_data'.format(connection.tenant.schema_name)
-        cache.set(cache_key, None)
-        data = cache.get(cache_key)
-        if not data:
-            queryset = self.get_queryset().order_by('created')
-            serializer = self.get_serializer(queryset, many=True)
-            data = serializer.data
-            cache.set(cache_key, data)
-        return Response(data)
 
 
 class InitiativeDetail(JsonApiViewMixin, AutoPrefetchMixin, RetrieveUpdateAPIView):

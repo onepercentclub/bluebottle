@@ -93,7 +93,7 @@ class CreateScheduleContributionEffect(Effect):
                     end=slot.end,
                     status=(
                         "succeeded"
-                        if slot.end < now()
+                        if slot.end < now() or self.instance.status == "succeeded"
                         else "new"
                     ),
                 )
@@ -105,7 +105,11 @@ class CreateScheduleContributionEffect(Effect):
                     value=self.instance.activity.duration,
                     start=now(),
                     end=None,
-                    status="new",
+                    status=(
+                        "succeeded"
+                        if self.instance.status == "succeeded"
+                        else "new"
+                    ),
                 )
 
             contribution.execute_triggers(**self.options)

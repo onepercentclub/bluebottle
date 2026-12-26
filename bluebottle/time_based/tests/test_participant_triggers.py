@@ -809,6 +809,19 @@ class TeamScheduleParticipantTriggerTestCase(BluebottleTestCase):
         self.assertStatus(self.participant, "succeeded")
         self.assertStatus(self.participant.contributions.get(), "succeeded")
 
+    def test_add_team_member_to_finished_slot_without_dates(self):
+        self.create()
+        slot = self.team.slots.get()
+        slot.states.finish(save=True)
+        self.assertStatus(slot, "finished")
+        self.assertIsNone(slot.start)
+
+        team_member = TeamMemberFactory.create(team=self.team)
+        participant = team_member.participants.get()
+
+        self.assertStatus(participant, "succeeded")
+        self.assertStatus(participant.contributions.get(), "succeeded")
+
     def test_succeed(self):
         self.create()
         self.schedule(now())

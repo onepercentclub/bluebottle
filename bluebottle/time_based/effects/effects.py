@@ -30,8 +30,10 @@ class CreateSlotTimeContributionEffect(Effect):
                 contribution_type=ContributionTypeChoices.date,
                 value=slot.duration,
                 start=slot.start,
-                end=end
+                end=end,
             )
+            if self.instance.status == 'succeeded':
+                contribution.status = 'succeeded'
             contribution.save()
 
 

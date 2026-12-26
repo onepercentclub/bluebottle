@@ -1,10 +1,8 @@
-import hashlib
 from builtins import object
 from collections import namedtuple
 
 from django.apps import apps
 from django.conf import settings
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from geopy.distance import distance, lonlat
 from rest_framework import serializers
@@ -45,6 +43,7 @@ from bluebottle.deeds.serializers import (
 )
 from bluebottle.files.models import RelatedImage
 from bluebottle.files.serializers import IMAGE_SIZES, ImageField, ImageSerializer, PrivateDocumentSerializer
+from bluebottle.files.utils import reverse_image
 from bluebottle.fsm.serializers import CurrentStatusField
 from bluebottle.fsm.serializers import TransitionSerializer
 from bluebottle.funding.models import Donor
@@ -374,33 +373,35 @@ class ActivityPreviewSerializer(ModelSerializer):
 
     def get_image(self, obj):
         if obj.image:
-            hash = hashlib.md5(obj.image.file.encode("utf-8")).hexdigest()
             if obj.image.type == "activity":
-                url = reverse(
+                url = reverse_image(
                     "activity-image",
                     args=(
                         obj.image.id,
                         IMAGE_SIZES["large"],
                     ),
+                    file_name=obj.image.file,
                 )
             if obj.image.type == "initiative":
-                url = reverse(
+                url = reverse_image(
                     "initiative-image",
                     args=(
                         obj.image.id,
                         IMAGE_SIZES["large"],
                     ),
+                    file_name=obj.image.file,
                 )
             if obj.image.type == "link":
-                url = reverse(
+                url = reverse_image(
                     "activity_links:image",
                     args=(
                         obj.image.id,
                         IMAGE_SIZES["large"],
                     ),
+                    file_name=obj.image.file,
                 )
 
-            return f"{url}?_={hash}"
+            return url
 
     def get_matching_properties(self, obj):
         user = self.context["request"].user

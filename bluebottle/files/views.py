@@ -4,6 +4,7 @@ from random import randrange
 
 import magic
 from django.conf import settings
+from django.core.signing import BadSignature
 from django.http import (
     HttpResponse, HttpResponseRedirect, HttpResponseNotFound
 )
@@ -25,7 +26,9 @@ from bluebottle.files.serializers import (
     ImageSerializer,
     ORIGINAL_SIZE
 )
+from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.utils.permissions import IsOwner
+from bluebottle.utils.utils import signer
 from bluebottle.utils.views import (
     CreateAPIView,
     RetrieveAPIView,
@@ -129,7 +132,18 @@ class ImageContentView(FileContentView):
         else:
             return instance
 
+    def is_signed(self):
+        try:
+            return signer.unsign(self.request.GET['signature']) == self.request.path
+        except (KeyError, BadSignature):
+            return False
+
     def retrieve(self, *args, **kwargs):
+        platform_settings = MemberPlatformSettings.load()
+
+        if platform_settings.closed and not self.is_signed():
+            return HttpResponseNotFound()
+
         image = self.get_image()
         if not image or not image.file:
             if settings.RANDOM_IMAGE_PROVIDER:

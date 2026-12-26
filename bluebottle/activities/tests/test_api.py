@@ -5,6 +5,7 @@ import re
 from builtins import str
 from datetime import timedelta
 from unittest import mock
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import dateutil
 from django.contrib.auth.models import Permission
@@ -21,6 +22,7 @@ from rest_framework import status
 
 from bluebottle.activities.models import Activity, ActivityMessage
 from bluebottle.activities.models import Contributor
+from bluebottle.activities.serializers import ActivityImageSerializer
 from bluebottle.activity_links.tests.factories import (
     LinkedDateActivityFactory, LinkedDateSlotFactory, LinkedDeadlineActivityFactory,
     LinkedDeedFactory, LinkedFundingFactory,
@@ -39,6 +41,7 @@ from bluebottle.initiatives.models import (
     InitiativePlatformSettings,
 )
 from bluebottle.initiatives.tests.factories import InitiativeFactory
+from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.notifications.models import NotificationPlatformSettings
 from bluebottle.offices.tests.factories import OfficeSubRegionFactory
 from bluebottle.segments.tests.factories import SegmentFactory, SegmentTypeFactory
@@ -54,6 +57,7 @@ from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
 from bluebottle.time_based.models import Registration
+from bluebottle.utils.utils import reverse_signed, signer
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateActivitySlotFactory,
@@ -2285,6 +2289,87 @@ class ActivityRelatedImageAPITestCase(BluebottleTestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class ActivityImageAPITestCase(BluebottleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client = JSONAPITestClient()
+        self.activity = DeedFactory.create(
+            status='open',
+            image=ImageFactory.create(
+                file__from_path='./bluebottle/files/tests/files/test-image.png'
+            )
+        )
+        self.url = reverse('activity-image', args=(self.activity.pk, '600x337'))
+
+    def assertImage(self, response):
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response['Content-Type'], 'image/png')
+        self.assertTrue(response.content)
+
+    def get_link(self):
+        return ActivityImageSerializer().get_links(self.activity.image)['large']
+
+    def close_platform(self):
+        MemberPlatformSettings.objects.update(closed=True)
+
+    def test_get_open(self):
+        response = self.client.get(reverse('deed-detail', args=(self.activity.pk,)))
+        image_id = response.json()['data']['relationships']['image']['data']['id']
+        image = next(
+            resource for resource in response.json()['included']
+            if resource['type'] == 'images' and resource['id'] == image_id
+        )
+        link = image['attributes']['links']['large']
+
+        self.assertEqual(urlparse(link).path, self.url)
+        self.assertEqual(list(parse_qs(urlparse(link).query).keys()), ['_'])
+        self.assertImage(self.client.get(link))
+
+    def test_get_open_wrong_token(self):
+        response = self.client.get(
+            '{}?{}'.format(self.url, urlencode({'signature': self.url + ':wrong'}))
+        )
+        self.assertImage(response)
+
+    def test_get_closed_correct_token(self):
+        self.close_platform()
+        link = self.get_link()
+
+        self.assertEqual(urlparse(link).path, self.url)
+        self.assertEqual(list(parse_qs(urlparse(link).query).keys()), ['signature'])
+        self.assertImage(self.client.get(link))
+
+    def test_get_closed_wrong_token(self):
+        self.close_platform()
+        other_url = reverse('activity-image', args=(self.activity.pk + 1, '600x337'))
+        response = self.client.get(
+            '{}?{}'.format(self.url, urlencode({'signature': signer.sign(other_url)}))
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_closed_tampered_token(self):
+        self.close_platform()
+        response = self.client.get(
+            '{}?{}'.format(self.url, urlencode({'signature': self.url + ':wrong'}))
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_closed_no_token(self):
+        self.close_platform()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_invalid_size(self):
+        url = reverse_signed('activity-image', args=(self.activity.pk, '123x456'))
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_not_found(self):
+        url = reverse_signed('activity-image', args=(99999, '600x337'))
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
 
 class ActivityQrCodeTestCase(BluebottleTestCase):

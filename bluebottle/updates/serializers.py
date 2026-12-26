@@ -1,4 +1,3 @@
-import hashlib
 import os
 
 from django.urls import reverse
@@ -20,6 +19,7 @@ from bluebottle.translations.serializers import TranslationsSerializer
 from bluebottle.updates.models import Update, UpdateDocument, UpdateImage, AudienceChoices
 from bluebottle.utils.fields import RichTextField
 from bluebottle.utils.serializers import ResourcePermissionField
+from bluebottle.files.utils import reverse_image
 
 
 def no_nested_replies_validator(value):
@@ -257,11 +257,10 @@ class UpdateImageSerializer(ImageSerializer):
         if hasattr(self, 'sizes'):
             parent = getattr(obj, self.relationship)
             if parent:
-                hash = hashlib.md5(obj.image.file.name.encode('utf-8')).hexdigest()
                 return dict(
                     (
                         key,
-                        reverse(self.content_view_name, args=(obj.pk, size,)) + '?_={}'.format(hash)
+                        reverse_image(self.content_view_name, (obj.pk, size,), file_name=obj.image.file.name)
                     ) for key, size in list(self.sizes.items())
                 )
 

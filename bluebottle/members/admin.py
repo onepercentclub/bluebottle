@@ -232,7 +232,7 @@ class PasswordAuthenticationAdmin(
 
     fieldsets = (
         (_('Basic'), {'fields': ['translatable_info', 'enabled', 'secondary', 'confirm_signup']}),
-        (_('Request Access'), {
+        (_('Sign-up & access'), {
             'fields': [
                 'account_creation_rules', 'email_domains',
                 'request_access_info', 'request_access_instructions', 'request_access_email',
@@ -352,12 +352,15 @@ class SAMLAuthenticationAdmin(AuthenticationMethodChildAdmin):
             '<a href="{url}">{url}</a>',
             url=obj.redirect_url,
         )
+    redirect_url.short_description = _("Redirect URL")
 
     def metadata_url(self, obj):
         return format_html(
             '<a href="{url}">{url}</a>',
             url=obj.metadata_url,
         )
+
+    metadata_url.short_description = _("Metadata URL")
 
 
 @admin.register(MemberPlatformSettings)

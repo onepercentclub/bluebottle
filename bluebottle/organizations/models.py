@@ -58,7 +58,7 @@ class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
     logo = ImageField(
         _('Logo'),
         blank=True,
-        help_text=_('Organization logo'),
+        help_text=_('Organisation logo'),
         max_length=5000,
         null=True,
         upload_to='organizations/',
@@ -73,7 +73,7 @@ class Organization(ValidatedModelMixin, TranslatableModel, models.Model):
     image = ImageField(
         _('Main image'),
         blank=True,
-        help_text=_('Organization image'),
+        help_text=_('Organisation image'),
         max_length=5000,
         null=True,
         upload_to='organizations/',

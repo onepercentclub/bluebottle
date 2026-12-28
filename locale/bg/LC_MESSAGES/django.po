@@ -1952,7 +1952,7 @@ msgid "Partner URL"
 msgstr "URL на партньор"
 
 #: bluebottle/activity_pub/admin.py:322
-msgid "Thi is the website address of the partner you want to follow."
+msgid "This is the website address of the partner you want to follow."
 msgstr "Това е уеб адресът на партньора, когото искате да следвате."
 
 #: bluebottle/activity_pub/admin.py:327 bluebottle/activity_pub/admin.py:390
@@ -2325,7 +2325,7 @@ msgid "Shared to"
 msgstr "Споделено на"
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:35
-msgid "Click the button bellow to share this to your connected partners."
+msgid "Click the button below to share this to your connected partners."
 msgstr "Щракнете бутона по-долу, за да споделите това с вашите свързани партньори."
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:36
@@ -2677,12 +2677,12 @@ msgid "username"
 msgstr "потребителско име"
 
 #: bluebottle/bb_accounts/models.py:116
-msgid "Back office access"
-msgstr "Достъп до back office"
+msgid "staff status"
+msgstr "статус на персонала"
 
 #: bluebottle/bb_accounts/models.py:118
-msgid "Allow this user to access the back office."
-msgstr "Позволете на този потребител достъп до back office."
+msgid "Designates whether the user can log into this admin site."
+msgstr "Определя дали потребителят може да влезе в този админски сайт."
 
 #: bluebottle/bb_accounts/models.py:119 bluebottle/impact/models.py:42
 msgid "active"
@@ -14153,20 +14153,20 @@ msgstr "Последни актуализации на стената"
 #: bluebottle/updates/messages.py:21
 #, python-brace-format
 msgctxt "platform-email"
-msgid "New update from \"{title}\""
-msgstr "Нова актуализация от \"{title}\""
+msgid "New update from '{title}'"
+msgstr "Нова актуализация от '{title}'"
 
 #: bluebottle/updates/messages.py:37
 #, python-brace-format
 msgctxt "platform-email"
-msgid "A new message is posted on \"{title}\""
-msgstr "Новото съобщение е публикувано в \"{title}\""
+msgid "A new message is posted on '{title}'"
+msgstr "Новото съобщение е публикувано в '{title}'"
 
 #: bluebottle/updates/messages.py:49
 #, python-brace-format
 msgctxt "platform-email"
-msgid "You have a reply on \"{title}\""
-msgstr "Имате отговор на \"{title}\""
+msgid "You have a reply on '{title}'"
+msgstr "Имате отговор на '{title}'"
 
 #: bluebottle/updates/models.py:15
 msgid "Author"

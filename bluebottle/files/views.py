@@ -113,6 +113,7 @@ class FileContentView(RetrieveAPIView):
 
 class ImageContentView(FileContentView):
     open_on_closed_platform = True
+    use_cropbox = True
 
     def get_random_image_url(self):
         if 'x' in self.kwargs['size']:
@@ -144,7 +145,7 @@ class ImageContentView(FileContentView):
         size = self.kwargs['size']
         cropbox = None
 
-        if self.kwargs['size'] != ORIGINAL_SIZE and image.cropbox:
+        if self.use_cropbox and self.kwargs['size'] != ORIGINAL_SIZE and image.cropbox:
             try:
                 left, upper, right, lower = map(int, image.cropbox.split(','))
                 if right <= left:
@@ -160,7 +161,7 @@ class ImageContentView(FileContentView):
                 width, height = size.split('x')
             else:
                 width = height = size
-            if width == height and int(width) < 300:
+            if self.use_cropbox and width == height and int(width) < 300:
                 thumbnail = get_thumbnail(file, size, crop='center', cropbox=cropbox)
             else:
                 thumbnail = get_thumbnail(file, size, cropbox=cropbox)
@@ -219,7 +220,6 @@ class PrivateFileDetail(JsonApiViewMixin, RetrieveDestroyAPIView):
 
 class ImagePreview(ImageContentView):
     allowed_sizes = {'preview': '292x164', 'large': '1568x882', 'avatar': '200x200'}
-    cropbox = False
 
     queryset = Image.objects.all()
 

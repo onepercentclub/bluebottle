@@ -88,6 +88,10 @@ class TeamTriggers(TriggerManager):
             user=effect.instance.user
         ).exclude(pk=effect.instance.pk).exists()
 
+    def has_finished_slot(effect):
+        """Team has a finished slot"""
+        return effect.instance.slots.filter(status='finished').exists()
+
     triggers = [
         TransitionTrigger(
             TeamStateMachine.succeed,
@@ -192,7 +196,11 @@ class TeamTriggers(TriggerManager):
                 RelatedTransitionEffect(
                     'team_members',
                     TeamMemberStateMachine.restore,
-                )
+                ),
+                TransitionEffect(
+                    TeamStateMachine.succeed,
+                    conditions=[has_finished_slot]
+                ),
             ]
         ),
         TransitionTrigger(

@@ -7,6 +7,8 @@ from bluebottle.activity_pub.adapters import adapter
 from bluebottle.activity_pub.models.actors import Actor, Organization, Person, Team
 from bluebottle.activity_pub.models.base import ActivityPubModel
 from bluebottle.activity_pub.models.events import SubEvent, Event
+from bluebottle.activity_pub.models.organization_links import OrganizationLink
+from bluebottle.activity_pub.models.handprints import Handprint
 from bluebottle.activity_pub.tasks import publish_to_recipient
 from bluebottle.activity_pub.utils import get_platform_actor
 from bluebottle.fsm.state import TransitionNotPossible
@@ -278,6 +280,8 @@ class Accept(Activity):
                 yield create.actor
         elif isinstance(self.object, Join) and self.object.platform:
             yield self.object.platform
+        elif isinstance(self.object, OrganizationLink):
+            yield self.object.requester
 
     def save(self, *args, **kwargs):
         from bluebottle.activity_pub.models.joins import Join
@@ -309,6 +313,8 @@ class Reject(Activity):
 
         if isinstance(self.object, Join) and self.object.platform:
             yield self.object.platform
+        elif isinstance(self.object, OrganizationLink):
+            yield self.object.requester
         elif isinstance(self.object, Event):
             create = self.object.create_set.first()
             if create:
@@ -376,7 +382,7 @@ class Create(Activity):
                     Finish.objects.create(object=self.object)
                 elif self.object.origin.status in ('cancelled', 'rejected', 'deleted', 'expired'):
                     Cancel.objects.create(object=self.object)
-        elif not self.is_local:
+        elif not self.is_local and not isinstance(self.object, (OrganizationLink, Handprint)):
             follow = Follow.objects.get(object=self.actor)
 
             if (

@@ -4,12 +4,13 @@ from django import forms
 from django.contrib import admin
 from django.db import models
 from django.urls import reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from parler.admin import TranslatableAdmin
 from parler.forms import TranslatableModelForm
 
 from bluebottle.activities.models import Activity
+from bluebottle.activity_pub.models import OrganizationLink
 from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.cms.utils.color_contrast import render_solid_preview
 from bluebottle.initiatives.models import Initiative
@@ -125,6 +126,43 @@ class OrganizationAdmin(
         )
 
     color_contrast_panel.short_description = _('Colour preview')
+
+    def get_fields(self, request, obj=None):
+        fields = tuple(super().get_fields(request, obj))
+        if obj and self.get_handprint_links(obj).exists():
+            fields += ('social_handprint_links', )
+        return fields
+
+    def get_readonly_fields(self, request, obj=None):
+        return tuple(super().get_readonly_fields(request, obj)) + ('social_handprint_links', )
+
+    def get_handprint_links(self, obj):
+        return OrganizationLink.objects.filter(
+            organization__origin=obj
+        ).exclude(
+            status='revoked'
+        ).select_related('handprint_organization')
+
+    def social_handprint_links(self, obj):
+        rows = format_html_join(
+            '',
+            '<li><a href="{}">{}</a> ({}){}</li>',
+            (
+                (
+                    reverse('admin:activity_pub_organizationlink_change', args=[link.pk]),
+                    link.handprint_organization.name,
+                    link.get_status_display(),
+                    format_html(
+                        ' - <a href="{0}" target="_blank" rel="noopener">{0}</a>',
+                        link.handprint_organization.url
+                    ) if link.handprint_organization.url else '',
+                )
+                for link in self.get_handprint_links(obj)
+            )
+        )
+        return format_html('<ul>{}</ul>', rows)
+
+    social_handprint_links.short_description = _('Social Handprint')
 
     def has_delete_permission(self, request, obj=None):
         settings = SitePlatformSettings.load()

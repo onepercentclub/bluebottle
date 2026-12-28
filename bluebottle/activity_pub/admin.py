@@ -10,7 +10,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import path, reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
@@ -38,7 +38,7 @@ from bluebottle.activity_pub.models import (
     Following,
     Follower, GoodDeed, CrowdFunding, CollectCampaign, DoGoodEvent, GrantApplication,
     Recipient, SubEvent, PublishedActivity, ReceivedActivity, Accept, PublishModeChoices, AdoptionTypeChoices, Cancel,
-    Finish, Join, Leave, Update, Start, Team,
+    Finish, Join, Leave, Update, Start, Team, Service, HandprintOrganization, OrganizationLink, Handprint,
 )
 from bluebottle.activity_pub.serializers.json_ld import OrganizationSerializer
 from bluebottle.activity_pub.tasks import publish_activity
@@ -78,8 +78,11 @@ class ActivityPubModelAdmin(PolymorphicParentModelAdmin):
         Leave,
         Update,
         Start,
-        Team
-
+        Team,
+        Service,
+        HandprintOrganization,
+        OrganizationLink,
+        Handprint,
     )
 
     def type(self, obj):
@@ -186,6 +189,182 @@ class OrganizationAdmin(ActivityPubModelChildAdmin):
                     Follow.follow(url)
         else:
             super().save_formset(request, form, formset, change)
+
+
+@admin.register(Service)
+class ServiceAdmin(ActivityPubModelChildAdmin):
+    list_display = ('name', 'iri')
+    readonly_fields = ('name', 'summary', 'preferred_username', 'inbox', 'outbox', 'public_key', 'iri', 'pub_url')
+    fields = readonly_fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+def render_handprints(handprint_organization):
+    handprints = handprint_organization.handprints.non_polymorphic().order_by('-year', '-verified_at')
+    if not handprints:
+        return '-'
+
+    rows = format_html_join(
+        '',
+        '<tr><td>{}</td><td>{}</td><td>{} {}</td><td>{}</td></tr>',
+        (
+            (
+                handprint.year, handprint.name, handprint.currency or '',
+                handprint.total_impact if handprint.total_impact is not None else '-',
+                handprint.verified_at or '-',
+            )
+            for handprint in handprints
+        )
+    )
+    return format_html(
+        '<table><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr></thead><tbody>{}</tbody></table>',
+        _('Year'), _('Name'), _('Total impact'), _('Verified at'), rows,
+    )
+
+
+@admin.register(HandprintOrganization)
+class HandprintOrganizationAdmin(ActivityPubModelChildAdmin):
+    list_display = ('name', 'url')
+    readonly_fields = ('name', 'summary', 'url', 'iri', 'handprints')
+    fields = readonly_fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def handprints(self, obj):
+        return render_handprints(obj)
+
+    handprints.short_description = _('Received Handprints')
+
+
+@admin.register(Handprint)
+class HandprintAdmin(ActivityPubModelChildAdmin):
+    list_display = ('name', 'year', 'handprint_organization', 'total_impact', 'verified_at')
+    readonly_fields = (
+        'handprint_organization', 'name', 'year', 'verified_at', 'currency', 'total_impact', 'sdg_impact', 'iri',
+    )
+    fields = readonly_fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.action(description=_('Accept selected Social Handprint links'))
+def accept_organization_links(modeladmin, request, queryset):
+    modeladmin.decide(request, queryset, 'accept')
+
+
+@admin.action(description=_('Reject selected Social Handprint links'))
+def reject_organization_links(modeladmin, request, queryset):
+    modeladmin.decide(request, queryset, 'reject')
+
+
+@admin.register(OrganizationLink)
+class OrganizationLinkAdmin(ActivityPubModelChildAdmin):
+    list_display = ('handprint_organization', 'organization', 'status', 'requested_by', 'created')
+    list_filter = ('status', )
+    readonly_fields = (
+        'organization', 'handprint_organization_name', 'handprint_organization_summary',
+        'handprint_organization_url', 'requested_by', 'requester', 'status', 'created', 'updated',
+        'decision_buttons', 'handprints', 'iri',
+    )
+    fields = readonly_fields
+    actions = [accept_organization_links, reject_organization_links]
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def handprint_organization_name(self, obj):
+        return obj.handprint_organization.name
+
+    handprint_organization_name.short_description = _('Social Handprint organization')
+
+    def handprint_organization_summary(self, obj):
+        return obj.handprint_organization.summary
+
+    handprint_organization_summary.short_description = _('Description')
+
+    def handprint_organization_url(self, obj):
+        url = obj.handprint_organization.url
+        if url:
+            return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', url, url)
+        return '-'
+
+    handprint_organization_url.short_description = _('Website')
+
+    def handprints(self, obj):
+        return render_handprints(obj.handprint_organization)
+
+    handprints.short_description = _('Received Handprints')
+
+    def decision_buttons(self, obj):
+        if not obj or not obj.pk or not obj.is_pending:
+            return '-'
+
+        return format_html(
+            '<a class="button" href="{}">{}</a> <a class="button" href="{}">{}</a>',
+            reverse('admin:activity_pub_organizationlink_accept', args=[obj.pk]),
+            _('Accept'),
+            reverse('admin:activity_pub_organizationlink_reject', args=[obj.pk]),
+            _('Reject'),
+        )
+
+    decision_buttons.short_description = _('Decision')
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                '<path:object_id>/accept/',
+                self.admin_site.admin_view(self.accept_link),
+                name='activity_pub_organizationlink_accept',
+            ),
+            path(
+                '<path:object_id>/reject/',
+                self.admin_site.admin_view(self.reject_link),
+                name='activity_pub_organizationlink_reject',
+            ),
+        ]
+        return custom_urls + urls
+
+    def accept_link(self, request, object_id):
+        return self.decide_one(request, object_id, 'accept')
+
+    def reject_link(self, request, object_id):
+        return self.decide_one(request, object_id, 'reject')
+
+    def decide_one(self, request, object_id, decision):
+        link = get_object_or_404(OrganizationLink, pk=unquote(object_id))
+        self.decide(request, [link], decision)
+        return HttpResponseRedirect(
+            reverse('admin:activity_pub_organizationlink_change', args=[link.pk])
+        )
+
+    def decide(self, request, links, decision):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+
+        decided = 0
+        for link in links:
+            if link.is_pending:
+                getattr(link, decision)()
+                decided += 1
+
+        if decision == 'accept':
+            message = _('{count} Social Handprint link(s) accepted.')
+        else:
+            message = _('{count} Social Handprint link(s) rejected.')
+        self.message_user(request, message.format(count=decided), level=messages.SUCCESS)
+
+        skipped = len(links) - decided
+        if skipped:
+            self.message_user(
+                request,
+                _('{count} link(s) skipped because they are no longer pending.').format(count=skipped),
+                level=messages.WARNING,
+            )
 
 
 @admin.register(Activity)
@@ -358,7 +537,9 @@ class SourceFilter(admin.SimpleListFilter):
     parameter_name = 'partner'
 
     def lookups(self, request, model_admin):
-        options = Following.objects.values_list('object__organization__id', 'object__organization__name')
+        options = Following.objects.filter(
+            object__organization__isnull=False
+        ).values_list('object__organization__id', 'object__organization__name')
         return options
 
     def queryset(self, request, queryset):

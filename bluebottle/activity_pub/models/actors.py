@@ -146,6 +146,22 @@ class Organization(Actor):
         return self.name
 
 
+class Service(Actor):
+    """
+    A remote platform that is not a GoodUp tenant, e.g. Social Handprint.
+    Unlike Organization it is never adopted as a local organization.
+    """
+    name = models.CharField(max_length=300)
+    summary = models.TextField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("service")
+        verbose_name_plural = _("services")
+
+    def __str__(self):
+        return self.name
+
+
 class Team(Actor):
     """
     Federated team for team-schedule activities. Maps to time_based.Team.

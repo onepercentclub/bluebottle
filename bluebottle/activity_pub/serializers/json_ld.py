@@ -1,3 +1,6 @@
+from urllib.parse import urlparse
+
+from django.urls import resolve, Resolver404
 from rest_framework import serializers
 from rest_framework.relations import RelatedField
 
@@ -31,7 +34,13 @@ from bluebottle.activity_pub.models import (
     DoGoodEvent,
     SubEvent,
     GrantApplication,
+    Service,
+    HandprintOrganization,
+    OrganizationLink,
+    Handprint,
+    Actor,
 )
+from bluebottle.activity_pub.exceptions import ActivityNotStored
 from bluebottle.activity_pub.serializers.base import BaseActivityPubSerializer
 from bluebottle.activity_pub.serializers.relations import RelatedResourceField
 from bluebottle.activity_pub.utils import is_local
@@ -112,6 +121,135 @@ class OrganizationSerializer(BaseActivityPubSerializer):
             'image', 'icon', 'preferred_username'
         )
         model = Organization
+
+
+class ServiceSerializer(BaseActivityPubSerializer):
+    type = TypeField('Service')
+    inbox = RelatedResourceField(type='inbox', required=False, allow_null=True)
+    outbox = RelatedResourceField(type='outbox', required=False, allow_null=True)
+    public_key = RelatedResourceField(type='publicKey', include=True, required=False, allow_null=True)
+    name = serializers.CharField()
+    summary = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    preferred_username = serializers.CharField(required=False, allow_null=True)
+
+    class Meta(BaseActivityPubSerializer.Meta):
+        fields = BaseActivityPubSerializer.Meta.fields + (
+            'inbox', 'outbox', 'public_key', 'name', 'summary', 'preferred_username'
+        )
+        model = Service
+
+
+class HandprintOrganizationSerializer(BaseActivityPubSerializer):
+    type = TypeField('HandprintOrganization')
+    name = serializers.CharField()
+    summary = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    url = serializers.URLField(required=False, allow_blank=True, allow_null=True)
+
+    class Meta(BaseActivityPubSerializer.Meta):
+        fields = BaseActivityPubSerializer.Meta.fields + ('name', 'summary', 'url')
+        model = HandprintOrganization
+
+
+class LocalOrganizationField(RelatedField):
+    """
+    The actor IRI of an organization on this platform. Remote or unknown organizations are invalid.
+    """
+    default_error_messages = {
+        'invalid': 'Expected the actor IRI of an organization on this platform, got {iri}.',
+    }
+
+    def get_queryset(self):
+        # Import here: the star import of federated_activities at the bottom of this module
+        # shadows the module level Organization with the bluebottle organization model.
+        from bluebottle.activity_pub.models import Organization as OrganizationActor
+
+        return OrganizationActor.objects.filter(iri__isnull=True)
+
+    def to_representation(self, value):
+        return value.pub_url
+
+    def to_internal_value(self, data):
+        iri = data.get('id') if isinstance(data, dict) else data
+
+        if isinstance(iri, str) and is_local(iri):
+            try:
+                match = resolve(urlparse(iri).path)
+            except Resolver404:
+                match = None
+
+            if (
+                match and
+                match.url_name == 'resource' and
+                match.kwargs.get('type') == 'organization'
+            ):
+                organization = self.get_queryset().filter(pk=match.kwargs['pk']).first()
+                if organization:
+                    return organization
+
+        self.fail('invalid', iri=iri)
+
+
+class OrganizationLinkSerializer(BaseActivityPubSerializer):
+    type = TypeField('OrganizationLink')
+    organization = LocalOrganizationField()
+    handprint_organization = RelatedResourceField(type='HandprintOrganization', include=True)
+    requested_by = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+    class Meta(BaseActivityPubSerializer.Meta):
+        fields = BaseActivityPubSerializer.Meta.fields + (
+            'organization', 'handprint_organization', 'requested_by'
+        )
+        model = OrganizationLink
+
+
+class HandprintOrganizationIriField(RelatedField):
+    """
+    The IRI of a HandprintOrganization this platform already knows (from a link), or None.
+    """
+    def get_queryset(self):
+        return HandprintOrganization.objects.all()
+
+    def to_representation(self, value):
+        return value.pub_url
+
+    def to_internal_value(self, data):
+        iri = data.get('id') if isinstance(data, dict) else data
+        return self.get_queryset().filter(iri=iri).first()
+
+
+class HandprintSerializer(BaseActivityPubSerializer):
+    type = TypeField('Handprint')
+    attributed_to = HandprintOrganizationIriField(source='handprint_organization', allow_null=True)
+    name = serializers.CharField()
+    year = serializers.IntegerField()
+    verified_at = serializers.DateTimeField(required=False, allow_null=True)
+    currency = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    total_impact = serializers.IntegerField(required=False, allow_null=True)
+    sdg_impact = serializers.JSONField(required=False)
+
+    class Meta(BaseActivityPubSerializer.Meta):
+        fields = BaseActivityPubSerializer.Meta.fields + (
+            'attributed_to', 'name', 'year', 'verified_at', 'currency', 'total_impact', 'sdg_impact'
+        )
+        model = Handprint
+
+    def validate_sdg_impact(self, value):
+        # JSON-LD compaction of a one item @list still yields a list, but be lenient with single objects
+        if value is None:
+            return []
+        if isinstance(value, dict):
+            return [value]
+        return value
+
+
+def get_handprint_object(validated_data):
+    """The validated Handprint and the sending actor of an incoming activity, or (None, None)."""
+    obj = validated_data.get('object')
+    if isinstance(obj, dict) and obj.get('type') == 'Handprint':
+        actor_data = validated_data.get('actor') or {}
+        actor = Actor.objects.filter(iri=actor_data.get('iri')).first() if actor_data.get('iri') else None
+        return (obj, actor)
+    return (None, None)
 
 
 class TeamSerializer(BaseActivityPubSerializer):
@@ -400,7 +538,7 @@ class DoGoodEventSerializer(BaseEventSerializer):
 
 
 class BaseActivitySerializer(BaseActivityPubSerializer):
-    actor = RelatedResourceField(type=('Organization', 'Person', ))
+    actor = RelatedResourceField(type=('Organization', 'Person', 'Service', ))
 
     class Meta(BaseActivityPubSerializer.Meta):
         fields = BaseActivityPubSerializer.Meta.fields + ('actor', 'object')
@@ -408,7 +546,7 @@ class BaseActivitySerializer(BaseActivityPubSerializer):
 
 class FollowSerializer(BaseActivitySerializer):
     type = TypeField('Follow')
-    object = RelatedResourceField(type=('Organization', 'Person', ))
+    object = RelatedResourceField(type=('Organization', 'Person', 'Service', ))
     adoption_type = serializers.ChoiceField(
         choices=['link', 'clone', 'sync'],
         required=False,
@@ -426,7 +564,7 @@ class AcceptSerializer(BaseActivitySerializer):
     object = RelatedResourceField(
         type=(
             'Follow', 'Event', 'GoodDeed', 'CrowdFunding', 'GrantApplication',
-            'CollectCampaign', 'DoGoodEvent', 'Join', 'subEvent'
+            'CollectCampaign', 'DoGoodEvent', 'Join', 'subEvent', 'OrganizationLink'
         )
     )
 
@@ -440,7 +578,7 @@ class RejectSerializer(BaseActivitySerializer):
     object = RelatedResourceField(
         type=(
             'Join', 'Event', 'GoodDeed', 'CrowdFunding', 'GrantApplication',
-            'CollectCampaign', 'DoGoodEvent', 'subEvent'
+            'CollectCampaign', 'DoGoodEvent', 'subEvent', 'OrganizationLink'
         )
     )
 
@@ -453,12 +591,21 @@ class CreateSerializer(BaseActivitySerializer):
     object = RelatedResourceField(
         type=(
             'Event', 'GoodDeed', 'CrowdFunding', 'GrantApplication',
-            'CollectCampaign', 'DoGoodEvent'
+            'CollectCampaign', 'DoGoodEvent', 'OrganizationLink', 'Handprint'
         )
     )
 
     class Meta(BaseActivitySerializer.Meta):
         model = Create
+
+    def create(self, validated_data):
+        (handprint, actor) = get_handprint_object(validated_data)
+        if handprint and not Handprint.accepts_from(actor, handprint.get('handprint_organization')):
+            raise ActivityNotStored(
+                f'Handprint {handprint.get("iri")} is not of an organization linked by {actor}'
+            )
+
+        return super().create(validated_data)
 
 
 class UpdateSerializer(BaseActivitySerializer):
@@ -466,7 +613,7 @@ class UpdateSerializer(BaseActivitySerializer):
     object = RelatedResourceField(
         type=(
             'Follow', 'Event', 'GoodDeed', 'CrowdFunding', 'GrantApplication',
-            'CollectCampaign', 'DoGoodEvent'
+            'CollectCampaign', 'DoGoodEvent', 'HandprintOrganization'
         )
     )
 
@@ -485,12 +632,24 @@ class DeleteSerializer(BaseActivitySerializer):
     object = RelatedResourceField(
         type=(
             'Event', 'GoodDeed', 'CrowdFunding', 'GrantApplication',
-            'CollectCampaign', 'DoGoodEvent'
+            'CollectCampaign', 'DoGoodEvent', 'OrganizationLink', 'Handprint'
         )
     )
 
     class Meta(BaseActivitySerializer.Meta):
         model = Delete
+
+    def create(self, validated_data):
+        (handprint, actor) = get_handprint_object(validated_data)
+        if handprint:
+            instance = Handprint.objects.filter(iri=handprint.get('iri')).first()
+            if instance and Handprint.accepts_from(actor, instance.handprint_organization):
+                instance.delete()
+                raise ActivityNotStored(f'Handprint {instance.iri} deleted')
+
+            raise ActivityNotStored(f'Delete of handprint {handprint.get("iri")} by {actor} ignored')
+
+        return super().create(validated_data)
 
 
 class CancelSerializer(BaseActivitySerializer):

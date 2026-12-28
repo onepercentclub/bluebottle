@@ -4,6 +4,7 @@ from rest_framework import serializers
 from rest_framework_json_api.serializers import ModelSerializer
 
 from bluebottle.activities.utils import get_stats_for_activities
+from bluebottle.activity_pub.models import Handprint
 from bluebottle.bluebottle_drf2.serializers import (
     ImageSerializer,
     SorlImageField,
@@ -68,13 +69,18 @@ class OrganizationDetailSerializer(OrganizationSerializer):
         '1280x720', crop='center', source='image', read_only=True
     )
     stats = serializers.SerializerMethodField()
+    handprints = serializers.SerializerMethodField()
 
     def get_stats(self, obj):
         return get_stats_for_activities(obj.activities.all())
 
+    def get_handprints(self, obj):
+        # Keys are camelCase already: the JSON:API renderer only formats the top level meta keys
+        return [handprint.to_meta() for handprint in Handprint.for_organization(obj)]
+
     class Meta(OrganizationSerializer.Meta):
-        fields = OrganizationSerializer.Meta.fields + ('stats',)
-        meta_fields = OrganizationSerializer.Meta.meta_fields + ['stats']
+        fields = OrganizationSerializer.Meta.fields + ('stats', 'handprints')
+        meta_fields = OrganizationSerializer.Meta.meta_fields + ['stats', 'handprints']
 
 
 class OrganizationContactSerializer(NoCommitMixin, ModelSerializer):

@@ -189,6 +189,7 @@ class DeadlineActivityTestCase(BluebottleTestCase):
         self.assertEqual(
             self.activity.readonly_fields,
             [
+                'next_step_link', 'next_step_title', 'next_step_button_label', 'next_step_description',
                 'review_title', 'review_description', 'review_link', 'registration_flow',
                 'review_document_enabled',
             ]

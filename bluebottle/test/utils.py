@@ -496,7 +496,6 @@ class APITestCase(BluebottleTestCase):
         included = response.get('included', [])
 
         resources = resource or response['data']
-        resources = response['data']
         if not isinstance(resources, (tuple, list)):
             resources = [resources]
 

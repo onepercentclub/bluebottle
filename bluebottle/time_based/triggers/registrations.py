@@ -759,7 +759,7 @@ class DateRegistrationTriggers(RegistrationTriggers):
             effects=[
                 TransitionEffect(
                     RegistrationStateMachine.add,
-                    conditions=[is_manager]
+                    conditions=[is_manager, is_local_activity]
                 ),
                 NotificationEffect(
                     ManagerRegistrationCreatedReviewNotification,

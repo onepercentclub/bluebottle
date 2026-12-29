@@ -305,6 +305,19 @@ class InitiativeDetailAPITestCase(InitiativeAPITestCase):
             }
         }
 
+    def test_get_organization_logo(self):
+        logo = ImageFactory.create()
+        self.initiative.has_organization = True
+        self.initiative.organization = OrganizationFactory.create(logo=logo)
+        self.initiative.save()
+
+        response = self.client.get(self.url, user=self.owner)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        included = [
+            (item['type'], item['id']) for item in json.loads(response.content)['included']
+        ]
+        self.assertIn(('images', str(logo.pk)), included)
+
     def test_patch(self):
         response = self.client.patch(
             self.url,

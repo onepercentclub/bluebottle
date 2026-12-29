@@ -225,6 +225,16 @@ class DeedsDetailViewAPITestCase(APITestCase):
              if item['type'] == 'organizations']
         )
 
+    def test_get_partner_organization_logo(self):
+        organization = OrganizationFactory.create(logo=ImageFactory.create())
+        self.model.partner_organization = organization
+        self.model.save()
+
+        self.perform_get(user=self.model.owner)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertIncluded('partner-organization.logo', organization.logo)
+
     def test_owner_can_publish_after_initiative_approved(self):
         initiative = InitiativeFactory.create(status='submitted', owner=self.model.owner)
         self.model.initiative = initiative

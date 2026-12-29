@@ -444,7 +444,7 @@ class BaseLinkedActivityJSONAPISerializer(json_api_serializers.ModelSerializer):
         read_only_fields = fields
 
     class JSONAPIMeta:
-        included_resources = ['image', 'host_organization']
+        included_resources = ['image', 'host_organization', 'host_organization.logo']
 
     included_serializers = {
         'image': 'bluebottle.activity_links.serializers.LinkedActivityImageJSONAPISerializer',

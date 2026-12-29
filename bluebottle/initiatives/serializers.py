@@ -196,6 +196,7 @@ class CurrentMemberSerializer(MemberSerializer):
         included_resources = MemberSerializer.JSONAPIMeta.included_resources + [
             'segments',
             'organization',
+            'organization.logo',
         ]
 
     included_serializers = dict(
@@ -444,7 +445,7 @@ class InitiativeSerializer(NoCommitMixin, ModelSerializer):
             'owner', 'owner.avatar', 'owner.organization', 'reviewer', 'promoter',
             'activity_managers', 'activity_managers.organization',
             'categories', 'theme', 'place',
-            'image', 'organization', 'organization_contact', 'activities',
+            'image', 'organization', 'organization.logo', 'organization_contact', 'activities',
             'activities.image', 'activities.location',
             'activities.goals', 'activities.goals.type',
             'activities.slots', 'activities.slots.location',

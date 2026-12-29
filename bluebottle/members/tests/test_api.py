@@ -20,6 +20,7 @@ from rest_framework_jwt.settings import api_settings
 from bluebottle.auth.middleware import authorization_logger
 from bluebottle.clients import properties
 from bluebottle.deeds.tests.factories import DeedFactory
+from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings, UserActivity, Member
 from bluebottle.members.serializers import MemberProfileSerializer, MemberSignUpSerializer
@@ -1518,6 +1519,14 @@ class CurrentMemberAPITestCase(APITestCase):
         self.assertEqual(included[0]['attributes']['slug'], organization.slug)
         self.assertNotIn('members', included[0].get('relationships', {}))
         self.assertNotIn('stats', included[0].get('meta', {}))
+
+    def test_organization_logo(self):
+        organization = OrganizationFactory.create(logo=ImageFactory.create())
+        OrganizationMemberFactory.create(member=self.user, organization=organization)
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertIncluded('organization.logo', organization.logo)
 
     def test_without_organization(self):
         self.perform_get(user=self.user)

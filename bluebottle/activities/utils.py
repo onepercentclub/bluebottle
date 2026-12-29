@@ -536,12 +536,14 @@ class BaseActivitySerializer(ModelSerializer):
             'office_location.subregion',
             'office_location.subregion.region',
             'partner_organization',
+            'partner_organization.logo',
             'host_organization',
             'answers',
             'answers.segment',
             'answers.file',
             'answers.question',
-            'source'
+            'source',
+            'source.logo',
         ]
 
 

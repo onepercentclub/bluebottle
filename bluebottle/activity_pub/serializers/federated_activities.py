@@ -64,9 +64,12 @@ class ImageSerializer(FederatedObjectBaseSerializer):
     type = TypeField('Image')
 
     def get_url(self, instance):
-        return connection.tenant.build_absolute_url(
-            reverse('activity-image', args=(instance.activity_set.first().pk, ORIGINAL_SIZE))
-        )
+        organization = instance.organization_logo_set.first()
+        if organization:
+            path = reverse('organization-logo', args=(organization.pk, ORIGINAL_SIZE))
+        else:
+            path = reverse('activity-image', args=(instance.activity_set.first().pk, ORIGINAL_SIZE))
+        return connection.tenant.build_absolute_url(path)
 
     def create(self, validated_data):
         if not validated_data:
@@ -78,6 +81,7 @@ class ImageSerializer(FederatedObjectBaseSerializer):
         response.raise_for_status()
 
         validated_data['file'] = File(BytesIO(response.content), name=validated_data['name'] or '')
+        validated_data.pop('type', None)
 
         return super().create(validated_data)
 
@@ -267,7 +271,7 @@ class OrganizationSerializer(FederatedObjectBaseSerializer):
         allow_null=True,
         required=False
     )
-    icon = ImageField(source='logo', required=False, allow_null=True)
+    icon = ImageSerializer(source='logo', required=False, allow_null=True)
 
     class Meta:
         model = Organization

@@ -1,9 +1,5 @@
 import logging
 
-from django.db import connection
-from parler.admin import HttpResponseRedirect
-from rest_framework import generics, status, response
-
 from bluebottle.activity_pub.authentication import HTTPSignatureAuthentication
 from bluebottle.activity_pub.models import (
     ActivityPubModel, Inbox, Tombstone
@@ -14,6 +10,9 @@ from bluebottle.activity_pub.renderers import JSONLDRenderer
 from bluebottle.activity_pub.serializers.base import ActivityPubSerializer
 from bluebottle.celery import app
 from bluebottle.clients.utils import LocalTenant
+from django.db import connection
+from parler.admin import HttpResponseRedirect
+from rest_framework import generics, status, response
 
 logger = logging.getLogger(__name__)
 
@@ -50,8 +49,6 @@ def create_task(request, tenant):
         serializer = ActivityPubSerializer(
             data=request.data, context={'request': request}
         )
-
-        print(request.data['id'], request.auth)
 
         serializer.is_valid(raise_exception=True)
 

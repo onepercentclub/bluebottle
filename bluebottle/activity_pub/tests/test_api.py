@@ -47,7 +47,7 @@ class APITestMixin:
                     'https://w3id.org/security/v1',
                     'https://goodup.com/json-ld'
                 ],
-                'formerType': 'Person',
+                'formerType': self.model.__class__.__name__,
                 'id': url,
                 'type': 'Tombstone'
             }

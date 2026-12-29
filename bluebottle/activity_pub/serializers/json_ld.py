@@ -1,3 +1,4 @@
+import inflection
 from django.db import connection
 
 from rest_framework import serializers
@@ -567,7 +568,10 @@ class TombStoneIdField(ActivityPubIdField):
 
     def to_representation(self, instance):
         return connection.tenant.build_absolute_url(
-            reverse('json-ld:resource', args=(instance.former_type.lower(), instance.pk, ))
+            reverse(
+                'json-ld:resource',
+                args=(inflection.dasherize(inflection.underscore(instance.former_type)), instance.pk, )
+            )
         )
 
 

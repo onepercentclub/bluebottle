@@ -151,7 +151,7 @@ def mock_image_response():
     return mock_response
 
 
-@httmock.urlmatch(path=r'/(media|api/activities/.*/image)/.*')
+@httmock.urlmatch(path=r'/(media|api/activities/.*/image|api/organizations/.*/logo)/.*')
 def image_mock(url, request):
     return mock_image_response()
 

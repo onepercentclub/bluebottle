@@ -4,7 +4,9 @@ from bluebottle.activities.messages.activity_manager import TermsOfServiceNotifi
 from bluebottle.funding.messages.funding.activity_manager import FundingSubmittedMessage, FundingApprovedMessage, \
     FundingNeedsWorkMessage, FundingRejectedMessage
 from bluebottle.funding.messages.funding.platform_manager import LivePayoutAccountMarkedIncomplete
-from bluebottle.funding.messages.funding.reviewer import FundingSubmittedReviewerMessage
+from bluebottle.funding.messages.funding.reviewer import (
+    FundingSubmittedReviewerMessage, FundingPayoutReadyReviewerMessage
+)
 from bluebottle.funding.models import Funding
 from bluebottle.funding.tests.factories import FundingFactory
 from bluebottle.funding_stripe.tests.base import FundingStripeMixin, save_stripe_payout_account
@@ -43,6 +45,18 @@ class FundingNotificationTestCase(NotificationTestCase):
         self.assertRecipients([self.reviewer])
         self.assertSubject('A new crowdfunding campaign is ready to be reviewed on Test')
         self.assertBodyContains('Please take a moment to review this campaign')
+        self.assertActionLink(self.obj.get_admin_url())
+        self.assertActionTitle('View campaign')
+
+    def test_payout_ready_reviewer_notification(self):
+        self.message_class = FundingPayoutReadyReviewerMessage
+        self.create()
+        self.assertRecipients([self.reviewer])
+        self.assertSubject(
+            'Crowdfunding campaign "Save the world!" has ended and its payout is ready to be approved on Test'
+        )
+        self.assertBodyContains('The crowdfunding campaign "Save the world!" has ended.')
+        self.assertBodyContains('The payout for this campaign is ready to be approved.')
         self.assertActionLink(self.obj.get_admin_url())
         self.assertActionTitle('View campaign')
 

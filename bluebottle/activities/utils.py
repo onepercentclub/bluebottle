@@ -399,6 +399,25 @@ class BaseActivitySerializer(ModelSerializer):
         elif obj.initiative and obj.initiative.organization:
             return obj.initiative.organization
 
+    def to_internal_value(self, data):
+        result = super().to_internal_value(data)
+
+        # `partner_organization` is read-only on the serializer, since it falls back to the
+        # organisation of the initiative, but the organisation of the activity can still be set.
+        if 'partner_organization' in data:
+            result['organization'] = self.get_organization(data['partner_organization'])
+
+        return result
+
+    def get_organization(self, value):
+        if not value:
+            return None
+
+        try:
+            return Organization.objects.get(pk=value['id'])
+        except (Organization.DoesNotExist, KeyError, TypeError, ValueError):
+            raise ValidationError({'partner_organization': _('Organisation does not exist.')})
+
     def validate(self, data):
         settings = InitiativePlatformSettings.load()
 

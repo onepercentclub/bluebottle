@@ -2,6 +2,7 @@ from bluebottle.cms.models import SitePlatformSettings
 from bluebottle.activity_pub.tests.factories import (
     OrganizationFactory, PersonFactory, DoGoodEventFactory
 )
+from bluebottle.activity_pub.models import ActivityPubModel, Tombstone
 from bluebottle.activity_pub.serializers import ActivityPubSerializer
 from bluebottle.activity_pub.renderers import JSONLDRenderer
 from bluebottle.test.utils import JSONAPITestClient, BluebottleTestCase
@@ -55,7 +56,12 @@ class APITestMixin:
 
     def test_get_moved(self):
         url = self.model.pub_url
-        self.model.delete(also_known_as='http://example.com')
+        pk = self.model.pk
+        self.model.delete()
+        tombstone = ActivityPubModel.objects.get(pk=pk)
+        self.assertIsInstance(tombstone, Tombstone)
+        tombstone.also_known_as = 'http://example.com'
+        tombstone.save()
         response = self.client.get(url)
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response.url, 'http://example.com')

@@ -4,7 +4,8 @@ Clean up organizations:
 1. Remove organizations that are not used by anything (activities, initiatives,
    linked activities, GoodUp Connect, members, payout accounts, ...).
 2. Merge organizations that have the same name (case insensitive) into the oldest one.
-   Organizations that belong to a GoodUp Connect actor are left alone.
+   Organizations that are connected to GoodUp Connect (the organization of the local actor
+   or an organization that was adopted from a remote actor) are left alone.
 
 Dry-run by default, add `fix` to actually change things.
 
@@ -17,7 +18,7 @@ from django.db import transaction
 from bluebottle.clients.models import Client
 from bluebottle.clients.utils import LocalTenant
 from bluebottle.cms.models import SitePlatformSettings
-from bluebottle.organizations.merge import get_relations, merge_organizations
+from bluebottle.organizations.merge import get_relations
 from bluebottle.organizations.models import Organization
 from scripts.cleanup_geolocations import suppress_elasticsearch_signals
 
@@ -34,9 +35,8 @@ def get_clients(args):
 
 
 def remove_unused(fix=False):
-    used = set(
-        Organization.objects.exclude(origin__isnull=True).values_list('pk', flat=True)
-    )
+    # The actors of GoodUp Connect point at their organization, so those count as used here
+    used = set()
     for relation in get_relations():
         field = relation.field.name
         used.update(
@@ -60,7 +60,7 @@ def merge_duplicates(skip_ids=(), fix=False):
     groups = {}
     left_out = 0
     for organization in Organization.objects.exclude(pk__in=skip_ids).order_by('pk'):
-        if hasattr(organization, 'activity_pub_organization'):
+        if organization.connect_actor:
             left_out += 1
             continue
         groups.setdefault(organization.name.strip().lower(), []).append(organization)
@@ -77,8 +77,7 @@ def merge_duplicates(skip_ids=(), fix=False):
             target.pk,
         ))
         if fix:
-            for source in merge_organizations(sources, target):
-                print('  ! {} (id {}) is still in use, not deleting'.format(source.name, source.pk))
+            target.merge(sources)
         merged += len(sources)
 
     return merged, left_out

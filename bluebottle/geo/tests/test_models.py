@@ -159,7 +159,7 @@ class LocationTestCase(BluebottleTestCase):
         self.activity = DeedFactory.create(office_location=self.to_be_merged)
 
     def test_merge(self):
-        self.location.merge(self.to_be_merged)
+        self.location.merge([self.to_be_merged])
 
         self.assertTrue(self.activity in self.location.activity_set.all())
         self.assertTrue(self.member in self.location.member_set.all())

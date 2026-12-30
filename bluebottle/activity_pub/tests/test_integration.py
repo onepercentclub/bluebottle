@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 import httmock
 import mock
 from django.core import mail
+from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.db import connection
 from django.test import Client as TestClient
@@ -41,6 +42,7 @@ from bluebottle.geo.models import Geolocation
 from bluebottle.grant_management.tests.factories import GrantApplicationFactory
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.members.models import MemberPlatformSettings
+from bluebottle.organizations.models import Organization as BluebottleOrganization
 from bluebottle.segments.tests.factories import SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import CountryFactory, GeolocationFactory
@@ -262,16 +264,17 @@ class ActivityPubTestCase:
             self.event = Event.objects.get()
             self.assertEqual(self.event.name, self.model.title)
 
-    def test_move_organization(self):
-        self.test_publish()
+    def test_merge_connected_organizations_not_allowed(self):
+        connected = OrganizationFactory.create(name='Connected organization')
+        adapter.sync(connected)
+        other = OrganizationFactory.create(name='Other connected organization')
+        adapter.sync(other)
 
-        new_organization = OrganizationFactory.create(name='New organization')
-        adapter.sync(new_organization)
+        with self.assertRaises(ValidationError):
+            other.merge([connected])
 
-        new_organization.merge([self.model.organization])
-        __import__('ipdb').set_trace()
-
-        self.assertFalse()
+        self.assertTrue(BluebottleOrganization.objects.filter(pk=connected.pk).exists())
+        self.assertTrue(BluebottleOrganization.objects.filter(pk=other.pk).exists())
 
     def test_automatic_publish_on_approve(self):
         self.test_accept()

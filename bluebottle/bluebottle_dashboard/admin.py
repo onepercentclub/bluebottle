@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django import forms
 
 from django.contrib import admin, messages
@@ -48,6 +49,14 @@ class AdminMergeMixin:
                 values.append(display_for_field(value, field, self.get_empty_value_display()))
         return values
 
+    def get_merge_default_target(self, request, models):
+        """The item that is selected by default on the merge page."""
+        return None
+
+    def get_merge_error(self, request, models, target=None):
+        """Return a message when the selected items can not be merged (into the target)."""
+        return None
+
     def get_actions(self, request):
         result = super().get_actions(request)
 
@@ -93,13 +102,16 @@ class AdminMergeMixin:
             form = self.merge_form(data=request.POST, obj=obj)
             if form.is_valid():
                 data = form.cleaned_data
-                obj.merge([data['to']])
-
-                messages.success(
-                    request,
-                    _('Succesfully merged {plural_name}').format(plural_name=self.model._meta.verbose_name_plural)
-                )
-                return HttpResponseRedirect(change_url)
+                try:
+                    obj.merge([data['to']])
+                except ValidationError as error:
+                    messages.error(request, ' '.join(error.messages))
+                else:
+                    messages.success(
+                        request,
+                        _('Succesfully merged {plural_name}').format(plural_name=self.model._meta.verbose_name_plural)
+                    )
+                    return HttpResponseRedirect(change_url)
 
         context = {
             "opts": self.model._meta,
@@ -120,7 +132,8 @@ class AdminMergeMixin:
             )
             return HttpResponseRedirect(changelist)
 
-        if request.POST.get('post') == 'yes':
+        error = self.get_merge_error(request, models)
+        if not error and request.POST.get('post') == 'yes':
             target = next(
                 (model for model in models
                  if str(model.pk) == request.POST.get('target')),
@@ -130,35 +143,42 @@ class AdminMergeMixin:
                 messages.error(request, _('Select the item to merge into.'))
                 return HttpResponseRedirect(changelist)
 
-            sources = [model for model in models if model != target]
-            with transaction.atomic():
-                names = ', '.join('{} (id {})'.format(source.name, source.pk) for source in sources)
-                self.log_deletions(
-                    request, queryset.exclude(pk=target.pk)
-                )
-                self.log_change(request, target, _('Merged {names}').format(names=names))
-                target.merge(sources)
+            error = self.get_merge_error(request, models, target)
+            if not error:
+                sources = [model for model in models if model != target]
+                with transaction.atomic():
+                    names = ', '.join('{} (id {})'.format(source.name, source.pk) for source in sources)
+                    self.log_deletions(
+                        request, queryset.exclude(pk=target.pk)
+                    )
+                    self.log_change(request, target, _('Merged {names}').format(names=names))
+                    target.merge(sources)
 
-            messages.success(
-                request,
-                _('{count} {plural_name} were merged into {name}.').format(
-                    count=len(sources), name=target.name, plural_name=self.model._meta.verbose_name_plural
+                messages.success(
+                    request,
+                    _('{count} {plural_name} were merged into {name}.').format(
+                        count=len(sources), name=target.name, plural_name=self.model._meta.verbose_name_plural
+                    )
                 )
-            )
 
-            return HttpResponseRedirect(changelist)
-        else:
-            context = dict(
-                self.admin_site.each_context(request),
-                title=_('Merge {plural_name}'.format(plural_name=self.model._meta.verbose_name_plural)),
-                opts=self.model._meta,
-                headers=self.get_merge_list_headers(request),
-                rows=[
-                    {'obj': obj, 'values': self.get_merge_list_values(request, obj)}
-                    for obj in models
-                ],
-                action_checkbox_name=helpers.ACTION_CHECKBOX_NAME,
-                action=request.POST.get('action'),
-                select_across=request.POST.get('select_across', 0),
-            )
-            return TemplateResponse(request, 'admin/merge_list.html', context)
+                return HttpResponseRedirect(changelist)
+
+        if error:
+            messages.error(request, error)
+
+        default_target = self.get_merge_default_target(request, models)
+        context = dict(
+            self.admin_site.each_context(request),
+            title=_('Merge {plural_name}'.format(plural_name=self.model._meta.verbose_name_plural)),
+            opts=self.model._meta,
+            headers=self.get_merge_list_headers(request),
+            rows=[
+                {'obj': obj, 'values': self.get_merge_list_values(request, obj)}
+                for obj in models
+            ],
+            default_target=default_target.pk if default_target else None,
+            action_checkbox_name=helpers.ACTION_CHECKBOX_NAME,
+            action=request.POST.get('action'),
+            select_across=request.POST.get('select_across', 0),
+        )
+        return TemplateResponse(request, 'admin/merge_list.html', context)

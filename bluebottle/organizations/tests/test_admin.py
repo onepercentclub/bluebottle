@@ -220,8 +220,10 @@ class OrganizationAdminConnectTabTestCase(BluebottleAdminTestCase):
         super().setUp()
         self.app.set_user(self.staff_member)
         self.admin = site._registry[Organization]
-        self.local_actor = ActorFactory.create()
+        self.local_organization = OrganizationFactory.create()
+        self.local_actor = ActorFactory.create(origin=self.local_organization)
         self.remote_actor = ActorFactory.create(iri='https://partner.example/organization/1')
+        self.remote_organization = self.remote_actor.adopted
 
     def page(self, organization):
         return self.app.get(
@@ -234,7 +236,7 @@ class OrganizationAdminConnectTabTestCase(BluebottleAdminTestCase):
         self.assertNotIn('field-connect_supplier', page.text)
 
     def test_local_actor(self):
-        organization = self.local_actor.organization
+        organization = self.local_organization
         page = self.page(organization)
         self.assertIn('field-connect_supplier', page.text)
         self.assertEqual(str(self.admin.connect_local_actor(organization)), 'Yes')
@@ -242,13 +244,13 @@ class OrganizationAdminConnectTabTestCase(BluebottleAdminTestCase):
         self.assertEqual(str(self.admin.connect_consumer(organization)), 'No')
 
     def test_remote_partner_without_connection(self):
-        organization = self.remote_actor.organization
+        organization = self.remote_organization
         self.assertEqual(str(self.admin.connect_local_actor(organization)), 'No')
         self.assertEqual(str(self.admin.connect_supplier(organization)), 'No')
         self.assertEqual(str(self.admin.connect_consumer(organization)), 'No')
 
     def test_supplier(self):
-        organization = self.remote_actor.organization
+        organization = self.remote_organization
         follow = FollowFactory.create(actor=self.local_actor, object=self.remote_actor)
         self.assertEqual(
             str(self.admin.connect_supplier(organization)), 'Yes, waiting for acceptance'
@@ -259,7 +261,7 @@ class OrganizationAdminConnectTabTestCase(BluebottleAdminTestCase):
         self.assertIn('field-connect_supplier', self.page(organization).text)
 
     def test_consumer(self):
-        organization = self.remote_actor.organization
+        organization = self.remote_organization
         follow = FollowFactory.create(
             actor=self.remote_actor, object=self.local_actor, iri='https://partner.example/follow/1'
         )
@@ -268,7 +270,7 @@ class OrganizationAdminConnectTabTestCase(BluebottleAdminTestCase):
         self.assertEqual(str(self.admin.connect_supplier(organization)), 'No')
 
     def test_shared_and_adopted_activities(self):
-        organization = self.remote_actor.organization
+        organization = self.remote_organization
         self.assertEqual(self.admin.connect_shared_activities(organization), 0)
         self.assertEqual(self.admin.connect_adopted_activities(organization), 0)
 
@@ -295,7 +297,7 @@ class OrganizationMergeActionTestCase(BluebottleAdminTestCase):
         return self.client.post(
             self.url,
             dict(
-                action='merge_organizations_action',
+                action='merge_list',
                 _selected_action=[organization.pk for organization in organizations],
                 **data
             ),
@@ -355,12 +357,12 @@ class OrganizationMergeActionTestCase(BluebottleAdminTestCase):
     def test_merge_without_target(self):
         response = self.post([self.first, self.second], post='yes')
 
-        self.assertContains(response, 'Pick the organisation you want to keep')
+        self.assertContains(response, 'Select the item to merge into.')
         self.assertEqual(Organization.objects.count(), 2)
 
     def test_refuses_two_connect_organizations(self):
-        ActorFactory.create(organization=self.first)
-        ActorFactory.create(organization=self.second)
+        ActorFactory.create(origin=self.first)
+        ActorFactory.create(origin=self.second)
 
         response = self.post([self.first, self.second], post='yes', target=str(self.first.pk))
 
@@ -368,7 +370,7 @@ class OrganizationMergeActionTestCase(BluebottleAdminTestCase):
         self.assertEqual(Organization.objects.count(), 2)
 
     def test_connect_organization_has_to_be_kept(self):
-        ActorFactory.create(organization=self.second)
+        ActorFactory.create(origin=self.second)
 
         response = self.post([self.first, self.second], post='yes', target=str(self.first.pk))
         self.assertContains(response, 'Pick the organisation you want to keep')

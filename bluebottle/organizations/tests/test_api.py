@@ -1,7 +1,6 @@
 
 from future import standard_library
 standard_library.install_aliases()
-from urllib.parse import urlencode
 import datetime
 import json
 import os
@@ -83,38 +82,38 @@ class OrganizationsEndpointTestCase(BluebottleTestCase):
         )
 
 
-class OrganizationListTestCase(OrganizationsEndpointTestCase):
+@override_settings(
+    ELASTICSEARCH_DSL_AUTOSYNC=True,
+    ELASTICSEARCH_DSL_AUTO_REFRESH=True
+)
+@tag('elasticsearch')
+class OrganizationListTestCase(ESTestCase, OrganizationsEndpointTestCase):
     """
-    Test case for ``OrganizationsList`` API view.
+    Test case for the list of organizations, which is served by the search endpoint.
+
+    Endpoint: /api/organizations/search
     """
 
-    def test_unauth_api_organizations_list_endpoint(self):
-        """
-        Tests that the list of organizations can not be accessed if
-        not authenticated.
-        """
-        response = self.client.get(reverse('organization_list'))
-
-        self.assertEqual(response.status_code, 401)
-
-    def test_auth_api_organizations_list_endpoint(self):
-        """
-        Tests that the list of organizations can be queried if authenticated
-        but it will not return results unless a search term is supplied.
-        """
-        response = self.client.get(reverse('organization_list'),
-                                   user=self.user_1)
-
+    def search(self, search=None, user=None):
+        params = {'filter[search]': search} if search is not None else {}
+        response = self.client.get(
+            reverse('organization-preview-list'), params, user=user or self.user_1
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['meta']['pagination']['count'], 5)
+        return response
+
+    def test_api_organizations_list_endpoint(self):
+        response = self.search()
+
+        self.assertEqual(response.json()['meta']['pagination']['count'], 5)
 
     def test_api_organizations_list_excludes_archived(self):
         self.organization_1.archived = True
         self.organization_1.save()
 
-        response = self.client.get(reverse('organization_list'), user=self.user_1)
+        response = self.search()
 
-        self.assertEqual(response.data['meta']['pagination']['count'], 4)
+        self.assertEqual(response.json()['meta']['pagination']['count'], 4)
         ids = [item['id'] for item in response.json()['data']]
         self.assertNotIn(str(self.organization_1.pk), ids)
 
@@ -123,30 +122,22 @@ class OrganizationListTestCase(OrganizationsEndpointTestCase):
         Tests that the organizations search is not intelligent.
         """
         # Search for organizations with "evil" in their name.
-        url = "{}?{}".format(reverse('organization_list'), urlencode({'filter[search]': 'Evil'}))
-        response = self.client.get(url, user=self.user_1)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        # Expect two organizations with 'ev'
-        self.assertEqual(response.data['meta']['pagination']['count'], 1)
+        response = self.search('Evil')
+
+        self.assertEqual(response.json()['meta']['pagination']['count'], 1)
 
     def test_api_organizations_search_extended(self):
-        """
-        Tests that the list of organizations can be obtained from its
-        endpoint with different order.
-        """
-        url = "{}?{}".format(reverse('organization_list'), urlencode({'filter[search]': 'Knight'}))
-        response = self.client.get(url, user=self.user_1)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['meta']['pagination']['count'], 2)
+        response = self.search('Knight')
+
+        self.assertEqual(response.json()['meta']['pagination']['count'], 2)
 
     def test_api_organizations_search_case_insensitve(self):
         """
         Tests that the organizations search is case insensitive.
         """
-        url = "{}?{}".format(reverse('organization_list'), urlencode({'filter[search]': 'kids'}))
-        response = self.client.get(url, user=self.user_1)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['meta']['pagination']['count'], 2)
+        response = self.search('kids')
+
+        self.assertEqual(response.json()['meta']['pagination']['count'], 2)
 
 
 class OrganizationDetailTestCase(OrganizationsEndpointTestCase):
@@ -373,14 +364,6 @@ class ManageOrganizationListTestCase(OrganizationsEndpointTestCase):
                 }
             }
         }
-
-    def test_api_manage_organizations_list_user_filter(self):
-        """
-        Tests that all organizations are returned if there is not a search term supplied.
-        """
-        response = self.client.get(reverse('organization_list'), user=self.user_1)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['meta']['pagination']['count'], 5)
 
     def test_api_manage_organizations_list_post(self):
         """
@@ -1271,7 +1254,7 @@ class OrganizationImageTestCase(OrganizationsEndpointTestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             self.assertEqual(response['Content-Type'], 'image/png')
 
-    def test_content_crops_image_but_not_logo(self):
+    def test_content_crops_image_and_logo(self):
         organization = OrganizationFactory.create(
             image=ImageFactory.create(file__from_path=TEST_IMAGE, cropbox='0,19,94,72'),
             logo=ImageFactory.create(file__from_path=TEST_IMAGE, cropbox='0,19,94,72'),
@@ -1279,7 +1262,7 @@ class OrganizationImageTestCase(OrganizationsEndpointTestCase):
 
         for name, size, cropbox in (
             ('organization-image', '600x337', (0, 19, 94, 72)),
-            ('organization-logo', '600x600', None),
+            ('organization-logo', '600x600', (0, 19, 94, 72)),
         ):
             with mock.patch('bluebottle.files.views.get_thumbnail', wraps=get_thumbnail) as thumbnail:
                 response = self.client.get(reverse(name, args=(organization.pk, size)))
@@ -1287,7 +1270,7 @@ class OrganizationImageTestCase(OrganizationsEndpointTestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             self.assertEqual(thumbnail.call_args.kwargs['cropbox'], cropbox)
 
-    def test_content_logo_square_size_not_centre_cropped(self):
+    def test_content_logo_square_size_uses_cropbox(self):
         organization = OrganizationFactory.create(
             logo=ImageFactory.create(file__from_path=TEST_IMAGE, cropbox='0,19,94,72'),
         )
@@ -1296,7 +1279,7 @@ class OrganizationImageTestCase(OrganizationsEndpointTestCase):
             response = self.client.get(reverse('organization-logo', args=(organization.pk, '200x200')))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertNotIn('crop', thumbnail.call_args.kwargs)
+        self.assertEqual(thumbnail.call_args.kwargs['cropbox'], (0, 19, 94, 72))
 
     def test_content_invalid_size(self):
         organization = OrganizationFactory.create(

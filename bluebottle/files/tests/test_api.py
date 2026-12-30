@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.test import TestCase
 
 from bluebottle.files.models import Image, Document
+from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import JSONAPITestClient
 
@@ -123,3 +124,34 @@ class FileListAPITestCase(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+
+class ImageDetailAPITestCase(TestCase):
+    def setUp(self):
+        self.client = JSONAPITestClient()
+        self.owner = BlueBottleUserFactory.create()
+        self.image = ImageFactory.create(owner=self.owner)
+        self.url = reverse('image-detail', args=(self.image.pk,))
+
+    def test_links_change_with_cropbox(self):
+        response = self.client.get(self.url, user=self.owner)
+        before = response.json()['data']['attributes']['links']['cover']
+
+        response = self.client.patch(
+            self.url,
+            {
+                'data': {
+                    'type': 'images',
+                    'id': str(self.image.pk),
+                    'attributes': {'cropbox': '0,0,10,10'},
+                }
+            },
+            user=self.owner,
+        )
+        self.assertEqual(response.status_code, 200)
+
+        after = response.json()['data']['attributes']['links']['cover']
+        self.assertNotEqual(before, after)
+
+        response = self.client.get(self.url, user=self.owner)
+        self.assertEqual(response.json()['data']['attributes']['links']['cover'], after)

@@ -166,7 +166,7 @@ class ImageSerializer(DocumentSerializer):
             pass
 
     def get_links(self, obj):
-        hash = hashlib.md5(obj.file.name.encode('utf-8')).hexdigest()
+        hash = hashlib.md5(f'{obj.file.name}{obj.cropbox}'.encode('utf-8')).hexdigest()
         sizes = dict(original=ORIGINAL_SIZE, **self.sizes)
         if self.relationship:
             parent = getattr(obj, self.relationship).first()

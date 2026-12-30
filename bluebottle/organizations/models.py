@@ -178,6 +178,16 @@ class OrganizationMember(models.Model):
     class JSONAPIMeta:
         resource_name = 'organization-members'
 
+    @property
+    def is_last_manager(self):
+        # Managers that did not sign up yet can not manage the organisation
+        return (
+            self.role == self.Roles.manager and
+            not self.organization.members.filter(
+                role=self.Roles.manager, member__is_active=True
+            ).exclude(pk=self.pk).exists()
+        )
+
     def clean(self):
         if self.member_id is None:
             return

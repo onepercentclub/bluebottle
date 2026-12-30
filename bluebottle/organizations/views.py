@@ -13,7 +13,7 @@ from bluebottle.organizations.permissions import (
 )
 from bluebottle.organizations.serializers import (
     OrganizationImageSerializer, OrganizationLogoSerializer, OrganizationMemberCreateSerializer,
-    OrganizationMemberSerializer,
+    OrganizationMemberUpdateSerializer,
     OrganizationPreviewSerializer
 )
 from bluebottle.organizations.serializers import (
@@ -132,7 +132,6 @@ class OrganizationLogo(ImageContentView):
     queryset = Organization.objects
     field = 'logo'
     allowed_sizes = OrganizationLogoSerializer.sizes
-    use_cropbox = False
 
 
 class OrganizationMemberList(JsonApiViewMixin, generics.CreateAPIView):
@@ -142,19 +141,13 @@ class OrganizationMemberList(JsonApiViewMixin, generics.CreateAPIView):
     permission_classes = (IsAuthenticated,)
 
 
-class OrganizationMemberDetail(JsonApiViewMixin, generics.DestroyAPIView):
+class OrganizationMemberDetail(JsonApiViewMixin, generics.UpdateAPIView, generics.DestroyAPIView):
     model = OrganizationMember
     queryset = OrganizationMember.objects.all()
-    serializer_class = OrganizationMemberSerializer
+    serializer_class = OrganizationMemberUpdateSerializer
     permission_classes = (IsAuthenticated, IsOrganizationManagerOrStaff)
 
     def perform_destroy(self, instance):
-        is_last_manager = (
-            instance.role == OrganizationMember.Roles.manager and
-            not instance.organization.members.filter(
-                role=OrganizationMember.Roles.manager
-            ).exclude(pk=instance.pk).exists()
-        )
-        if is_last_manager:
+        if instance.is_last_manager:
             raise ValidationError('The last manager of an organisation cannot be removed.')
         instance.delete()

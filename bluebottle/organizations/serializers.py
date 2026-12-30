@@ -161,6 +161,23 @@ class OrganizationMemberSerializer(ModelSerializer):
         included_resources = ['member']
 
 
+class OrganizationMemberUpdateSerializer(OrganizationMemberSerializer):
+    """Only the role of a member can be changed."""
+    member = ResourceRelatedField(read_only=True)
+
+    def validate_role(self, role):
+        if (
+            self.instance and
+            role != OrganizationMember.Roles.manager and
+            self.instance.is_last_manager
+        ):
+            raise serializers.ValidationError(
+                _('The last manager of an organisation cannot be changed to a member.'),
+                code='last_manager'
+            )
+        return role
+
+
 class OrganizationMemberCreateSerializer(OrganizationMemberSerializer):
     email = serializers.CharField(write_only=True)
     member = ResourceRelatedField(read_only=True)

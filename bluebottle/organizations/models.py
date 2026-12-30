@@ -178,6 +178,15 @@ class OrganizationMember(models.Model):
     class JSONAPIMeta:
         resource_name = 'organization-members'
 
+    @property
+    def is_last_manager(self):
+        return (
+            self.role == self.Roles.manager and
+            not self.organization.members.filter(
+                role=self.Roles.manager
+            ).exclude(pk=self.pk).exists()
+        )
+
     def clean(self):
         if self.member_id is None:
             return

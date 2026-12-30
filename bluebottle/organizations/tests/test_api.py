@@ -24,7 +24,7 @@ from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.funding.tests.factories import DonorFactory, FundingFactory
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import Member, MemberPlatformSettings
-from bluebottle.organizations.models import Organization
+from bluebottle.organizations.models import Organization, OrganizationMember
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
     OrganizationContactFactory, OrganizationFactory, OrganizationMemberFactory
@@ -561,12 +561,15 @@ class OrganizationManageTestCase(OrganizationsEndpointTestCase):
         self.detail_url = reverse('organization_detail', kwargs={'pk': self.organization_1.pk})
         self.list_url = reverse('organization_member_list')
 
-    def add(self, email, user=None, organization=None):
+    def add(self, email, user=None, organization=None, role=None):
         organization = organization or self.organization_1
+        attributes = {'email': email}
+        if role:
+            attributes['role'] = role
         data = {
             'data': {
                 'type': 'organization-members',
-                'attributes': {'email': email},
+                'attributes': attributes,
                 'relationships': {
                     'organization': {
                         'data': {'type': 'organizations', 'id': organization.pk}
@@ -579,6 +582,20 @@ class OrganizationManageTestCase(OrganizationsEndpointTestCase):
     def remove(self, membership, user=None):
         return self.client.delete(
             reverse('organization_member_detail', kwargs={'pk': membership.pk}), user=user
+        )
+
+    def change_role(self, membership, role, user=None):
+        data = {
+            'data': {
+                'type': 'organization-members',
+                'id': membership.pk,
+                'attributes': {'role': role},
+            }
+        }
+        return self.client.patch(
+            reverse('organization_member_detail', kwargs={'pk': membership.pk}),
+            json.dumps(data),
+            user=user
         )
 
     def patch(self, user=None):
@@ -774,6 +791,87 @@ class OrganizationManageTestCase(OrganizationsEndpointTestCase):
         OrganizationMemberFactory.create(organization=self.organization_1, role='manager')
         response = self.remove(self.manager, self.manager.member)
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_add_manager(self):
+        user = BlueBottleUserFactory.create()
+        response = self.add(user.email, self.manager.member, role='manager')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()['data']['attributes']['role'], 'manager')
+        self.assertEqual(
+            self.organization_1.members.get(member=user).role, OrganizationMember.Roles.manager
+        )
+
+    def test_change_role_to_manager(self):
+        response = self.change_role(self.colleague, 'manager', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(response.json()['data']['attributes']['role'], 'manager')
+        self.colleague.refresh_from_db()
+        self.assertEqual(self.colleague.role, OrganizationMember.Roles.manager)
+
+    def test_change_role_to_member(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_1, role='manager')
+        response = self.change_role(other, 'member', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        other.refresh_from_db()
+        self.assertEqual(other.role, OrganizationMember.Roles.member)
+
+    def test_change_own_role_when_another_manager_remains(self):
+        OrganizationMemberFactory.create(organization=self.organization_1, role='manager')
+        response = self.change_role(self.manager, 'member', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+    def test_change_role_of_last_manager(self):
+        response = self.change_role(self.manager, 'member', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.manager.refresh_from_db()
+        self.assertEqual(self.manager.role, OrganizationMember.Roles.manager)
+
+    def test_change_role_as_staff(self):
+        response = self.change_role(self.colleague, 'manager', self.staff)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+    def test_change_role_as_member(self):
+        response = self.change_role(self.colleague, 'manager', self.colleague.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.colleague.refresh_from_db()
+        self.assertEqual(self.colleague.role, OrganizationMember.Roles.member)
+
+    def test_change_role_as_manager_of_other_organization(self):
+        other = OrganizationMemberFactory.create(organization=self.organization_2, role='manager')
+        response = self.change_role(self.colleague, 'manager', other.member)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_change_role_as_outsider(self):
+        response = self.change_role(self.colleague, 'manager', self.outsider)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_change_role_anonymous(self):
+        response = self.change_role(self.colleague, 'manager')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_change_role_invalid(self):
+        response = self.change_role(self.colleague, 'owner', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_change_role_does_not_move_member(self):
+        data = {
+            'data': {
+                'type': 'organization-members',
+                'id': self.colleague.pk,
+                'attributes': {'role': 'manager'},
+                'relationships': {
+                    'member': {'data': {'type': 'members', 'id': self.outsider.pk}},
+                },
+            }
+        }
+        response = self.client.patch(
+            reverse('organization_member_detail', kwargs={'pk': self.colleague.pk}),
+            json.dumps(data),
+            user=self.manager.member
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.colleague.refresh_from_db()
+        self.assertNotEqual(self.colleague.member, self.outsider)
 
 
 TEST_IMAGE = os.path.join(

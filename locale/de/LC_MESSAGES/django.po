@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluebottle\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 13:49+0100\n"
-"PO-Revision-Date: 2026-12-18 12:52\n"
+"POT-Creation-Date: 2026-12-30 10:18+0100\n"
+"PO-Revision-Date: 2026-12-30 09:19\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
 "Language: de_DE\n"
@@ -33,11 +33,6 @@ msgstr "status"
 #: bluebottle/time_based/admin.py:1165 bluebottle/time_based/admin.py:1504
 msgid "Edit"
 msgstr "Bearbeiten"
-
-#: bluebottle/activities/admin.py:171 bluebottle/activities/models.py:408
-#: bluebottle/activities/models.py:506 bluebottle/time_based/admin.py:596
-msgid "Anonymous"
-msgstr "Anonym"
 
 #: bluebottle/activities/admin.py:223 bluebottle/activities/admin.py:361
 #: bluebottle/activity_links/admin.py:20 bluebottle/funding_stripe/admin.py:203
@@ -374,6 +369,7 @@ msgstr "aktivität"
 #: bluebottle/activities/messages/activity_manager.py:37
 #: bluebottle/funding/messages/funding/activity_manager.py:12
 #: bluebottle/funding/messages/funding/reviewer.py:16
+#: bluebottle/funding/messages/funding/reviewer.py:29
 #: bluebottle/funding/templates/mails/messages/funding/activity_manager/funding_refunded.html:15
 #: bluebottle/funding/templates/mails/messages/funding/contributor/donation_success_donor.html:26
 msgctxt "platform-email"
@@ -790,6 +786,10 @@ msgstr "Beitrag"
 #: bluebottle/funding/models.py:600 bluebottle/time_based/models.py:1146
 msgid "Contributions"
 msgstr "Beiträge"
+
+#: bluebottle/activities/models.py:408 bluebottle/activities/models.py:506
+msgid "Anonymous"
+msgstr "Anonym"
 
 #: bluebottle/activities/models.py:414
 msgid "Activity owner"
@@ -2107,7 +2107,7 @@ msgstr "{amount} Aktivitäten wurden angenommen."
 
 #: bluebottle/activity_pub/admin.py:1023
 msgid "You can make changes to this activity after you adopt it which will create a draft version of this activity."
-msgstr "Sie können nach der Adoption dieser Aktivität Änderungen vornehmen, wodurch eine Entwurfsversion dieser Aktivität erstellt wird."
+msgstr "Sie können Änderungen an dieser Aktivität vornehmen, nachdem Sie sie übernommen haben, was eine Entwurfsversion dieser Aktivität erstellt."
 
 #: bluebottle/activity_pub/admin.py:1082 bluebottle/time_based/admin.py:755
 #: bluebottle/time_based/admin.py:1040
@@ -2297,7 +2297,7 @@ msgstr "Standardaktivitätsbesitzer"
 
 #: bluebottle/activity_pub/models.py:556
 msgid "This user will be assigned as the activity manager for any activity adopted as a template. It can be left empty and no activity manager will be assigned by default."
-msgstr "Dieser Benutzer wird als Aktivitätsmanager für jede als Vorlage übernommene Aktivität zugewiesen. Es kann leer gelassen werden, und es wird standardmäßig kein Aktivitätsmanager zugewiesen."
+msgstr "Dieser Benutzer wird als Aktivitätsmanager für jede als Vorlage angenommene Aktivität zugewiesen. Es kann leer gelassen werden und es wird standardmäßig kein Aktivitätsmanager zugewiesen."
 
 #: bluebottle/activity_pub/models.py:564
 msgid "Automatically adopted these activity types"
@@ -2360,7 +2360,7 @@ msgstr "Angenommene Aktivität anzeigen"
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/change_form.html:17
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/change_form.html:38
 msgid "Activities are adopted automatically for this connection"
-msgstr "Aktivitäten werden automatisch für diese Verbindung übernommen"
+msgstr ""
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/change_form.html:21
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/change_form.html:25
@@ -2369,7 +2369,7 @@ msgstr "Aktivität übernehmen"
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/change_form.html:33
 msgid "View linked activity"
-msgstr "Verknüpfte Aktivität anzeigen"
+msgstr ""
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/change_form.html:42
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/change_form.html:46
@@ -2382,7 +2382,7 @@ msgstr "Geteilt an"
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:35
 msgid "Click the button bellow to share this to your connected partners."
-msgstr "Klicken Sie auf die Schaltfläche unten, um dies mit Ihren verbundenen Partnern zu teilen."
+msgstr ""
 
 #: bluebottle/activity_pub/templates/admin/activity_pub/event/recipients_list.html:36
 msgid "In the next step you can select to which partners you want to share."
@@ -2916,7 +2916,7 @@ msgstr "skype-Profil"
 
 #: bluebottle/bb_accounts/models.py:258
 msgid "Users that are connected to a partner organisation will skip the organisation step in initiative create."
-msgstr "Benutzer, die mit einer Partnerorganisation verbunden sind, überspringen den Organisationsschritt in der Initiative."
+msgstr ""
 
 #: bluebottle/bb_accounts/models.py:265
 msgid "Is anonymized"
@@ -3095,16 +3095,14 @@ msgstr "%(model)s zusammenführen"
 
 #: bluebottle/bluebottle_dashboard/templates/admin/merge.html:20
 msgid "Warning"
-msgstr "Warnung"
+msgstr ""
 
 #: bluebottle/bluebottle_dashboard/templates/admin/merge.html:22
 #, python-format
 msgid "\n"
 "                    Merging a %(model)s, deletes the %(model)s. All activities and user related to the %(model)s will be updated\n"
 "                  "
-msgstr "\n"
-"                    Verschmelzen eines %(model)s, löscht den %(model)s. Alle Aktivitäten und Benutzer im Zusammenhang mit dem %(model)s werden aktualisiert\n"
-"                  "
+msgstr ""
 
 #: bluebottle/bluebottle_dashboard/templates/admin/merge.html:47
 #: bluebottle/geo/admin.py:79
@@ -4549,7 +4547,7 @@ msgstr "Erneut akzeptieren"
 
 #: bluebottle/deeds/states.py:157
 msgid "Put a participant back as participating after it was successful."
-msgstr "Setzen Sie einen Teilnehmer als Teilnehmer zurück, nachdem es erfolgreich war."
+msgstr ""
 
 #: bluebottle/deeds/states.py:164
 msgid "Stop your participation in the activity."
@@ -5179,6 +5177,12 @@ msgctxt "platform-email"
 msgid "A new crowdfunding campaign is ready to be reviewed on {site_name}"
 msgstr "Eine neue Crowdfunding-Kampagne kann auf {site_name} überprüft werden"
 
+#: bluebottle/funding/messages/funding/reviewer.py:25
+#, python-brace-format
+msgctxt "platform-email"
+msgid "Crowdfunding campaign \"{title}\" has ended and its payout is ready to be approved on {site_name}"
+msgstr ""
+
 #: bluebottle/funding/models.py:56
 msgid "Payment currency"
 msgstr "Zahlungswährung"
@@ -5334,11 +5338,11 @@ msgstr "Namen aus allen Spenden ausblenden"
 
 #: bluebottle/funding/models.py:843
 msgid "Crowdfunding for verified organisations"
-msgstr "Crowdfunding für verifizierte Organisationen"
+msgstr ""
 
 #: bluebottle/funding/models.py:846
 msgid "When enabled, campaign initiators must select from a list of organisations with a public payout account that will receive the raised money, rather than providing the bank account details themselves."
-msgstr "Wenn aktiviert, müssen Kampagneninitiatoren aus einer Liste von Organisationen mit einem öffentlichen Auszahlungskonto wählen, das das aufgelaufene Geld erhalten wird statt die Kontodaten selbst anzugeben."
+msgstr ""
 
 #: bluebottle/funding/models.py:853
 msgid "Do IBAN bank account number vs. name checks"
@@ -6463,6 +6467,16 @@ msgstr "\n"
 "Bitte nimm dir einen Moment Zeit, um diese Kampagne zu prüfen und zu entscheiden, ob sie für deine Plattform geeignet ist.<br>\n"
 "<br>\n"
 "%(initiator_name)s wartet auf deine Prüfung, also antworte bitte umgehend.<br>\n"
+
+#: bluebottle/funding/templates/mails/messages/funding/reviewer/payout_ready.html:5
+#, python-format
+msgctxt "platform-email"
+msgid "\n"
+"The crowdfunding campaign \"%(title)s\" has ended.<br>\n"
+"The payout for this campaign is ready to be approved.<br>\n"
+"<br>\n"
+"Please check the campaign and its donations, and approve the payout so the money can be transferred to the campaign owner.<br>\n"
+msgstr ""
 
 #: bluebottle/funding/templates/mails/messages/partials/donation_receipt.html:25
 msgctxt "platform-email"
@@ -8306,7 +8320,7 @@ msgstr "Förderantrag"
 
 #: bluebottle/initiatives/models.py:340
 msgid "Activity during a period"
-msgstr "Aktivität während eines Zeitraums"
+msgstr ""
 
 #: bluebottle/initiatives/models.py:341
 msgid "Activity on a specific date"
@@ -8636,7 +8650,7 @@ msgid "\n"
 "    "
 msgstr "\n"
 "        gute Nachrichten, deine Initiative „%(title)s“ wurde genehmigt!\n"
-"        Du kannst nun deine Aktivitäten veröffentlichen, damit die Menschen teilnehmen können. Noch keine Aktivitäten?\n"
+"        Du kannst nun deine Aktivitäten veröffentlichen, damit die Menschen daran teilnehmen können. Noch keine Aktivitäten?\n"
 "        Dies ist der perfekte Moment, um eine (oder zwei) zu erstellen, damit die Leute dir helfen können, das Ziel deiner Initiative zu erreichen.\n"
 "    "
 
@@ -10214,15 +10228,15 @@ msgstr "Kontakte der Partnerorganisation"
 
 #: bluebottle/organizations/templates/admin/merge_preview.html:6
 msgid "Please pick the organisation you want to keep"
-msgstr "Bitte wähle die Organisation aus, die du behalten möchtest"
+msgstr ""
 
 #: bluebottle/organizations/templates/admin/merge_preview.html:13
 msgid "Website"
-msgstr "Webseite"
+msgstr ""
 
 #: bluebottle/organizations/templates/admin/merge_preview.html:14
 msgid "Phone Number"
-msgstr "Telefonnummer"
+msgstr ""
 
 #: bluebottle/pages/admin.py:39
 msgid "Target Language"
@@ -10712,35 +10726,87 @@ msgstr "Einstellungen"
 msgid "Manage Reporting"
 msgstr "Berichte verwalten"
 
-#: bluebottle/settings/testing.py:443
+#: bluebottle/settings/local.py:341 bluebottle/settings/testing.py:443
+#: tenants/action-against-corona/settings.py:25 tenants/apg/settings.py:27
+#: tenants/bedrijven-voor-amsterdam/settings.py:27
+#: tenants/booking-community/settings.py:27 tenants/booking/settings.py:31
+#: tenants/boost-your-business/settings.py:26
+#: tenants/bright-future-afghanistan/settings.py:26
+#: tenants/bugaboo/settings.py:26 tenants/close-the-gap/settings.py:26
+#: tenants/corona/settings.py:26
+#: tenants/deloitte-impact-foundation/settings.py:30
+#: tenants/deloitte-uk/settings.py:29 tenants/do-good-up/settings.py:27
+#: tenants/dsm/settings.py:26 tenants/ey/settings.py:26
+#: tenants/gasunie/settings.py:27 tenants/good-growth-in-action/settings.py:27
+#: tenants/impact-booster/settings.py:28
+#: tenants/innovating-justice/settings.py:25
+#: tenants/join-rabo-foundation/settings.py:27
+#: tenants/jong-ondernemen/settings.py:27 tenants/leap2/settings.py:26
+#: tenants/mars-demo/settings.py:25 tenants/maximising-potential/settings.py:27
+#: tenants/navara/settings.py:27 tenants/nexteconomy/settings.py:29
+#: tenants/nlmtd/settings.py:30 tenants/nn/settings.py:27
+#: tenants/nola-connects/settings.py:26 tenants/nordea/settings.py:27
+#: tenants/onepercent/settings.py:26 tenants/partos/settings.py:26
+#: tenants/pggm/settings.py:27 tenants/purpose-in-action/settings.py:27
+#: tenants/rhi-magnesia/settings.py:25 tenants/rhi-magnesita/settings.py:25
+#: tenants/shell-grant-management/settings.py:26
+#: tenants/shell-uk/settings.py:26 tenants/studentbattle/settings.py:27
+#: tenants/twoscale/settings.py:26 tenants/voor-je-buurt-belgie/settings.py:27
 msgid "English"
 msgstr "Englisch"
 
-#: bluebottle/settings/testing.py:444
+#: bluebottle/settings/local.py:342 bluebottle/settings/testing.py:444
+#: tenants/abn/settings.py:26 tenants/achmea-voor-elkaar/settings.py:26
+#: tenants/almelo/settings.py:25 tenants/apg/settings.py:26
+#: tenants/athlon/settings.py:26
+#: tenants/bedrijven-voor-amsterdam/settings.py:26
+#: tenants/brabant/settings.py:25 tenants/buurt-aed/settings.py:26
+#: tenants/corona/settings.py:25 tenants/crowdfunding-010/settings.py:26
+#: tenants/crowdfunding-voornatuur/settings.py:26 tenants/essent/settings.py:26
+#: tenants/gasunie/settings.py:26 tenants/geef-om-zorg/settings.py:26
+#: tenants/gent/settings.py:25 tenants/goes/settings.py:25
+#: tenants/haarlemmermeer/settings.py:25 tenants/hollandskroon/settings.py:25
+#: tenants/join-rabo-foundation/settings.py:26
+#: tenants/jong-ondernemen/settings.py:26 tenants/kerstactie/settings.py:25
+#: tenants/kwf/settings.py:26 tenants/maximising-potential/settings.py:26
+#: tenants/navara/settings.py:26 tenants/nl2025/settings.py:25
+#: tenants/nlmtd/settings.py:29 tenants/nn/settings.py:26
+#: tenants/onepercent/settings.py:25 tenants/ouderenfonds/settings.py:26
+#: tenants/peer/settings.py:26 tenants/pggm/settings.py:26
+#: tenants/purpose-in-action/settings.py:26
+#: tenants/rabobank-cooperatief/settings.py:25
+#: tenants/rabobank-noordwest/settings.py:26 tenants/rabobank/settings.py:28
+#: tenants/rooftop-revolution/settings.py:25
+#: tenants/shell-grant-management/settings.py:25
+#: tenants/studentbattle/settings.py:26 tenants/tilburg/settings.py:25
+#: tenants/transavia/settings.py:26 tenants/utrecht/settings.py:25
+#: tenants/venlo/settings.py:26 tenants/voor-je-buurt-belgie/settings.py:26
+#: tenants/voor-leeuwarden/settings.py:26 tenants/west-friesland/settings.py:25
 msgid "Dutch"
 msgstr "Niederländisch"
 
-#: bluebottle/settings/testing.py:445
+#: bluebottle/settings/local.py:343 bluebottle/settings/testing.py:445
+#: tenants/nexteconomy/settings.py:30 tenants/twoscale/settings.py:27
 msgid "French"
 msgstr "Französisch"
 
-#: bluebottle/settings/testing.py:446
+#: bluebottle/settings/local.py:344 bluebottle/settings/testing.py:446
 msgid "Spanish"
 msgstr "Spanisch"
 
-#: bluebottle/settings/testing.py:447
+#: bluebottle/settings/local.py:345 bluebottle/settings/testing.py:447
 msgid "German"
 msgstr "Deutsch"
 
-#: bluebottle/settings/testing.py:448
+#: bluebottle/settings/local.py:346 bluebottle/settings/testing.py:448
 msgid "Portuguese"
 msgstr "Portugiesisch"
 
-#: bluebottle/settings/testing.py:449
+#: bluebottle/settings/local.py:347 bluebottle/settings/testing.py:449
 msgid "Hungarian"
 msgstr "Ungarisch"
 
-#: bluebottle/settings/testing.py:450
+#: bluebottle/settings/local.py:348 bluebottle/settings/testing.py:450
 msgid "Bulgarian"
 msgstr "Bulgarisch"
 
@@ -12143,6 +12209,11 @@ msgstr "Slot Teilnehmer"
 #: bluebottle/time_based/models.py:2014
 msgid "end date and time"
 msgstr "Enddatum und -zeit"
+
+#: bluebottle/time_based/models.py:2068
+#, python-brace-format
+msgid "Slot {start}"
+msgstr "Slot-{start}"
 
 #: bluebottle/time_based/models.py:2113
 msgid "Team duration"
@@ -15124,4 +15195,8 @@ msgstr "Öffne die Umfrage erneut für Abstimmungen."
 #: bluebottle/voting/views.py:54
 msgid "You have already voted in this poll"
 msgstr "Du hast bereits an dieser Umfrage teilgenommen"
+
+#: tenants/goodup-nl/settings.py:27
+msgid "Nederlands"
+msgstr "Nederlands"
 

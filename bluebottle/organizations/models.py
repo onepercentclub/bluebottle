@@ -180,10 +180,11 @@ class OrganizationMember(models.Model):
 
     @property
     def is_last_manager(self):
+        # Managers that did not sign up yet can not manage the organisation
         return (
             self.role == self.Roles.manager and
             not self.organization.members.filter(
-                role=self.Roles.manager
+                role=self.Roles.manager, member__is_active=True
             ).exclude(pk=self.pk).exists()
         )
 

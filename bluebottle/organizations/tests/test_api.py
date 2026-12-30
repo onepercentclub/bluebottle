@@ -24,6 +24,7 @@ from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.funding.tests.factories import DonorFactory, FundingFactory
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import Member, MemberPlatformSettings
+from bluebottle.scim.models import SCIMPlatformSettings
 from bluebottle.organizations.models import Organization, OrganizationMember
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.organizations import (
@@ -700,10 +701,44 @@ class OrganizationManageTestCase(OrganizationsEndpointTestCase):
     def test_add_unknown_email_on_open_platform(self):
         MemberPlatformSettings.objects.update(closed=False, confirm_signup=False)
         response = self.add('new.person@example.com', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertTrue(response.json()['data']['attributes']['pending'])
+        membership = self.organization_1.members.get(member__email='new.person@example.com')
+        self.assertFalse(membership.member.is_active)
+
+    def test_add_unknown_email_with_scim(self):
+        SCIMPlatformSettings.objects.create(enabled=True)
+        response = self.add('new.person@example.com', self.manager.member)
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
             response.json()['errors'][0]['detail'], 'User with email address not found'
         )
+        self.assertFalse(Member.objects.filter(email='new.person@example.com').exists())
+
+    def test_add_existing_member_is_not_pending(self):
+        response = self.add(self.outsider.email, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertFalse(response.json()['data']['attributes']['pending'])
+
+    def test_pending_until_signed_up(self):
+        self.add('new.person@example.com', self.manager.member)
+
+        def pending():
+            response = self.client.get(self.detail_url, user=self.manager.member)
+            memberships = [
+                item for item in response.json()['included']
+                if item['type'] == 'organization-members'
+            ]
+            return {
+                item['id']: item['attributes']['pending'] for item in memberships
+            }
+
+        membership = self.organization_1.members.get(member__email='new.person@example.com')
+        self.assertTrue(pending()[str(membership.pk)])
+        self.assertFalse(pending()[str(self.manager.pk)])
+
+        Member.objects.filter(pk=membership.member.pk).update(is_active=True)
+        self.assertFalse(pending()[str(membership.pk)])
 
     def test_add_invalid_email(self):
         MemberPlatformSettings.objects.update(closed=True)
@@ -825,6 +860,14 @@ class OrganizationManageTestCase(OrganizationsEndpointTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.manager.refresh_from_db()
         self.assertEqual(self.manager.role, OrganizationMember.Roles.manager)
+
+    def test_pending_manager_does_not_count_as_last_manager(self):
+        self.add('new.person@example.com', self.manager.member, role='manager')
+
+        response = self.change_role(self.manager, 'member', self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        response = self.remove(self.manager, self.manager.member)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_change_role_as_staff(self):
         response = self.change_role(self.colleague, 'manager', self.staff)

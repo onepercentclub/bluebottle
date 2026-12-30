@@ -3,7 +3,7 @@ from builtins import object
 
 from bluebottle.activities.utils import get_stats_for_activities
 from bluebottle.files.serializers import IMAGE_SIZES, ImageField, ImageSerializer
-from bluebottle.members.models import Member, MemberPlatformSettings
+from bluebottle.members.models import Member
 from bluebottle.organizations.models import Organization, OrganizationContact, OrganizationMember
 from bluebottle.organizations.permissions import IsOrganizationManagerOrStaff
 from bluebottle.scim.models import SCIMPlatformSettings
@@ -148,13 +148,19 @@ class OrganizationSerializer(NoCommitMixin, ModelSerializer):
 
 
 class OrganizationMemberSerializer(ModelSerializer):
+    # A member that has not signed up yet, because they were added by email address
+    pending = serializers.SerializerMethodField()
+
     included_serializers = {
         'member': 'bluebottle.initiatives.serializers.MemberSerializer',
     }
 
+    def get_pending(self, obj):
+        return not obj.member.is_active
+
     class Meta(object):
         model = OrganizationMember
-        fields = ('id', 'member', 'role', 'created')
+        fields = ('id', 'member', 'role', 'created', 'pending')
 
     class JSONAPIMeta(object):
         resource_name = 'organization-members'
@@ -200,16 +206,15 @@ class OrganizationMemberCreateSerializer(OrganizationMemberSerializer):
             except DjangoValidationError:
                 raise serializers.ValidationError(_('Not a valid email address'), code='invalid')
 
-            member_settings = MemberPlatformSettings.load()
-            if (
-                (member_settings.closed or member_settings.confirm_signup) and
-                not SCIMPlatformSettings.load().enabled
-            ):
-                member = Member.create_by_email(email)
-            else:
+            # Members are provisioned by the directory when SCIM is enabled.
+            if SCIMPlatformSettings.load().enabled:
                 raise serializers.ValidationError(
                     _('User with email address not found'), code='not_found'
                 )
+
+            # The member stays inactive, and the membership pending, until
+            # that person signs up with this email address.
+            member = Member.create_by_email(email)
 
         if organization.members.filter(member=member).exists():
             raise serializers.ValidationError(

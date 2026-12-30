@@ -56,7 +56,7 @@ class CleanupOrganizationsScriptTestCase(BluebottleTestCase):
         with_hosted = OrganizationFactory.create(name='With hosted activity')
         DeedFactory.create(host_organization=with_hosted)
         with_connect = OrganizationFactory.create(name='With connect')
-        ActorFactory.create(organization=with_connect)
+        ActorFactory.create(origin=with_connect)
         with_member = OrganizationFactory.create(name='With member')
         OrganizationMemberFactory.create(organization=with_member)
 
@@ -120,8 +120,8 @@ class CleanupOrganizationsScriptTestCase(BluebottleTestCase):
     def test_leaves_connect_actor_organizations_alone(self):
         first = OrganizationFactory.create(name='Partner')
         second = OrganizationFactory.create(name='PARTNER')
-        ActorFactory.create(organization=first)
-        ActorFactory.create(organization=second)
+        ActorFactory.create(origin=first)
+        ActorFactory.create(origin=second)
 
         self.run_script('fix')
 
@@ -132,45 +132,58 @@ class CleanupOrganizationsScriptTestCase(BluebottleTestCase):
         plain = OrganizationFactory.create(name='Partner')
         connected = OrganizationFactory.create(name='partner')
         InitiativeFactory.create(organization=plain, has_organization=True)
-        actor = ActorFactory.create(organization=connected)
+        actor = ActorFactory.create(origin=connected)
 
         self.run_script('fix')
 
         self.assertTrue(self.exists(plain))
         self.assertTrue(self.exists(connected))
         actor.refresh_from_db()
-        self.assertEqual(actor.organization_id, connected.pk)
+        self.assertEqual(actor.origin_id, connected.pk)
 
-    def test_merges_organizations_that_only_have_an_origin(self):
-        remote = ActorFactory.create(iri='https://partner.example/organization/1')
-        other_remote = ActorFactory.create(iri='https://partner.example/organization/2')
-        first = OrganizationFactory.create(name='Bag that Banner', origin=remote)
-        second = OrganizationFactory.create(name='bag that banner', origin=other_remote)
-        deed = DeedFactory.create(organization=first)
+    def adopt(self, name, number):
+        remote = ActorFactory.create(iri='https://partner.example/organization/{}'.format(number))
+        Organization.objects.filter(pk=remote.adopted.pk).update(name=name)
+        remote.refresh_from_db()
+        return remote
+
+    def test_keeps_adopted_organizations(self):
+        remote = self.adopt('Bag that Banner', 1)
 
         self.run_script('fix')
 
-        self.assertTrue(self.exists(first))
-        self.assertFalse(self.exists(second))
-        deed.refresh_from_db()
-        self.assertEqual(deed.organization, first)
+        self.assertTrue(self.exists(remote.adopted))
 
-    def test_merges_copies_but_not_the_actor_organization(self):
-        remote = ActorFactory.create(iri='https://partner.example/organization/1')
-        other_remote = ActorFactory.create(iri='https://partner.example/organization/2')
-        copy = OrganizationFactory.create(name='Bag that Banner', origin=remote)
-        other_copy = OrganizationFactory.create(name='bag that banner', origin=other_remote)
+    def test_leaves_adopted_organizations_alone(self):
+        remote = self.adopt('Bag that Banner', 1)
+        other_remote = self.adopt('bag that banner', 2)
+
+        self.run_script('fix')
+
+        self.assertTrue(self.exists(remote.adopted))
+        self.assertTrue(self.exists(other_remote.adopted))
+        remote.refresh_from_db()
+        other_remote.refresh_from_db()
+        self.assertIsNotNone(remote.adopted)
+        self.assertIsNotNone(other_remote.adopted)
+
+    def test_merges_plain_copies_but_not_the_connect_organizations(self):
+        remote = self.adopt('Bag that Banner', 1)
         actor_organization = OrganizationFactory.create(name='BAG THAT BANNER')
-        ActorFactory.create(organization=actor_organization)
-        deed = DeedFactory.create(organization=other_copy)
+        ActorFactory.create(origin=actor_organization)
+        oldest = OrganizationFactory.create(name='bag that banner')
+        InitiativeFactory.create(organization=oldest, has_organization=True)
+        copy = OrganizationFactory.create(name='Bag That Banner')
+        deed = DeedFactory.create(organization=copy)
 
         self.run_script('fix')
 
-        self.assertTrue(self.exists(copy))
-        self.assertFalse(self.exists(other_copy))
+        self.assertTrue(self.exists(oldest))
+        self.assertFalse(self.exists(copy))
+        self.assertTrue(self.exists(remote.adopted))
         self.assertTrue(self.exists(actor_organization))
         deed.refresh_from_db()
-        self.assertEqual(deed.organization, copy)
+        self.assertEqual(deed.organization, oldest)
 
     def test_args_in_one_string(self):
         unused = OrganizationFactory.create(name='Unused')

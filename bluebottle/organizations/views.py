@@ -132,7 +132,6 @@ class OrganizationLogo(ImageContentView):
     queryset = Organization.objects
     field = 'logo'
     allowed_sizes = OrganizationLogoSerializer.sizes
-    use_cropbox = False
 
 
 class OrganizationMemberList(JsonApiViewMixin, generics.CreateAPIView):

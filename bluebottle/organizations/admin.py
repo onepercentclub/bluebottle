@@ -254,7 +254,13 @@ class OrganizationAdmin(
         ]
 
     def get_connect_actor(self, obj):
-        return getattr(obj, 'activity_pub_organization', None)
+        return obj.connect_actor
+
+    def get_merge_default_target(self, request, models):
+        return next((model for model in models if model.connect_actor), None)
+
+    def get_merge_error(self, request, models, target=None):
+        return Organization.get_merge_error(models, target)
 
     def connection_status(self, follows):
         follow = follows.first()

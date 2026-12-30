@@ -584,7 +584,7 @@ class TombstoneSerializer(BaseActivityPubSerializer):
         fields = BaseActivityPubSerializer.Meta.fields + ('former_type', )
 
 
-class JoinSerializer(BaseActivityPubSerializer):
+class JoinSerializer(BaseActivitySerializer):
     type = TypeField('Join')
     object = RelatedResourceField(
         type=(

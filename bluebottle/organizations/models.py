@@ -83,7 +83,7 @@ class Organization(MergeableModel, TriggerMixin, ValidatedModelMixin, Translatab
 
     required_fields = ['name']
 
-    merge_fields = ('website', 'logo', 'image', 'color')
+    merge_fields = ('website', 'logo', 'image', 'color', 'verified')
 
     def __str__(self):
         if self.verified:
@@ -123,13 +123,34 @@ class Organization(MergeableModel, TriggerMixin, ValidatedModelMixin, Translatab
 
     @property
     def activity_pub_url(self):
-        from bluebottle.activity_pub.models import Organization as ActivityPubOrganization
-        try:
-            return self.activity_pub_organization.iri
-        except ActivityPubOrganization.DoesNotExist:
-            return None
+        if hasattr(self, 'origin'):
+            return self.origin.pub_url
+
+    @property
+    def connect_actor(self):
+        """
+        The GoodUp Connect actor of this organisation: the local actor of the platform's
+        own organisation, or the remote actor this organisation was adopted from.
+        """
+        return getattr(self, 'activity_pub_model', None) or getattr(self, 'origin', None)
+
+    @classmethod
+    def get_merge_error(cls, organizations, target=None):
+        """
+        Organisations that are connected to GoodUp Connect can not be merged into each other
+        and can not be merged into another organisation, because that would remove their actor.
+        """
+        connected = [organization for organization in organizations if organization.connect_actor]
+        if len(connected) > 1:
+            return _('Organisations that are connected to GoodUp Connect can not be merged.')
+        if target and connected and connected[0].pk != target.pk:
+            return _('The organisation that is connected to GoodUp Connect has to be kept.')
 
     def merge(self, sources):
+        error = self.get_merge_error([self, *sources], target=self)
+        if error:
+            raise ValidationError(error)
+
         if hasattr(self, 'activity_pub_model'):
             ap_organizations = [
                 source.activity_pub_model for source in sources if hasattr(source, 'activity_pub_model')

@@ -1,5 +1,7 @@
 from django.urls import reverse
 
+from bluebottle.deeds.tests.factories import DeedFactory
+from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.organizations.models import Organization
 from bluebottle.test.factory_models.organizations import OrganizationFactory
 from bluebottle.test.utils import BluebottleAdminTestCase
@@ -47,7 +49,9 @@ class OrganizationAdminTestCase(BluebottleAdminTestCase):
         )
         page = self.app.get(url)
         self.assertIn('View on site', page.text)
-        self.assertTrue(page.html.find('a', {'class': 'viewsitelink'}))
+        link = page.html.find('a', {'class': 'viewsitelink'})
+        self.assertTrue(link)
+        self.assertEqual(link['target'], '_blank')
         self.assertEqual(
             organization.get_absolute_url(),
             'http://test.localhost/en/organizations/{}/{}/activities/list'.format(
@@ -70,3 +74,20 @@ class OrganizationAdminTestCase(BluebottleAdminTestCase):
         self.assertTrue(page.html.find(attrs={'data-field-id': 'id_color'}))
         self.assertTrue(page.html.find(id='id_color'))
         self.assertIn('solid_color_contrast.js', page.text)
+
+    def test_list_activity_count(self):
+        organization = OrganizationFactory.create(
+            name='Dharma Initiative',
+            website='http://dharma.in',
+        )
+        OrganizationFactory.create(name='Empty Org', website='http://empty.org')
+        initiative = InitiativeFactory.create()
+        DeedFactory.create_batch(2, initiative=initiative, organization=organization)
+
+        page = self.app.get(reverse('admin:organizations_organization_changelist'))
+        counts = {
+            row.find('th').text.strip(): row.find('td', {'class': 'field-activity_count'}).text.strip()
+            for row in page.html.select('#result_list tbody tr')
+        }
+        self.assertEqual(counts['Dharma Initiative'], '2')
+        self.assertEqual(counts['Empty Org'], '0')

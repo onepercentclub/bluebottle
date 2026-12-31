@@ -3,6 +3,7 @@ from builtins import str
 from django import forms
 from django.contrib import admin
 from django.db import models
+from django.db.models import Count
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -98,7 +99,7 @@ class OrganizationAdmin(
         }
         js = ('admin/js/color_contrast_base.js', 'admin/js/solid_color_contrast.js')
 
-    list_display = ('name', 'website', 'verified', 'created')
+    list_display = ('name', 'website', 'verified', 'activity_count', 'created')
     list_filter = (
         ('initiatives__theme', admin.RelatedOnlyFieldListFilter),
         ('initiatives__location', admin.RelatedOnlyFieldListFilter),
@@ -117,6 +118,17 @@ class OrganizationAdmin(
     formfield_overrides = {
         models.URLField: {'widget': SecureAdminURLFieldWidget()},
     }
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            activity_count=Count('activities', distinct=True)
+        )
+
+    def activity_count(self, obj):
+        return obj.activity_count
+
+    activity_count.short_description = _('Activities')
+    activity_count.admin_order_field = 'activity_count'
 
     def color_contrast_panel(self, obj):
         return render_solid_preview(

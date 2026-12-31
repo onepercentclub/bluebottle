@@ -793,6 +793,16 @@ def get_stats_for_activities(activities):
         id__in=ids
     ).aggregate(total=Sum('deleted_successful_contributors'))['total'] or 0
 
+    activities = Activity.objects.filter(id__in=ids)
+    activities_succeeded = activities.filter(status='succeeded').count()
+    initiatives = activities.filter(
+        initiative__status='approved'
+    ).values('initiative_id').distinct().count()
+    donations = MoneyContribution.objects.filter(
+        status='succeeded',
+        contributor__activity__id__in=ids
+    ).count()
+
     types = CollectType.objects.all()
     collect = (
         CollectActivity.objects.filter(
@@ -846,7 +856,10 @@ def get_stats_for_activities(activities):
         'effort': effort['count'],
         'collected': collected,
         'contributors': contributor_count,
-        'amount': amount
+        'amount': amount,
+        'activities': activities_succeeded,
+        'initiatives': initiatives,
+        'donations': donations,
     }
 
 

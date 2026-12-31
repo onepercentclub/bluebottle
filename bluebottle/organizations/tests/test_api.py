@@ -147,6 +147,9 @@ class OrganizationDetailTestCase(OrganizationsEndpointTestCase):
         self.assertEqual(stats['amount'], {'amount': 0, 'currency': stats['amount']['currency']})
         self.assertEqual(stats['collected'], [])
         self.assertEqual(stats['impact'], [])
+        self.assertEqual(stats['activities'], 0)
+        self.assertEqual(stats['initiatives'], 0)
+        self.assertEqual(stats['donations'], 0)
 
     def test_get_stats(self):
         initiative = InitiativeFactory.create(status='approved')
@@ -230,6 +233,9 @@ class OrganizationDetailTestCase(OrganizationsEndpointTestCase):
         self.assertEqual(stats['amount'], {'amount': 75.0, 'currency': 'EUR'})
         self.assertEqual(stats['contributors'], 18)
         self.assertEqual(stats['effort'], 3)
+        self.assertEqual(stats['activities'], 1)
+        self.assertEqual(stats['initiatives'], 1)
+        self.assertEqual(stats['donations'], 6)
 
     def test_anonymous_cannot_update(self):
         data = {

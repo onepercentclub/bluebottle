@@ -1,10 +1,5 @@
 from builtins import object
 
-from django import forms
-from django.utils.translation import gettext_lazy as _
-from fluent_contents.extensions import plugin_pool, ContentPlugin
-from fluent_contents.forms import ContentItemForm
-
 from bluebottle.cms.admin import (
     QuoteInline, PersonInline, StatInline, StepInline, LogoInline, ContentLinkInline,
     GreetingInline
@@ -17,6 +12,10 @@ from bluebottle.cms.models import (
     ActivitiesContent, PlainTextItem, ImagePlainTextItem, ImageItem, DonateButtonContent, NewsContent,
     PollContent
 )
+from django import forms
+from django.utils.translation import gettext_lazy as _
+from fluent_contents.extensions import plugin_pool, ContentPlugin
+from fluent_contents.forms import ContentItemForm
 
 
 class CMSContentItemForm(ContentItemForm):
@@ -91,6 +90,7 @@ class PollBlockPlugin(CMSContentPlugin):
 @plugin_pool.register
 class ActivitiesBlockPlugin(CMSContentPlugin):
     model = ActivitiesContent
+    raw_id_fields = ['organization']
     category = _('Homepage')
 
 

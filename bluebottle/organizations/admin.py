@@ -3,6 +3,7 @@ from builtins import str
 from django import forms
 from django.contrib import admin, messages
 from django.db import models
+from django.db.models import Count
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -229,6 +230,17 @@ class OrganizationAdmin(
         return '-'
 
     activities_count.short_description = _('Activities')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            activity_count=Count('activities', distinct=True)
+        )
+
+    def activity_count(self, obj):
+        return obj.activity_count
+
+    activity_count.short_description = _('Activities')
+    activity_count.admin_order_field = 'activity_count'
 
     def color_contrast_panel(self, obj):
         return render_solid_preview(

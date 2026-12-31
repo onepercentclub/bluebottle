@@ -54,6 +54,7 @@ class TestInitiativeAdmin(BluebottleAdminTestCase):
         response = self.client.get(admin_url)
         self.assertContains(response, image.id)
         self.assertContains(response, 'View on site')
+        self.assertContains(response, 'class="viewsitelink" target="_blank"')
         self.assertContains(response, 'Activities')
         self.assertContains(response, 'Messages')
         self.assertContains(response, 'Impact location')

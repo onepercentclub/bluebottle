@@ -32,12 +32,14 @@ from bluebottle.funding.messages.funding.contributor import (
     DonationRefundedDonorMessage,
     DonationActivityRefundedDonorMessage,
 )
-from bluebottle.funding.messages.funding.reviewer import FundingSubmittedReviewerMessage
+from bluebottle.funding.messages.funding.reviewer import (
+    FundingSubmittedReviewerMessage, FundingPayoutReadyReviewerMessage
+)
 from bluebottle.funding.models import (
     Funding, Donor, Payment, MoneyContribution, FundingPlatformSettings, )
 from bluebottle.funding.states import (
     FundingStateMachine, DonorStateMachine, BasePaymentStateMachine,
-    DonationStateMachine,
+    DonationStateMachine, PayoutStateMachine,
 )
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.notifications.effects import NotificationEffect
@@ -99,6 +101,16 @@ def should_review(effect):
 def fixed_target(effect):
     platform_settings = FundingPlatformSettings.load()
     return platform_settings.fixed_target
+
+
+def has_payout_to_approve(effect):
+    """there is a payout that is waiting to be approved"""
+    funding = effect.instance
+    # Payouts are generated after this check was made, so also look at the donations that will end up in one
+    return (
+        funding.payouts.filter(status=PayoutStateMachine.new.value).exists() or
+        funding.donations.filter(status='succeeded', donor__payout__isnull=True).exists()
+    )
 
 
 def campaign_target_reached(effect):
@@ -190,6 +202,7 @@ class FundingTriggers(ActivityTriggers):
             FundingStateMachine.succeed,
             effects=[
                 GeneratePayoutsEffect,
+                NotificationEffect(FundingPayoutReadyReviewerMessage, conditions=[has_payout_to_approve]),
                 NotificationEffect(FundingRealisedOwnerMessage),
                 FinishEffect
             ]
@@ -206,6 +219,7 @@ class FundingTriggers(ActivityTriggers):
             FundingStateMachine.partial,
             effects=[
                 GeneratePayoutsEffect,
+                NotificationEffect(FundingPayoutReadyReviewerMessage, conditions=[has_payout_to_approve]),
                 NotificationEffect(FundingPartiallyFundedMessage),
                 FinishEffect
             ]

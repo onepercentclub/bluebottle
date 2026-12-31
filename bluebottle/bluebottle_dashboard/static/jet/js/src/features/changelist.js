@@ -8,13 +8,29 @@ ChangeList.prototype = {
     updateFixedHeaderVisibility: function($fixedTable, $originalHeader) {
         var show = $(window).scrollTop() > $originalHeader.offset().top;
         $fixedTable.closest('table').toggle(show);
+
+        if (show) {
+            this.updateFixedHeaderWidth($fixedTable, $originalHeader);
+        }
     },
     updateFixedHeaderWidth: function($fixedHeader, $originalHeader) {
         var $originalColumns = $originalHeader.find('th');
         var $columns = $fixedHeader.find('th');
+        var $fixedTable = $fixedHeader.closest('table');
+        var $originalTable = $originalHeader.closest('table');
+
+        $fixedTable.css({
+            'table-layout': 'fixed',
+            width: $originalTable.get(0).getBoundingClientRect().width,
+            left: $originalTable.get(0).getBoundingClientRect().left,
+            right: 'auto'
+        });
 
         $originalColumns.each(function(i) {
-            $columns.eq(i).css('width', $(this).width());
+            $columns.eq(i).css({
+                'box-sizing': 'border-box',
+                width: this.getBoundingClientRect().width
+            });
         });
     },
     initFixedHeader: function($changelist) {

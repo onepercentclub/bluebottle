@@ -223,7 +223,7 @@ def get_buckets():
     ).exclude(
         contributor__in=TeamScheduleParticipant.objects.filter(
             team_member__status__in=('active',),
-            team_member__team__status__in=('new', 'scheduled', 'accepted'),
+            team_member__team__status__in=('new', 'scheduled', 'accepted', 'succeeded'),
             status__in=('new', 'succeeded', 'accepted', 'scheduled'),
             activity__status__in=(
                 'draft', 'submitted', 'needs_work', 'open', 'registration_closed', 'new', 'full', 'succeeded',
@@ -326,6 +326,8 @@ def get_buckets():
         status__in=('accepted', 'registered', 'succeeded'),
         registration__status__in=('accepted',),
         activity__status__in=('open', 'registration_closed', 'succeeded', 'full'),
+    ).exclude(
+        slot__status='cancelled',
     )
     failed_date_contributions = TimeContribution.objects.filter(
         status='failed',

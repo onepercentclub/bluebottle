@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import icalendar
 from django.urls import reverse
+from django.utils.timezone import now
 from pytz import UTC
 from rest_framework import status
 
@@ -10,14 +11,38 @@ from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory
-from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient
+from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
 from bluebottle.time_based.models import Skill
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory,
     DateParticipantFactory,
+    RegisteredDateActivityFactory,
+    RegisteredDateParticipantFactory,
     SkillFactory,
 )
 from bluebottle.utils.utils import get_current_language
+
+
+class RegisteredDateActivityTransitionsAPITestCase(APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.initiative = InitiativeFactory.create(status='submitted', owner=self.user)
+        self.model = RegisteredDateActivityFactory.create(
+            initiative=self.initiative, owner=self.user, start=now() - timedelta(days=10)
+        )
+        RegisteredDateParticipantFactory.create(activity=self.model)
+        self.url = reverse('registered-date-detail', args=(self.model.pk,))
+
+    def test_owner_can_register_after_initiative_approved(self):
+        self.model.states.submit(save=True)
+        self.initiative.states.approve(save=True)
+
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.status, 'submitted')
+        self.assertTransition('register')
 
 
 class DateTimeContributionAPIViewTestCase(BluebottleTestCase):

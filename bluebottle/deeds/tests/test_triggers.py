@@ -31,7 +31,8 @@ from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import TriggerTestCase
 from bluebottle.time_based.messages import (
     ParticipantRemovedNotification, NewParticipantNotification,
-    ParticipantAddedNotification, ManagerParticipantAddedOwnerNotification, ParticipantWithdrewNotification
+    ParticipantAddedNotification, ManagerParticipantAddedOwnerNotification, ParticipantWithdrewNotification,
+    ParticipantRemovedOwnerNotification
 )
 
 
@@ -523,6 +524,22 @@ class DeedParticipantTriggersTestCase(TriggerTestCase):
                 EffortContributionStateMachine.fail, self.model.contributions.first()
             )
             self.assertNotificationEffect(ParticipantRemovedNotification)
+
+    def test_remove_by_owner(self):
+        self.create()
+
+        self.model.states.remove()
+        with self.execute(user=self.owner):
+            self.assertNotificationEffect(ParticipantRemovedNotification, [self.user])
+            self.assertNoNotificationEffect(ParticipantRemovedOwnerNotification)
+
+    def test_remove_by_staff(self):
+        self.create()
+
+        self.model.states.remove()
+        with self.execute(user=self.staff_user):
+            self.assertNotificationEffect(ParticipantRemovedNotification, [self.user])
+            self.assertNotificationEffect(ParticipantRemovedOwnerNotification, [self.owner])
 
     def test_expire_remove(self):
         self.create()

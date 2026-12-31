@@ -33,15 +33,6 @@ from bluebottle.time_based.states.participants import ParticipantStateMachine
 from bluebottle.time_based.states.slots import DateActivitySlotStateMachine, SlotStateMachine
 
 
-def should_approve_instantly(effect):
-    if isinstance(effect.instance, Funding):
-        return False
-    review = InitiativePlatformSettings.load().enable_reviewing
-    if effect.instance.initiative is None:
-        return not review
-    return effect.instance.initiative.status == 'approved'
-
-
 def should_review(effect):
     if isinstance(effect.instance, Funding):
         return True
@@ -89,10 +80,6 @@ class ActivityTriggers(TriggerManager):
         TransitionTrigger(
             ActivityStateMachine.submit,
             effects=[
-                TransitionEffect(
-                    ActivityStateMachine.auto_approve,
-                    conditions=[should_approve_instantly]
-                ),
                 NotificationEffect(
                     ActivitySubmittedReviewerNotification,
                     conditions=[should_review]
@@ -103,16 +90,6 @@ class ActivityTriggers(TriggerManager):
                         should_review,
                         is_not_funding
                     ]
-                )
-            ]
-        ),
-
-        TransitionTrigger(
-            ActivityStateMachine.auto_submit,
-            effects=[
-                TransitionEffect(
-                    ActivityStateMachine.auto_approve,
-                    conditions=[should_approve_instantly]
                 )
             ]
         ),
@@ -153,18 +130,6 @@ class ActivityTriggers(TriggerManager):
                     conditions=[has_organizer]
                 ),
                 CancelEffect,
-            ]
-        ),
-
-        TransitionTrigger(
-            ActivityStateMachine.auto_approve,
-            effects=[
-                SetPublishedDateEffect,
-                RelatedTransitionEffect(
-                    'organizer',
-                    OrganizerStateMachine.succeed,
-                    conditions=[has_organizer]
-                ),
             ]
         ),
 

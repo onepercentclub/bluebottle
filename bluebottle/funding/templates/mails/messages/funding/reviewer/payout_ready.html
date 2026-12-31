@@ -1,0 +1,11 @@
+{% extends "mails/messages/activity_base.html" %}
+{% load i18n %}
+
+{% block message %}
+{% blocktrans context 'platform-email' %}
+The crowdfunding campaign "{{title}}" has ended.<br>
+The payout for this campaign is ready to be approved.<br>
+<br>
+Please check the campaign and its donations, and approve the payout so the money can be transferred to the campaign owner.<br>
+{% endblocktrans %}
+{% endblock %}

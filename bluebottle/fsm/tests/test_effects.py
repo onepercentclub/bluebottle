@@ -73,3 +73,23 @@ class EffectTestCase(TestCase):
         transitioned.save.assert_called_once_with()
         not_possible.save.assert_not_called()
         already_transitioned.save.assert_not_called()
+
+    def test_related_transition_effect_ignores_instances_without_state_machine(self):
+        transition = mock.Mock()
+
+        transitioned = mock.Mock()
+        transitioned.states.possible_transitions.return_value = [transition]
+        transitioned.states.transitions = {'transition': transition}
+
+        # e.g. a polymorphic base object whose child row is missing
+        orphan = mock.Mock(spec=['save', 'execute_triggers'])
+
+        parent = mock.Mock()
+        parent.children = [orphan, transitioned]
+
+        effect = RelatedTransitionEffect('children', transition)(parent)
+        effect.pre_save(effects=[])
+        effect.post_save()
+
+        transitioned.save.assert_called_once_with()
+        orphan.save.assert_not_called()

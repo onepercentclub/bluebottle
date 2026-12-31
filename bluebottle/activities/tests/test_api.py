@@ -50,7 +50,7 @@ from bluebottle.test.factory_models.geo import (
     LocationFactory,
     PlaceFactory,
 )
-from bluebottle.test.factory_models.organizations import OrganizationFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory, OrganizationMemberFactory
 from bluebottle.test.factory_models.projects import ThemeFactory
 from bluebottle.test.utils import APITestCase, BluebottleTestCase, JSONAPITestClient
 from bluebottle.time_based.models import Registration
@@ -1270,6 +1270,98 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         )
         self.assertFound(matching)
 
+    def test_filter_managing_as_organization_member(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+        manager = OrganizationMemberFactory.create(organization=organization, role='manager').member
+        colleague = OrganizationMemberFactory.create(organization=organization).member
+
+        drafts = DeedFactory.create_batch(2, status="draft", organization=organization)
+        DeedFactory.create_batch(2, status="draft", organization=other_organization)
+        DeedFactory.create_batch(2, status="draft", organization=None)
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'}, user=manager)
+        self.assertFound(drafts)
+
+        self.search({'managing': '1', 'organization': organization.pk, 'status': 'draft'}, user=colleague)
+        self.assertFound(drafts)
+
+    def test_filter_managing_as_organization_manager_includes_own_activities(self):
+        organization = OrganizationFactory.create()
+        manager = OrganizationMemberFactory.create(organization=organization, role='manager').member
+
+        own = DeedFactory.create(status="open", owner=manager, organization=None)
+        organizational = DeedFactory.create(status="open", organization=organization)
+        DeedFactory.create(status="open", organization=None)
+
+        self.search({'managing': '1'}, user=manager)
+        self.assertFound([own, organizational])
+
+    def test_filter_organization_includes_host_organization(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+
+        own = DeedFactory.create_batch(2, status="open", organization=organization)
+        hosted = DeedFactory.create_batch(
+            3, status="open", host_organization=organization
+        )
+        DeedFactory.create_batch(
+            2, status="open", host_organization=other_organization
+        )
+
+        self.search({
+            'organization': organization.pk,
+        })
+
+        self.assertFacets(
+            'organization',
+            {
+                f'{organization.pk}': (organization.name, len(own) + len(hosted)),
+                f'{other_organization.pk}': (other_organization.name, 2),
+            }
+        )
+        self.assertFound(own + hosted)
+
+    def test_filter_organization_counts_activity_once(self):
+        organization, other_organization = OrganizationFactory.create_batch(2)
+
+        both = DeedFactory.create_batch(
+            2, status="open", organization=organization, host_organization=organization
+        )
+        own = DeedFactory.create_batch(2, status="open", organization=organization)
+        hosted = DeedFactory.create_batch(
+            3, status="open", host_organization=organization
+        )
+        mixed = DeedFactory.create(
+            status="open", organization=other_organization, host_organization=organization
+        )
+
+        self.search({'organization': organization.pk})
+
+        self.assertFacets(
+            'organization',
+            {
+                f'{organization.pk}': (
+                    organization.name, len(both) + len(own) + len(hosted) + 1
+                ),
+                f'{other_organization.pk}': (other_organization.name, 1),
+            }
+        )
+        self.assertFound(both + own + hosted + [mixed])
+
+    def test_filter_organization_facets_sorted_by_count(self):
+        small, large, medium = OrganizationFactory.create_batch(3)
+
+        DeedFactory.create_batch(1, status="open", organization=small)
+        DeedFactory.create_batch(3, status="open", organization=large)
+        DeedFactory.create_batch(2, status="open", host_organization=medium)
+
+        self.search({})
+
+        facets = self.data['meta']['facets']['organization']
+        self.assertEqual(
+            [facet['id'] for facet in facets],
+            [str(large.pk), str(medium.pk), str(small.pk)]
+        )
+
     def test_filter_organization_unknown(self):
         DeedFactory.create_batch(2, status="open")
 
@@ -1278,6 +1370,14 @@ class ActivityListSearchAPITestCase(ESTestCase, BluebottleTestCase):
         })
 
         self.assertFound([])
+
+    def test_filter_organization_invalid_values(self):
+        organization = OrganizationFactory.create()
+        DeedFactory.create_batch(2, status="open", organization=organization)
+
+        for value in ('abc', '1.5', '\u00b2', '9' * 30):
+            self.search({'organization': value})
+            self.assertFound([])
 
     def test_filter_theme(self):
         settings = InitiativePlatformSettings.objects.create()

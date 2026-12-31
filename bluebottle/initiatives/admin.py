@@ -1,9 +1,12 @@
 from adminsortable.admin import NonSortableParentAdmin, SortableTabularInline
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.contrib.admin import helpers
 from django.contrib.admin.options import IncorrectLookupParameters
-from django.core.exceptions import ValidationError
-from django.urls import reverse
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import HttpResponseRedirect
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from django.utils import translation
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -11,8 +14,10 @@ from parler.admin import SortedRelatedFieldListFilter, TranslatableAdmin
 from polymorphic.admin import PolymorphicInlineSupportMixin
 
 from bluebottle.activities.admin import ActivityAdminInline
+from bluebottle.bluebottle_dashboard.decorators import admin_form
 from bluebottle.fsm.admin import StateMachineAdmin, StateMachineFilter
 from bluebottle.geo.models import Country
+from bluebottle.initiatives.forms import MigrateToOrganizationForm
 from bluebottle.initiatives.models import (
     ActivitySearchFilter,
     Initiative,
@@ -20,6 +25,7 @@ from bluebottle.initiatives.models import (
     InitiativeSearchFilter,
     Theme, ActivityCardLocationChoices,
 )
+from bluebottle.initiatives.utils import migrate_initiative_to_organization
 from bluebottle.notifications.admin import MessageAdminInline, NotificationAdminMixin
 from bluebottle.offices.admin import RegionManagerAdminMixin
 from bluebottle.offices.models import OfficeRestrictionChoices
@@ -175,7 +181,10 @@ class InitiativeAdmin(
         "owner__email",
     ]
 
-    readonly_fields = ["link", "created", "updated", "published", "has_deleted_data", "valid"]
+    readonly_fields = [
+        "link", "created", "updated", "published", "has_deleted_data", "valid",
+        "migrate_to_organization_link", "migrated_to_organization_info",
+    ]
 
     ordering = ("-created",)
 
@@ -197,13 +206,103 @@ class InitiativeAdmin(
         ("reviewer__email", "Reviewer email"),
     )
 
-    actions = [export_as_csv_action(fields=export_to_csv_fields), 'archive']
+    actions = [
+        export_as_csv_action(fields=export_to_csv_fields),
+        'archive',
+        'migrate_to_organization',
+    ]
 
     def archive(self, request, queryset):
         for initiative in queryset:
             initiative.states.archive(save=True)
 
     archive.short_description = _("Archive selected initiatives")
+
+    migrate_template = 'admin/initiatives/migrate_to_organization.html'
+
+    def get_urls(self):
+        urls = super().get_urls()
+        extra_urls = [
+            path(
+                '<int:pk>/migrate-to-organization/',
+                self.admin_site.admin_view(self.migrate_initiative),
+                name='initiatives_initiative_migrate_to_organization',
+            ),
+        ]
+        return extra_urls + urls
+
+    def migrate_to_organization_link(self, obj):
+        if not obj or not obj.pk:
+            return '-'
+        return format_html(
+            "<a href='{}'>{}</a>",
+            reverse('admin:initiatives_initiative_migrate_to_organization', args=(obj.pk,)),
+            _("Migrate to organisation"),
+        )
+
+    migrate_to_organization_link.short_description = _("Migrate to organisation")
+
+    def migrated_to_organization_info(self, obj):
+        return admin_info_box(
+            _(
+                "This initiative was migrated to the organisation %(name)s. "
+                "Visitors of the initiative page are sent to the organisation page."
+            ) % {'name': obj.organization.name if obj.organization else '-'}
+        )
+
+    migrated_to_organization_info.short_description = ""
+
+    def migrate_to_organization(self, request, queryset):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+
+        form = MigrateToOrganizationForm(
+            request.POST if 'confirm' in request.POST else None
+        )
+        if form.is_valid():
+            for initiative in queryset:
+                migrate_initiative_to_organization(initiative)
+
+            self.message_user(
+                request,
+                _('%(count)d initiatives migrated to an organisation.') % {
+                    'count': queryset.count()
+                },
+                level=messages.SUCCESS,
+            )
+            return None
+
+        context = dict(
+            self.admin_site.each_context(request),
+            title=MigrateToOrganizationForm.title,
+            opts=self.model._meta,
+            initiatives=queryset,
+            form=form,
+            action='migrate_to_organization',
+            action_checkbox_name=helpers.ACTION_CHECKBOX_NAME,
+        )
+        return TemplateResponse(request, self.migrate_template, context)
+
+    migrate_to_organization.short_description = _("Migrate selected initiatives to an organisation")
+
+    @admin_form(
+        MigrateToOrganizationForm, Initiative, 'admin/initiatives/migrate_to_organization.html'
+    )
+    def migrate_initiative(self, request, initiative, form):
+        if not self.has_change_permission(request, initiative):
+            raise PermissionDenied
+
+        organization = migrate_initiative_to_organization(initiative)
+        self.message_user(
+            request,
+            _('The initiative was migrated to the organisation %(name)s.') % {
+                'name': organization.name
+            },
+            level=messages.SUCCESS,
+        )
+        return HttpResponseRedirect(
+            reverse('admin:initiatives_initiative_change', args=(initiative.pk,))
+        )
 
     def get_fieldsets(self, request, obj=None):
         detail_fields = [
@@ -221,23 +320,27 @@ class InitiativeAdmin(
         if InitiativePlatformSettings.load().enable_open_initiatives:
             detail_fields.append("is_open")
 
+        management_fields = [
+            "owner",
+            "reviewer",
+            "activity_managers",
+            "promoter",
+            "valid",
+            "status",
+            "states",
+            "created",
+            "updated",
+            "published",
+            "has_deleted_data",
+        ]
+        if obj and obj.migrated_to_organization:
+            management_fields.insert(0, "migrated_to_organization_info")
+
         fieldsets = (
             (
                 _("Management"),
                 {
-                    "fields": (
-                        "owner",
-                        "reviewer",
-                        "activity_managers",
-                        "promoter",
-                        "valid",
-                        "status",
-                        "states",
-                        "created",
-                        "updated",
-                        "published",
-                        "has_deleted_data",
-                    )
+                    "fields": tuple(management_fields)
                 },
             ),
             (_("Information"), {"fields": detail_fields}),
@@ -248,7 +351,8 @@ class InitiativeAdmin(
                         "has_organization",
                         "organization",
                         "organization_contact",
-                    )
+                        "migrated_to_organization",
+                    ) + (("migrate_to_organization_link",) if obj else ())
                 },
             ),
         )
@@ -391,6 +495,7 @@ class InitiativePlatformSettingsAdmin(
                     "enable_reviewing",
                     "contact_method",
                     "vet_organizations",
+                    "allowed_organizations",
                     "enable_impact",
                     "enable_open_initiatives",
                     "enable_participant_exports",

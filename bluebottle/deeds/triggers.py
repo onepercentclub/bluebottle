@@ -377,7 +377,6 @@ class DeedParticipantTriggers(ContributorTriggers):
                 ),
                 NotificationEffect(ParticipantRemovedNotification),
                 UnFollowActivityEffect,
-                # Notify source platform of leave for synced deeds
                 SendRemoveEffect,
                 SyncRelatedEvent
             ]

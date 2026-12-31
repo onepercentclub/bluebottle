@@ -14,6 +14,7 @@ from bluebottle.funding_pledge.tests.factories import PledgePaymentFactory
 from bluebottle.funding_stripe.tests.base import FundingStripeMixin
 from bluebottle.funding_stripe.tests.factories import StripePaymentFactory, StripeSourcePaymentFactory
 from bluebottle.initiatives.tests.factories import InitiativeFactory
+from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.utils import BluebottleTestCase
 
 
@@ -296,6 +297,64 @@ class FundingStateMachineTests(BluebottleTestCase):
             mail.outbox[0].subject,
             u'Your crowdfunding campaign "{}" has been successfully completed! \U0001f389'.format(self.funding.title)
         )
+
+    def _payout_ready_mails(self):
+        return [message for message in mail.outbox if 'its payout is ready to be approved' in message.subject]
+
+    def test_succeed_notifies_platform_managers_payout_is_ready(self):
+        manager = BlueBottleUserFactory.create(is_staff=True, submitted_initiative_notifications=True)
+        self._prepare_succeeded()
+        mail.outbox = []
+
+        self.funding.states.succeed(save=True)
+
+        (message,) = self._payout_ready_mails()
+        self.assertEqual(message.recipients(), [manager.email])
+        self.assertEqual(
+            message.subject,
+            'Crowdfunding campaign "{}" has ended and its payout is ready to be approved on Test'.format(
+                self.funding.title
+            )
+        )
+        self.assertTrue(self.funding.title in message.body)
+        self.assertTrue(self.funding.get_admin_url() in message.body)
+        self.assertEqual(self.funding.payouts.filter(status='new').count(), 1)
+
+    def test_partially_funded_notifies_platform_managers_payout_is_ready(self):
+        manager = BlueBottleUserFactory.create(is_staff=True, submitted_initiative_notifications=True)
+        self.funding.states.submit()
+        self.funding.states.approve(save=True)
+        donation = DonorFactory.create(activity=self.funding, amount=Money(500, 'EUR'))
+        PledgePaymentFactory.create(donation=donation)
+        mail.outbox = []
+
+        self.funding.deadline = now() - timedelta(days=1)
+        self.funding.save()
+
+        self.assertEqual(self.funding.status, 'partially_funded')
+        (message,) = self._payout_ready_mails()
+        self.assertEqual(message.recipients(), [manager.email])
+
+    def test_succeed_does_not_notify_managers_that_do_not_want_notifications(self):
+        BlueBottleUserFactory.create(is_staff=True, submitted_initiative_notifications=False)
+        self._prepare_succeeded()
+        mail.outbox = []
+
+        self.funding.states.succeed(save=True)
+
+        self.assertEqual(self._payout_ready_mails(), [])
+
+    def test_expire_without_donations_does_not_notify_platform_managers(self):
+        BlueBottleUserFactory.create(is_staff=True, submitted_initiative_notifications=True)
+        self.funding.states.submit()
+        self.funding.states.approve(save=True)
+        mail.outbox = []
+
+        self.funding.deadline = now() - timedelta(days=1)
+        self.funding.save()
+
+        self.assertEqual(self.funding.status, 'cancelled')
+        self.assertEqual(self._payout_ready_mails(), [])
 
     def test_succeed_generate_payouts(self):
         self._prepare_succeeded()

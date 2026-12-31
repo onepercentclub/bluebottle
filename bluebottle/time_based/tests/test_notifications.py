@@ -1,17 +1,15 @@
-from bluebottle.activities.tests.factories import RemoteMemberFactory
+from datetime import date, timedelta
+
 from bluebottle.activities.messages.activity_manager import (
     ActivityRejectedNotification, ActivityCancelledNotification,
     ActivitySucceededNotification, ActivityRestoredNotification,
     ActivityExpiredNotification
 )
+from bluebottle.activities.tests.factories import RemoteMemberFactory
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import GeolocationFactory
 from bluebottle.test.utils import NotificationTestCase
-from django.contrib.gis.geos import Point
-from django.template import defaultfilters
-from datetime import date, timedelta
-from django.utils.timezone import now
 from bluebottle.time_based.messages import (
     ParticipantRemovedNotification, ParticipantFinishedNotification,
     ParticipantWithdrewNotification, NewParticipantNotification, ManagerParticipantAddedOwnerNotification,
@@ -28,17 +26,20 @@ from bluebottle.time_based.messages.activity_manager import PastActivityRegister
 from bluebottle.time_based.messages.participants import (
     RegisteredActivityParticipantAddedNotification, ManagerParticipantWithdrewNotification
 )
-from bluebottle.time_based.messages.teams import ManagerTeamWithdrewNotification
 from bluebottle.time_based.messages.registrations import ManagerRegistrationCreatedNotification, \
     ManagerRegistrationCreatedReviewNotification, DateUserJoinedNotification
-from bluebottle.time_based.messages.teams import UserTeamMemberScheduledNotification
 from bluebottle.time_based.messages.reviewer import ActivityRegisteredReviewerNotification
+from bluebottle.time_based.messages.teams import ManagerTeamWithdrewNotification
+from bluebottle.time_based.messages.teams import UserTeamMemberScheduledNotification
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateParticipantFactory, DateActivitySlotFactory,
     DeadlineActivityFactory, DeadlineRegistrationFactory, DateRegistrationFactory, RegisteredDateActivityFactory,
     RegisteredDateParticipantFactory, InterestFactory, DeadlineParticipantFactory, TeamFactory,
     TeamScheduleRegistrationFactory, ScheduleActivityFactory, TeamMemberFactory,
 )
+from django.contrib.gis.geos import Point
+from django.template import defaultfilters
+from django.utils.timezone import now
 
 
 class DateActivityNotificationTestCase(NotificationTestCase):

@@ -12,6 +12,7 @@ from parler.models import TranslatableModel, TranslatedFields
 
 from bluebottle.cms.utils.color_contrast import WHITE, choose_on_color, ensure_readable_fill
 from bluebottle.utils.fields import ImageField
+from bluebottle.utils.models import MergeableModel
 from bluebottle.utils.utils import get_current_host, get_current_language
 from bluebottle.utils.validators import FileMimetypeValidator, validate_file_infection
 
@@ -106,7 +107,7 @@ class SegmentType(TranslatableModel, models.Model):
 
 
 @python_2_unicode_compatible
-class Segment(TranslatableModel, models.Model):
+class Segment(MergeableModel, TranslatableModel, models.Model):
     translations = TranslatedFields(
         name=models.CharField(_('name'), max_length=255),
         slogan=models.CharField(
@@ -217,19 +218,12 @@ class Segment(TranslatableModel, models.Model):
 
         super().save(*args, **kwargs)
 
-    def merge(self, other):
-        self.alternate_names += other.alternate_names
-
-        activities_through = self.activities.through
-        activities_through.objects.filter(segment_id=other.pk).update(
-            segment_id=self.pk
-        )
-
-        users_through = self.users.through
-        users_through.objects.filter(segment_id=other.pk).update(segment_id=self.pk)
-
-        other.delete()
+    def merge(self, sources):
+        for source in sources:
+            self.alternate_names += source.alternate_names
         self.save()
+
+        super().merge(sources)
 
     @property
     def accessible_background_color(self):

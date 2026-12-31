@@ -69,7 +69,7 @@ class LinkDetailAPITestMixin:
 
     def test_get_included(self):
         self.model.image = ImageFactory.create()
-        self.model.host_organization = OrganizationFactory.create()
+        self.model.host_organization = OrganizationFactory.create(logo=ImageFactory.create())
         self.model.save()
         self.perform_get()
 
@@ -78,6 +78,7 @@ class LinkDetailAPITestMixin:
         self.assertIncluded('image', self.model.image)
         self.assertRelationship('host-organization', [self.model.host_organization])
         self.assertIncluded('host-organization', self.model.host_organization)
+        self.assertIncluded('host-organization.logo', self.model.host_organization.logo)
 
     def test_get_logged_in(self):
         self.perform_get(user=self.user)

@@ -2,6 +2,7 @@ from adminsortable.fields import SortableForeignKey
 from adminsortable.models import SortableMixin
 from bluebottle.activity_pub.adapters import adapter
 from bluebottle.categories.models import Category
+from bluebottle.files.models import Image
 from bluebottle.geo.models import Location
 from bluebottle.organizations.models import Organization
 from bluebottle.utils.fields import ImageField
@@ -373,6 +374,13 @@ class ActivitiesContent(TitledContent):
         choices=ACTIVITY_TYPES,
         default='highlighted',
         blank=True, null=True
+    )
+
+    organization = models.ForeignKey(
+        'organizations.Organization',
+        verbose_name=_('Organization'),
+        on_delete=models.CASCADE,
+        null=True, blank=True
     )
 
     class Meta:
@@ -946,7 +954,7 @@ class SitePlatformSettings(TranslatableModel, BasePlatformSettings):
             tenant = connection.tenant
             self.organization = Organization.objects.create(
                 name=tenant.name,
-                logo=self.logo,
+                logo=Image.objects.create(file=self.logo, used=True) if self.logo else None,
                 slogan='',
             )
 

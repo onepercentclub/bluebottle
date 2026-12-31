@@ -282,3 +282,35 @@ class AnonymizationMixin(object):
     @property
     def anonymized(self):
         return False
+
+
+class MergeableModel:
+    merge_fields = tuple()
+
+    def merge(self, sources):
+        for relation in [
+            relation for relation in self._meta.related_objects
+            if relation.get_accessor_name() != 'translations'
+        ]:
+            if relation.many_to_many:
+                field_name = relation.field.m2m_reverse_field_name()
+                relation.through._base_manager.filter(
+                    **{f'{field_name}__in': sources}
+                ).update(**{field_name: self})
+            else:
+                field_name = relation.field.name
+                relation.related_model._base_manager.filter(
+                    **{f'{field_name}__in': sources}
+                ).update(**{field_name: self})
+
+        for field in self.merge_fields:
+            if not getattr(self, field):
+                for source in sources:
+                    if getattr(source, field):
+                        setattr(self, field, getattr(source, field))
+                        break
+
+        for source in sources:
+            source.delete()
+
+        self.save()

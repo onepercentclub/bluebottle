@@ -20,6 +20,7 @@ from rest_framework_jwt.settings import api_settings
 from bluebottle.auth.middleware import authorization_logger
 from bluebottle.clients import properties
 from bluebottle.deeds.tests.factories import DeedFactory
+from bluebottle.files.tests.factories import ImageFactory
 from bluebottle.initiatives.tests.factories import InitiativeFactory
 from bluebottle.members.models import MemberPlatformSettings, UserActivity, Member
 from bluebottle.members.serializers import MemberProfileSerializer, MemberSignUpSerializer
@@ -27,6 +28,7 @@ from bluebottle.offices.tests.factories import LocationFactory
 from bluebottle.segments.tests.factories import SegmentTypeFactory, SegmentFactory
 from bluebottle.test.factory_models.accounts import BlueBottleUserFactory
 from bluebottle.test.factory_models.geo import PlaceFactory
+from bluebottle.test.factory_models.organizations import OrganizationFactory, OrganizationMemberFactory
 from bluebottle.test.utils import BluebottleTestCase, JSONAPITestClient, APITestCase
 from bluebottle.time_based.tests.factories import (
     DateActivityFactory, DateActivitySlotFactory, DateParticipantFactory,
@@ -1498,6 +1500,40 @@ class CurrentMemberAPITestCase(APITestCase):
         self.assertEqual(
             self.response.json()['data']['attributes']['has-votes'],
             True
+        )
+
+    def test_organization(self):
+        organization = OrganizationFactory.create(name='GoodUp')
+        OrganizationMemberFactory.create(member=self.user, organization=organization)
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertRelationship('organization', [organization])
+        included = [
+            item for item in self.response.json()['included']
+            if item['type'] == 'organizations'
+        ]
+        self.assertEqual(len(included), 1)
+        self.assertEqual(included[0]['id'], str(organization.pk))
+        self.assertEqual(included[0]['attributes']['name'], 'GoodUp')
+        self.assertEqual(included[0]['attributes']['slug'], organization.slug)
+        self.assertNotIn('members', included[0].get('relationships', {}))
+        self.assertNotIn('stats', included[0].get('meta', {}))
+
+    def test_organization_logo(self):
+        organization = OrganizationFactory.create(logo=ImageFactory.create())
+        OrganizationMemberFactory.create(member=self.user, organization=organization)
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertIncluded('organization.logo', organization.logo)
+
+    def test_without_organization(self):
+        self.perform_get(user=self.user)
+
+        self.assertStatus(status.HTTP_200_OK)
+        self.assertIsNone(
+            self.response.json()['data']['relationships']['organization']['data']
         )
 
 

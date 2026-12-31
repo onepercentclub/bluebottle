@@ -587,6 +587,16 @@ class Member(TriggerMixin, BlueBottleBaseUser):
     def hours_planned(self):
         return self.get_hours('new')
 
+    @property
+    def organization(self):
+        membership = next(iter(self.organization_memberships.all()), None)
+        return membership.organization if membership else None
+
+    @property
+    def organization_name(self):
+        organization = self.organization
+        return organization.name if organization else ''
+
 
 class UserSegment(models.Model):
     member = models.ForeignKey(Member, on_delete=models.CASCADE)

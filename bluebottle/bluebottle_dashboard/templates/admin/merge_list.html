@@ -1,0 +1,73 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }}{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; {{ title }}
+  </div>
+{% endblock %}
+
+{% block content %}
+  <h2>{{ title }}</h2>
+  <form action="" method="post">
+    {% csrf_token %}
+    <fieldset class="module">
+      {% block merge_intro %}
+        <div class="description warning">
+          <p>
+            {% blocktrans with name=opts.verbose_name name_plural=opts.verbose_name_plural %}Pick the {{ name }} you want to keep. Everything linked to the other {{ name_plural }} will be moved to it and the other {{ name_plural }} will be deleted.{% endblocktrans %}
+          </p>
+        </div>
+      {% endblock %}
+      <div class="inline-group">
+        <table class="tabular">
+          <thead>
+            <tr>
+              <th class="column-keep">{% trans "Keep" %}</th>
+              {% for header in headers %}
+                <th>{{ header|capfirst }}</th>
+              {% endfor %}
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr class="form-row">
+                <td class="field-keep">
+                  <input type="radio" name="target" value="{{ row.obj.pk }}" id="merge-target-{{ row.obj.pk }}"
+                         {% if row.obj.pk == default_target %}checked{% endif %}>
+                  <input type="hidden" name="{{ action_checkbox_name }}" value="{{ row.obj.pk }}">
+                </td>
+                {% for value in row.values %}
+                  <td>
+                    {% if forloop.first %}
+                      <label for="merge-target-{{ row.obj.pk }}">{{ value }}</label>
+                    {% else %}
+                      {{ value }}
+                    {% endif %}
+                  </td>
+                {% endfor %}
+                <td>
+                  <a href="{% url opts|admin_urlname:'change' row.obj.pk %}" target="_blank">{% trans "view" %}</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </fieldset>
+    <div class="submit-row">
+      <input type="hidden" name="action" value="{{ action }}">
+      <input type="hidden" name="select_across" value="{{ select_across }}">
+      <input type="hidden" name="post" value="yes">
+      <input type="submit" class="button default" value="{% trans 'Merge' %}">
+      <input type="button" class="button" name="cancel" value="{% trans 'Cancel' %}"
+             onclick="window.location.href='{% url opts|admin_urlname:'changelist' %}'; return false;">
+    </div>
+  </form>
+{% endblock %}

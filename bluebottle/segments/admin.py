@@ -9,7 +9,7 @@ from django_admin_inline_paginator.admin import TabularInlinePaginated
 from django_better_admin_arrayfield.admin.mixins import DynamicArrayMixin
 from parler.admin import TranslatableAdmin, TranslatableModelForm, TranslatableTabularInline
 
-from bluebottle.bluebottle_dashboard.admin import AdminMergeMixin
+from bluebottle.bluebottle_dashboard.admin import AdminMergeMixin, AdminMergeForm
 from bluebottle.cms.utils.color_contrast import render_solid_preview
 from bluebottle.fsm.forms import StateMachineModelFormMetaClass
 from bluebottle.segments.models import SegmentType, Segment
@@ -88,23 +88,14 @@ class SegmentInline(TranslatableTabularInline, TabularInlinePaginated):
     extra = 0
 
 
-class SegmentMergeForm(forms.Form):
-    to = forms.ModelChoiceField(
-        label=_("Merge with"),
-        help_text=_("Choose location to merge with"),
-        queryset=Segment.objects.all(),
-    )
-
-    title = _("Merge")
+class SegmentMergeForm(AdminMergeForm):
+    queryset = Segment.objects.all()
+    help_text = _("Choose segmet to merge with")
 
     def __init__(self, obj, *args, **kwargs):
-        super(SegmentMergeForm, self).__init__(*args, **kwargs)
+        super().__init__(obj, *args, **kwargs)
 
-        self.fields["to"].queryset = (
-            self.fields["to"]
-            .queryset.exclude(pk=obj.pk)
-            .filter(segment_type=obj.segment_type)
-        )
+        self.fields["to"].queryset = self.fields['to'].queryset.filter(segment_type=obj.segment_type)
 
 
 class SegmentAdminForm(TranslatableModelForm):

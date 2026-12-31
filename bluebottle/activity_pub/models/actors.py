@@ -5,10 +5,11 @@ from django.db import models, connection
 from django.utils.translation import gettext_lazy as _
 
 from bluebottle.activity_pub.adapters import adapter
-from bluebottle.activity_pub.models.base import ActivityPubModel, Image
+from bluebottle.activity_pub.models.base import ActivityPubModel, Image, Tombstone
 from bluebottle.activities.models import RemoteMember
 from bluebottle.members.models import Member
 from bluebottle.organizations.models import Organization as BluebottleOrganization
+from bluebottle.utils.models import MergeableModel
 
 
 class Inbox(ActivityPubModel):
@@ -110,7 +111,7 @@ class Person(Actor):
         return self.name
 
 
-class Organization(Actor):
+class Organization(MergeableModel, Actor):
     name = models.CharField(max_length=300)
     summary = models.TextField(null=True, blank=True)
     content = models.TextField(null=True, blank=True)
@@ -137,6 +138,13 @@ class Organization(Actor):
 
         if not self.is_local and not self.adopted:
             adapter.adopt(self)
+
+    def merge(self, sources):
+        for source in sources:
+            iri = source.pub_url
+            source.delete()
+            tombstone = Tombstone.objects.from_iri(iri)
+            tombstone.move(self)
 
     class Meta:
         verbose_name = _("partner")

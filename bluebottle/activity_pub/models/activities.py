@@ -1,9 +1,6 @@
-from django.db import models, connection
-from django.utils.translation import gettext_lazy as _
-from multiselectfield import MultiSelectField
-
 from bluebottle.activities.models import Activity as BluebottleActivity
 from bluebottle.activity_pub.adapters import adapter
+from bluebottle.activity_pub.messages import AdoptionCancelledNotification
 from bluebottle.activity_pub.models.actors import Actor, Organization, Person, Team
 from bluebottle.activity_pub.models.base import ActivityPubModel
 from bluebottle.activity_pub.models.events import SubEvent, Event
@@ -13,7 +10,9 @@ from bluebottle.fsm.state import TransitionNotPossible
 from bluebottle.initiatives.models import InitiativePlatformSettings
 from bluebottle.time_based.models import Registration
 from bluebottle.utils.models import ChoiceItem, DjangoChoices
-from bluebottle.activity_pub.messages import AdoptionCancelledNotification
+from django.db import models, connection
+from django.utils.translation import gettext_lazy as _
+from multiselectfield import MultiSelectField
 
 
 class AdoptionTypeChoices(DjangoChoices):
@@ -456,3 +455,21 @@ class Update(Activity):
                 yield recipient
         else:
             raise TypeError(f'Cannot create Update for {self.object}')
+
+
+class Move(Activity):
+    object = models.ForeignKey('activity_pub.ActivityPubModel', on_delete=models.CASCADE)
+    target = models.ForeignKey('activity_pub.ActivityPubModel', on_delete=models.CASCADE)
+
+    @property
+    def default_recipients(self):
+        for follow in Follow.objects.all():
+            yield follow.actor
+
+    def save(self, *args, **kwargs):
+        creating = self._state.adding
+
+        super().save(*args, **kwargs)
+
+        if not self.is_local and creating:
+            print("TODO: Fix if not self.is_local and creating:")

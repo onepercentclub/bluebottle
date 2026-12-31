@@ -165,3 +165,24 @@ class AdminMenuTestCase(BluebottleAdminTestCase):
         self.client.force_login(self.staff_member)
         response = self.client.get(self.admin_url)
         self.assertContains(response, 'Initiatives & Activities', html=True)
+
+    def test_organisations_have_own_menu(self):
+        request = RequestFactory().get(self.admin_url)
+        request.user = self.staff_member
+        menu_groups = get_menu_items({'user': self.staff_member, 'request': request})
+
+        organisations_menu = next(
+            group for group in menu_groups if group['label'] == 'Organisations'
+        )
+        self.assertEqual(
+            [item['name'] for item in organisations_menu['items']],
+            ['organization'],
+        )
+
+        activities_menu = next(
+            group for group in menu_groups if group['app_label'] == 'activities'
+        )
+        self.assertNotIn(
+            'organization',
+            [item.get('name') for item in activities_menu['items']],
+        )
